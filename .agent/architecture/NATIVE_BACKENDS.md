@@ -141,15 +141,24 @@ Native markup/resources may exist as private build/runtime infrastructure, inclu
 
 Do not serialize the primary consumer-authored `U*` control tree into XAML/GtkBuilder/QML/Qt `.ui`/Android XML/Compose as the normal authoring model.
 
-### NB9: Layout and Lists Use Honest Backend Mechanisms
+### NB9: Unified Layout Uses One Portable Constraint Graph and Backend-Local Engines
 
 Apple Auto Layout remains Apple runtime, not a hidden universal solver.
 
-Shared layout expresses semantic intent and lowers to each backend's honest mechanism: GTK/Qt/Win native layout, Android parent-owned `LayoutParams`/ViewGroup mechanisms, and UIKitUltra-owned cell layout for TUI.
+The accepted common layout authority is one portable semantic constraint graph carrying target/attribute, relation, multiplier/expression, constant, priority/strength, State-backed values, and deferred/materialized/deapplied lifecycle.
 
-Android and TUI are mandatory inputs to Unified Layout research.
+That graph is not a shared geometry solver. Each backend materializes/solves it inside its own authoritative lifecycle:
 
-GUI list/collection virtualization uses the host's native model/view/reuse facility when one exists. TUI may own virtualization because the terminal provides none.
+- Apple -> native Auto Layout / `NSLayoutConstraint`;
+- GTK -> native GtkConstraintLayout/native layout first, with GTK-private constraint-capable layout machinery for proven semantic gaps;
+- Qt -> QWidget + Qt-private constraint-capable QLayout/geometry engine where stock layouts are insufficient;
+- Win -> WinUI native panels first, with Win-private constraint-capable Panel/engine for graph gaps;
+- Android -> parent-owned `LayoutParams` plus ConstraintLayout/equivalent first, with Android-private ViewGroup/engine for semantic gaps;
+- TUI -> UIKitUltra-owned integer-cell constraint/layout engine.
+
+A backend-local engine may implement the same graph without becoming a forbidden cross-toolkit solver. One shared runtime GUI solver used across GTK/Qt/Win/Android remains unauthorized unless a new architecture decision explicitly changes this rule.
+
+GUI list/collection virtualization still uses the host's native model/view/reuse facility when one exists. TUI may own virtualization because the terminal provides none.
 
 ### NB10: Backend Production May Proceed in Parallel Lanes
 
@@ -206,13 +215,15 @@ The Swift wrapper need not literally subclass the underlying C/C++/WinRT/Java cl
 
 TUI analogously uses `UButton → TUIButton`, with `TUIButton` itself authoritative under NB2.
 
-`BaseView` keeps the same semantic role but must map to an honest generic child-containing view/container. Android plain `View` is therefore insufficient for `UView`; exact container ownership belongs to Unified Layout research.
+`BaseView` keeps the same semantic role but must map to an honest generic child-containing, free/content relation-capable view/container. Generic `UView` must be capable of the accepted full common constraint graph. A backend may not choose an underpowered generic owner and then weaken common Ultra semantics to fit it. Android plain `View` is therefore insufficient; Qt/Win/GTK/Android may use backend-local constraint-capable layout machinery while preserving the same authoritative native object hierarchy. [NB9][NB14]
 
 ### NB14: Universal DSL Is a Semantic Superset
 
 Do not reduce UIKitUltra to the lowest common denominator.
 
-Promote valuable UIKit/AppKit/GTK/Qt/WinUI/Android/TUI capabilities into common `U*` API when an honest semantic exists. If one backend lacks a stock widget, a high-quality custom native/backend control is allowed.
+Promote valuable UIKit/AppKit/GTK/Qt/WinUI/Android/TUI capabilities into common `U*` API when an honest semantic exists. If one backend lacks a stock widget or stock layout feature, a high-quality custom native/backend implementation is allowed.
+
+For Unified Layout specifically, common relation, multiplier/expression, constant and priority/strength semantics do not become backend-direct merely because a stock toolkit lacks a general solver. The backend must supply the missing behavior inside its own native lifecycle when the semantic is honest and accepted. [NB9][NB13]
 
 Do not universalize OS/backend plumbing that lacks an honest common semantic; keep it backend-direct instead.
 
@@ -270,6 +281,8 @@ Accepted class:
 `HYBRID_OWN_RUNTIME_EXTERNAL_TERMINAL_LAYER`
 
 UIKitUltra owns retained `TUI*` objects, State binding, layout, focus/responder routing, normalized input, semantics, cell raster/diff renderer, frame scheduling, image policy, and headless test representation. A narrow replaceable terminal/OS protocol driver sits below it.
+
+TUI implements the same accepted common constraint graph as GUI backends — including relation, multiplier/expression, constant, priority/strength, State-backed values, parent/sibling targets, and deferred lifecycle — but resolves it in deterministic integer-cell geometry through its own backend-private engine. That engine must not be reused as a GUI solver. [NB9]
 
 Production TUI must support native-feeling pointer interaction where capabilities permit: hover, click/focus, drag/selection, wheel/trackpad scrolling, correct hit testing, high-frequency scroll coalescing/acceleration, and granular mouse capture/fallthrough. Keyboard operation remains complete without pointer capability.
 

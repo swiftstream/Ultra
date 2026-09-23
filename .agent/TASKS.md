@@ -94,38 +94,36 @@ Active governance-tracked work items.
 
 ### NATIVE-PARALLEL-001 — Establish parallel backend worktree lanes
 
-- Status: BLOCKED ONLY ON EXPLICIT COMMITTED BASE — `IDENTITY-ULTRA-001` is final-CLEAN and no longer blocks lane setup; the remaining prerequisite is an exact committed primary base suitable for linked worktrees
+- Status: WAITING FOR PRIMARY COMMON-GRAPH IMPLEMENTATION + ACCEPTED COMMITTED LANE BASE — the Unified Layout architecture, Correction 01 implementation plan, and five-task primary decomposition are accepted, but backend production remains blocked. GTK/Qt/Win/Android/TUI lanes may be planned/frozen only after the primary portable graph + Apple compatibility wave passes implementation validation, independent post-implementation audit, PRIMARY acceptance, and an explicit Git gate creates the exact committed common-graph base.
 - Stable workflow authority: `.agent/PARALLEL_DEVELOPMENT.md`
 - Scope: isolated GTK, Qt, Win, Android, and TUI linked-worktree development with canonical artifacts under the primary checkout `.artifacts/parallel/**`; exact active paths/branches/base SHAs remain transient artifacts
-- Guardrails: never bootstrap a lane by copying current dirty primary bytes; select an exact committed base per lane; primary line owns Apple/common DSL/Unified Layout/shared State/canonical integration; backend lanes are subordinate
+- Guardrails: never bootstrap a lane by copying dirty primary bytes; freeze each lane from the exact accepted committed common-graph base; primary line owns Apple/common DSL/Unified Layout/shared State/canonical integration; backend lanes are subordinate
 
-### NATIVE-ULAYOUT-001 — Unified Layout Constraint Architecture research
+### NATIVE-ULAYOUT-001 — Unified Layout portable constraint graph primary wave
 
-- Status: READY FOR RESEARCH — E0 is complete and `IDENTITY-ULTRA-001` is final-CLEAN; research may proceed using canonical UIKitUltra/Ultra/UltraGTK identities. Implementation and parallel backend lane bootstrap still require their own accepted architecture/integration gates.
-- Depends on: `NATIVE-E0-001`; identity transition checkpoint from `IDENTITY-ULTRA-001`
-- Scope: research-only Unified Layout Constraint Architecture across Apple, GTK, Qt, Win, Android, and TUI; platform-neutral semantic intent lowered to honest backend mechanisms; declaration-before-parent/deferred intent required; Android parent-owned `LayoutParams` and TUI cell geometry are mandatory evidence; automatic Apple detach/reparent persistence is NOT frozen and requires the `parent A -> detach -> parent B` executable compatibility probe; no pre-authorized custom cross-platform GUI solver
-- Non-scope: Unified Layout implementation, broad backend parity implementation, State package migration
-- Note: broad backend implementation may proceed in parallel worktrees only after this shared architecture gate is accepted and exact lane bases are frozen
+- Status: CORRECTION 01 IMPLEMENTATION PLAN PRIMARY ACCEPTED / FIVE SURGICAL TASKS GENERATED / EXECUTION BLOCKED ON PREREQUISITE STABLE-DOC COMMIT + BASE FREEZE — focused Correction 01 plan re-audit is CLEAN with 24 PASS / 0 FAIL and no findings (`05378f0e652f06407c88e2935d186ccde2d26ba74633f7be6c35661d92cb7a68`, 398 lines). PRIMARY acceptance is recorded at `.artifacts/planning/unified-layout-portable-constraint-graph-implementation-2026-09-23/PRIMARY_IMPLEMENTATION_PLAN_CORRECTION_01_REAUDIT_ACCEPTANCE.md`. The exact five-task primary wave is prepared under `.artifacts/implementation/unified-layout-portable-constraint-graph-primary-wave-2026-09-23/**`. Production execution is not authorized from the current dirty stable-doc state; first create and freeze the separately authorized accepted stable-doc commit/base.
+- Depends on: `NATIVE-E0-001`; final accepted architecture/stable sync; Correction 01 plan acceptance; prerequisite stable-doc commit/base gate before Task 01 execution
+- Scope: primary-owned portable semantic graph/value/intent substrate plus Apple compatibility adapter closure. Preserve current Apple priority non-application during initial materialization, exact legacy safe-area/fallback/multiplier behavior, weak target canonical-token identity, current listener/replacement/remove/deapply semantics, and exact U02 reparent behavior. Broad backend materializers/solvers are deferred to later lane plans from the committed common-graph base.
+- Non-scope: broad GTK/Qt/Win/Android/TUI implementation, State package migration, Git publication
+- Note: Tasks 01-05 execute strictly sequentially only after the prerequisite committed implementation base is frozen; post-wave source/diff/evidence requires a fresh independent Sol implementation audit and PRIMARY acceptance before any common-graph source commit
 
 ### INTEGRATION-001 — Commit the accepted post-H3 UIKitUltra release block
 
-- Status: GIT INTEGRATION IN PROGRESS — Index Transition 01 passed 22/22 predicates and the historical 296-record checkpoint is retired. PRIMARY froze a complete 315-leaf semantic partition with 287 exact Commit R paths and 28 exact governance remainder paths. Commit R may be created only after its exact staged candidate passes the required independent audit and PRIMARY acceptance; Commit G remains a separate governance/orchestration commit with its own complete staged review. Tag/push remain unauthorized until the later post-integration release-block gate.
-- Required decomposition after Correction 01 acceptance: Commit R = final product/package/tests/templates plus load-bearing public/product/architecture truth; Commit G = development governance/orchestration whole-files. Exact path inventories are frozen only after an explicitly authorized index transition and fresh status inspection.
-- Index transition rule: no reset/restore/unstage/restage until a frozen integration plan passes independent audit and the maintainer explicitly authorizes the exact index-transition operation. Stable `.agent/**` content remains PRIMARY-owned and must not be delegated to Codex/Luna.
-- Completion gate: all intended local commits created from independently reviewed staged snapshots, followed by a fresh post-integration release-block audit. Tag/push remain later release gates.
+- Status: COMPLETE / PUBLISHED — exact semantic commits are `c507cc41a3c4cadee4aec715ad4e04398cce9f0b` (`🛠 Finalize UIKitUltra identity and UltraGTK integration`) and `e71947ab66d49b0186cb3c905a5fe3a04ab24920` (`📖 Harden UIKitUltra development governance`). Independent post-integration release-block audit returned CLEAN with 50 PASS / 0 FAIL. PRIMARY final acceptance is complete.
+- Exact partition: Commit R 287 literal paths; Commit G 28 literal paths; union 315; overlap 0; no `.artifacts/**` committed.
+- Publication: annotated `3.0.0-alpha.5` points to `e71947ab66d49b0186cb3c905a5fe3a04ab24920`; `origin/master` and local `master` are synchronized at that commit. Publication used non-force branch push plus exact-tag push only.
+- Historical index-transition and staged-audit mechanics remain in `.artifacts/integration/uikitultra-post-h3-git-integration-2026-09-21/**` and are not active workflow gates.
 
 ## Blocked
 
 ### AUDIT-001 — Post-integration release-block audit before tag/push
 
-- Status: BLOCKED ON `INTEGRATION-001` COMMIT COMPLETION
-- Depends on: exact local commits produced by the accepted post-H3 Git-integration plan
-- Scope: audit the complete local release block from the remote baseline through M1 plus the new accepted identity/H3/documentation/governance commits; verify commit identities/parents/subjects/path scopes, no `.artifacts/**` inclusion, release-safe `Package.swift`, clean final working/index state, and consistency with accepted identity + H3 audit lineage
-- Push/tag remain locked until this audit is accepted and the release gate permits the next exact alpha tag
+- Status: COMPLETE / CLEAN — independent committed-history audit accepted with 50 PASS / 0 FAIL and no findings; exact base/R/G parent chain, 287+28 path partition, release-safe Package.swift, canonical README/product/backend identity, clean final tree, UltraGTK preservation, and explicit push-gate governance all passed. The audited block was subsequently published as `3.0.0-alpha.5`.
+- Evidence: `.artifacts/reviews/uikitultra-post-h3-post-integration-release-block-audit-01-2026-09-22/SOL_POST_INTEGRATION_RELEASE_BLOCK_AUDIT_01_REPORT.md`, SHA-256 `2660689a858d692f465cea71b41662021460825f111fa3d88913cab2f45d9ae5`.
 
 ### MIGRATION-001 — Swift 6 strict concurrency migration
 
-- Status: BLOCKED on AUDIT-001
+- Status: READY / UNBLOCKED BY AUDIT-001 — prerequisite release-block audit is accepted and published. This track is available, but the current native-backend roadmap is proceeding first through `NATIVE-ULAYOUT-001`; no Swift 6 source mutation is implied by readiness.
 - Depends on: post-integration release-block audit accepted
 - Scope: `Sources/Kit/**` Swift 6 strict concurrency annotations
 - Reference: `.agent/STATE_VNEXT_PLAN.md` §5
@@ -139,15 +137,16 @@ Active governance-tracked work items.
 
 ## Current Known Baseline
 
-- Current committed M1 HEAD: `9ded8fabc8ba0d2181d4a630ebc295599c27a87b` — `🪚 Add native Linux and Windows backend foundation`
-- Direct parent / expected upstream baseline: `69c3aaaa7b8e040bc206d0e9243dc90c1f23cb11`
-- Current post-commit branch: `master...origin/master [ahead 1]`
-- Push: LOCKED pending AUDIT-001 acceptance + separate maintainer authorization
+- Current published HEAD: `e71947ab66d49b0186cb3c905a5fe3a04ab24920` — `📖 Harden UIKitUltra development governance`
+- Product/release-base integration commit: `c507cc41a3c4cadee4aec715ad4e04398cce9f0b` — `🛠 Finalize UIKitUltra identity and UltraGTK integration`
+- Current release tag: annotated `3.0.0-alpha.5` -> `e71947ab66d49b0186cb3c905a5fe3a04ab24920`
+- Current branch: `master...origin/master` with no ahead/behind delta immediately after publication verification
+- Further tag/push operations remain separate explicit maintainer gates
 - M1 macOS accepted validation: 420 tests executed, 5 skipped, 0 failures; ordinary build/consumer/iOS generic target PASS; tvOS PASS relative to known historical availability baseline
 - M1 Ubuntu ARM64 accepted validation: Core, GTK-only, Qt-only, both/neither diagnostics, and `import UIKitPlus` consumer contract PASS
 - M1 Windows ARM64 accepted validation: selected closure + external consumer/direct canary PASS; RAW-byte evidence identity defect corrected and focused re-audit CLEAN
 - M2 GTK E1.1 accepted evidence: generator arithmetic `29/17/41/2/39/7` with diagnostics/blockers `0/0` and overrides empty; Ubuntu real-Wayland `83/0/0`; macOS `420/5/0` with native GTK activity `0`; D01 real Wayland runtime PASS/accepted with exact `400x400` fixture, centered UVStack, 20 margin, 12 spacing, real pointer sequence `0 -> 1 -> 2 -> 3`, native interaction, clean close, and no GTK/GLib critical; no broad Linux support claim
-- Current sequence: D01 accepted -> E0 COMPLETE -> finish UIKitUltra/Ultra identity cleanup + validation -> `NATIVE-ULAYOUT-001` -> freeze exact committed lane bases -> audited parallel GTK/Qt/Win/Android/TUI production lanes
+- Current sequence: Unified Layout architecture/stable sync accepted -> Correction 01 implementation plan accepted -> commit/freeze prerequisite stable-doc implementation base -> execute primary Tasks 01-05 -> independent post-implementation audit + PRIMARY acceptance -> commit exact common-graph base -> freeze backend lane bases -> audited parallel GTK/Qt/Win/Android/TUI production lanes
 
 ## Ongoing Maintenance
 

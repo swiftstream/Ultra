@@ -9,7 +9,7 @@
 
 Define the current Apple UIKitUltra constraint DSL runtime: pre-constraint
 storage, deferred activation, relative/tag resolution, and state-backed
-constant propagation over UIKit/AppKit Auto Layout, plus the durable future/research direction for UIKitUltra cross-backend semantic layout intent across Apple, GTK, Qt, Win, Android, and TUI.
+constant propagation over UIKit/AppKit Auto Layout, plus the accepted durable Unified Layout architecture for one portable constraint graph across Apple, GTK, Qt, Win, Android, and TUI.
 
 ## Invariants
 
@@ -44,81 +44,102 @@ Relative constraints can target views by tag via `PreConstraintViewable`; unreso
 
 Unified UIKitUltra layout must map honest shared intent onto each backend's real mechanism while preserving current Apple semantics unchanged: GTK/Qt/Win native layout primitives, Android parent-owned `LayoutParams`/ViewGroup mechanisms, and UIKitUltra-owned TUI cell layout. [NB9][NB13]
 
-### LY7: Cross-Backend Shared Semantic Intent, Not Shared GUI Solver (ACTIVE RESEARCH DIRECTION)
+### LY7: Portable Constraint Graph, Not Shared GUI Solver
 
-Cross-backend layout parity should represent portable UIKitUltra layout intent/constraint semantics and lower each intent to the honest backend mechanism. It must not reuse Apple `NSLayoutConstraint` as a hidden universal engine and must not introduce a UIKitUltra-owned cross-toolkit GUI solver without a new explicit architecture decision. [NB9]
+Unified Layout is one portable semantic constraint graph lowered independently by each backend.
 
-TUI is intentionally different: UIKitUltra owns TUI cell layout because the terminal provides no native widget/layout engine. This does not authorize reusing that TUI layout engine for GUI backends. [NB18]
+The common graph carries, at minimum:
 
-This remains research direction, not an implemented Unified Layout IR or broad cross-backend constraint implementation.
+- semantic target + attribute;
+- relation (`equal`, `lessThanOrEqual`, `greaterThanOrEqual`);
+- other target + attribute where applicable;
+- multiplier;
+- constant;
+- portable priority/strength;
+- State-backed value/lifecycle ownership;
+- pending/materialized/deapplied/removed state and materialization revision/epoch.
 
-### LY8: Exact-Native Lowering First (FUTURE/RESEARCH)
+Existing fluent constraint conveniences and the current relation/multiplier/priority expression style are migration targets over that graph.
 
-When a semantic maps exactly to a simple native property/container primitive,
-use that mechanism. The accepted example is E1.1 GTK parameterless
-`centerInSuperview()`: same GtkBox with native `halign=center` and
-`valign=center`. That narrow slice is not evidence that broad Apple Auto Layout
-parity already exists and must not be overstated into a general GtkConstraintLayout
-or portable constraint IR claim. [NB9]
+The graph is semantic truth, not a geometry engine. Apple continues to use native Auto Layout. GTK/Qt/Win/Android use their own native or backend-private constraint/layout mechanisms. TUI owns its integer-cell constraint engine. No single shared cross-toolkit GUI solver is authorized. [NB9][NB14][NB18]
 
-### LY9: Deferred Declaration Before Parent Remains Required (FUTURE/RESEARCH)
+Architecture acceptance does not imply that the portable graph or broad backend materializers are implemented yet. [NB12]
 
-The future shared semantic layer must preserve declaration-before-parent as a
-first-class capability: layout intent can be created while no parent exists,
-remain stored semantically, and materialize through backend-native behavior when
-a compatible parent appears. This requirement comes from existing Apple
-UIKitUltra pre-constraint behavior (LY2) and must not be dropped when designing
-shared layout semantics.
+### LY8: Exact-Native Lowering First, Backend-Private Gap Fill When Required
 
-### LY10: Automatic Detach/Reparent Persistence Is Not Frozen (OPEN/RESEARCH)
+When an accepted graph semantic maps exactly to a simple stock native property, constraint facility, or specialized container primitive, use that mechanism first.
 
-Do not claim automatic detach/reparent persistence. Current Apple behavior is
-not established as automatically surviving `parent A -> detach -> parent B`.
-Before universal reparent semantics are frozen, execute an Apple executable
-compatibility probe for:
+The accepted E1.1 GTK parameterless `centerInSuperview()` remains a narrow example: same GtkBox with native `halign=center` and `valign=center`.
+
+Missing stock support is not permission to weaken the common graph. When an accepted semantic cannot be represented faithfully by stock primitives, the backend may own constraint-capable layout machinery inside its authoritative native lifecycle:
+
+- GTK: native GtkConstraintLayout first; GTK-private layout-manager gap fill if required;
+- Qt: QWidget + Qt-private constraint-capable QLayout/geometry engine;
+- Win: WinUI native panels first; Win-private constraint-capable Panel/engine;
+- Android: ConstraintLayout first/equivalent; Android-private ViewGroup/engine for semantic gaps;
+- TUI: UIKitUltra-owned cell constraint engine.
+
+Backend-private engines must not create a shadow GUI hierarchy and must not become one shared cross-toolkit GUI solver. [NB2][NB9][NB13][NB14][NB18]
+
+### LY9: Deferred Declaration Before Parent Is Universal
+
+The portable constraint graph preserves declaration-before-parent as a first-class capability: a constraint may be created before a parent, sibling target, backend runtime, or native materialization exists; it remains semantic state and materializes when compatible context becomes available.
+
+This requirement comes from existing Apple UIKitUltra pre-constraint behavior (LY2) and applies to Apple, GTK, Qt, Win, Android, and TUI.
+
+### LY10: Detach/Reparent Compatibility Is Frozen to U02 Evidence
+
+Executable AppKit and UIKit probes agree exactly:
 
 ```text
-configure before parent
-attach parent A
-remove from A
-attach parent B
-observe automatic survival/reactivation vs explicit deapplyAllConstraints requirement
+super automatic reparent: NO
+super explicit deapply rebind: YES
+solo self constraint survives: YES
+relative automatic reparent: NO
+relative explicit deapply rebind: YES
 ```
 
-`deapplyAllConstraints()` exists, but automatic removal-time invocation is not
-established. Any deliberate improvement beyond current Apple behavior requires
-explicit compatibility review and must not silently change Apple semantics.
+Initial Unified Layout migration preserves those semantics. `removeAllConstraints()` destroys semantic declarations; `deapplyAllConstraints()` retains declarations while disposing/deactivating current materialization so they may bind again in compatible context.
 
-### LY11: Broad Backend Layout Expansion Ordering
+The portable graph may retain the technical capability for future automatic rematerialization, but changing observable Apple reparent behavior requires a separate compatibility decision and audit.
 
-D01 live acceptance and the complete public convenience census (E0) are accepted. The next shared layout gate is `NATIVE-ULAYOUT-001` Unified Layout Constraint Architecture research.
+### LY11: Unified Layout Architecture Gate Is Accepted; Implementation Remains Gated
 
-Broad GTK/Qt/Win/Android/TUI layout convenience expansion waits for that shared architecture result. After it is accepted, backend implementation may proceed in isolated parallel lanes under `PARALLEL_DEVELOPMENT.md` rather than a single serial backend sequence.
+D01, E0, U02 lifecycle evidence, historical constraint-graph reconciliation, U08/U09 Correction 01, U10 Correction 01, and the focused independent Correction 01 re-audit are accepted for `NATIVE-ULAYOUT-001`.
 
-Narrow already-accepted E1.1 GTK center equivalence is historical evidence and is not blocked retroactively by open reparent research.
+Broad implementation still requires reviewed implementation planning and exact lane bases. Backend work may then proceed in isolated parallel lanes under `PARALLEL_DEVELOPMENT.md`, while the common graph/API and Apple compatibility remain primary-owned.
 
-### LY12: Android and TUI Are Mandatory Unified-Layout Inputs
+Architecture acceptance is not a backend support claim. [NB10][NB12][NB20]
 
-`NATIVE-ULAYOUT-001` must treat Android and TUI as first-class evidence, not future add-ons.
+### LY12: Android and TUI Implement the Same Accepted Common Graph
+
+Android and TUI are first-class Unified Layout backends, not reduced follow-ons.
 
 Android requirements include:
 
-- parent-owned `LayoutParams` semantics;
-- generic `UView` must remain a true child-containing container;
-- `FrameLayout` vs custom `ViewGroup` vs ConstraintLayout-informed ownership must be decided by semantic fit rather than naming symmetry;
-- declaration-before-parent/deferred intent must lower correctly once the eventual parent/container is known.
+- parent-owned `LayoutParams` as contextual materialization, never semantic truth;
+- generic `UView` must be a true child-containing, full-common-graph-capable free/content owner;
+- ConstraintLayout is the preferred rich stock candidate where faithful;
+- Android-private ViewGroup/constraint machinery may fill accepted semantic gaps;
+- declaration-before-parent must materialize correctly once the eventual parent/container is known.
 
 TUI requirements include:
 
-- cell/EGC-based dimensions rather than pixels;
+- the same common relation, multiplier/expression, constant, priority/strength, State, parent/sibling-target, and deferred lifecycle semantics;
+- integer cell/EGC geometry with deterministic quantization;
 - intrinsic/min/natural sizing;
-- stack/grid/flex-like placement;
-- terminal resize;
-- clipping and scroll viewports;
-- focus/pointer hit-test geometry;
-- capability-aware images whose layout still has deterministic cell bounds.
+- stack/grid/flex-like specialized placement;
+- terminal resize, clipping, scrolling, focus and pointer hit-test geometry;
+- capability-aware images with deterministic cell bounds.
 
-A common semantic layout contract must support these requirements without forcing GUI backends through a TUI layout solver or forcing TUI through Apple constraints.
+TUI solves the common graph in its own backend-local engine. GUI backends never route through the TUI solver. [NB17][NB18]
+
+
+### LY13: Generic UView Is Full-Graph-Capable; Specialized Containers Stay Specialized
+
+Generic `UView` is the free/content relation-capable owner for the accepted common constraint graph. A backend may not select an underpowered generic owner and then remove common semantics to fit it.
+
+Specialized stack, grid, scroll, split, list/collection and similar containers retain their native/backend-specialized layout and virtualization roles. Common child constraints may lower into equivalent specialized participation, an internal free/content owner, backend-private relation machinery, or an explicit structural-conflict diagnostic. Silent no-op behavior is forbidden. [NB13][NB14][NB16]
 
 ## Forbidden Patterns
 
@@ -128,25 +149,29 @@ A common semantic layout contract must support these requirements without forcin
 - Silent cross-hierarchy tag search semantics changes.
 - Reusing the Apple `PreConstraint` / `NSLayoutConstraint` engine as a hidden
   universal GTK/Qt/WinUI layout solver. [NB9]
-- Claiming automatic detach/reparent persistence, portable constraint IR
-  implementation, general GtkConstraintLayout implementation, or a custom
-  universal layout solver as current architecture. [LY7][LY8][LY10]
+- Claiming automatic super/relative detach-reparent rematerialization as current Apple behavior. [LY10]
+- Claiming the accepted portable constraint graph or broad backend materializers are already implemented before implementation evidence exists. [LY7][LY11]
+- Replacing native specialized containers wholesale with one free constraint engine. [LY13]
+- Introducing one shared cross-toolkit GUI solver or reusing the TUI solver for GUI backends. [LY7][LY8][LY12]
 
 ## Integration Rules
 
 - New layout DSL methods must declare whether behavior is solo/super/relative.
 - New relative APIs must define unresolved-target behavior.
 - State-backed layout APIs must explicitly document listener and lifecycle impact.
-- Future shared layout APIs must lower platform-neutral semantic intent to real
-  native toolkit mechanisms and must not pre-authorize a cross-toolkit solver.
-- Broad E1 parity work requires D01, E0 census, and Unified Layout research first.
+- Shared layout APIs must encode the accepted portable graph and lower it through backend-native/backend-local mechanisms without introducing a cross-toolkit GUI solver.
+- Common graph/API and Apple compatibility changes remain primary-owned; backend materializers follow reviewed implementation plans and exact lane bases.
+- Architecture acceptance alone must never be reported as backend support.
 
 ## Audit Implications
 
 Layout patches must validate:
-- deferred activation correctness,
-- duplicate constraint replacement behavior,
-- tag-based relative resolution consistency,
-- state-constant propagation safety.
-- that reparent/universal-constraint claims remain research-scoped until the
-  Apple parent A -> detach -> parent B probe exists.
+- deferred activation correctness;
+- duplicate constraint replacement behavior;
+- tag-based relative resolution consistency;
+- State-backed graph update/materialization safety;
+- relation, multiplier/expression, constant and priority/strength semantics where touched;
+- backend-local materialization without shadow GUI hierarchy;
+- specialized-container preservation;
+- current U02 reparent compatibility unless a separately reviewed behavior change explicitly supersedes it;
+- implementation/support claims against actual backend evidence, never architecture acceptance alone.
