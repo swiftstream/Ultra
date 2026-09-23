@@ -142,13 +142,45 @@ Rules:
 
 - Write the subject in English.
 - Use exactly one leading semantic emoji.
-- Keep the subject short, action-oriented, and normally imperative in spirit (`Add`, `Fix`, `Correct`, `Document`, `Remove`, `Harden`, `Synchronize`, etc.).
+- Keep the subject short, action-oriented, and normally imperative in spirit (`Add`, `Fix`, `Correct`, `Document`, `Remove`, `Harden`, `Finalize`, etc.).
 - An optional semantic scope may use `:`, for example `Window: ...` or `State: ...`, when it improves clarity.
 - Wrap Swift/API/type/symbol names in backticks, for example `UList`, `NSTableView`, `Window`, or `State`.
 - Do not prefix subjects with `UIKitUltra:` merely to repeat the repository name.
 - Do not use generic Conventional Commit prefixes such as `feat:`, `fix:`, or `chore:` by default.
 - Do not append contributor-integration suffixes such as `(#54 by ...)` to ordinary maintainer-local commits. Such historical forms, if present, belong to contributor integration context rather than normal local work.
 - Never add coding-agent, model, or tool attribution to source headers or commit messages merely because assisted tooling participated in the work.
+
+### Human-Oriented History
+
+Commit subjects describe the repository or product change, not the internal development workflow that produced it.
+
+Prefer domain and implementation language a maintainer would naturally expect to read in long-lived Git history. A future reader should understand what changed in UIKitUltra without needing to know that agents, prompts, audit sessions, task files, artifact handoffs, correction waves, or staged review gates were involved.
+
+Do not use internal orchestration state as the subject when a direct technical description exists. In particular, avoid process-heavy words such as `synchronize`, `gate`, `candidate`, `closure`, `wave`, `execution`, or `acceptance` when they merely describe the development workflow rather than the committed change itself.
+
+These words are not globally forbidden. They remain appropriate when the committed code or documentation genuinely implements that concept—for example, a synchronization primitive, an audit subsystem, or an explicit product-level execution API. The rule is semantic: describe the change itself rather than the machinery used to produce or review it.
+
+Avoid subjects like:
+
+```text
+📖 Synchronize Unified Layout implementation gates
+📖 Record Unified Layout plan acceptance
+📖 Close Unified Layout correction wave
+🛠 Execute Unified Layout Task 03
+📖 Update handoff after Sol audit
+🧪 Validate implementation candidate
+```
+
+Prefer subjects like:
+
+```text
+📖 Finalize Unified Layout constraint architecture
+🪚 Add portable layout constraint values
+🪚 Add portable layout constraint graph
+🛠 Preserve Apple constraint compatibility
+🧪 Cover Unified Layout source compatibility
+📖 Document native layout ownership
+```
 
 ### Established semantic emoji vocabulary
 
