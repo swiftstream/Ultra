@@ -1,9 +1,10 @@
-#if os(macOS) || os(iOS) || os(tvOS)
 import Foundation
+#if os(macOS) || os(iOS) || os(tvOS)
 #if os(macOS)
 import AppKit
 #else
 import UIKit
+#endif
 #endif
 
 prefix operator >=
@@ -26,30 +27,31 @@ public prefix func <=-(rhs: CGFloat) -> ConstraintValueType {
     .init(.lessThanOrEqual, -1 * rhs)
 }
 
-/// Operator for constraint + multiplier
-/// Example:
-/// ```swift
-///view.left(to: view2, 350 ~ 1.5)
-///```
-/// `350 ~ 1.5` above means: 350pt with 1.5 multiplier
+/// Operator for constraint + multiplier.
+/// Example: `view.left(to: other, 350 ~ 1.5)` means 350 points with a 1.5 multiplier.
 infix operator ~ : AdditionPrecedence
 public func ~(lhs: ConstraintValue, rhs: CGFloat) -> ConstraintValue {
-    ConstraintValueType(lhs.constraintValue.relation, lhs.constraintValue.value, rhs, lhs.constraintValue.priority)
+    ConstraintValueType(lhs.constraintValue.semanticRelation,
+                        lhs.constraintValue.value,
+                        rhs,
+                        lhs.constraintValue.strength.rawValue)
 }
 
-
-/// Operator for constraint + layout-priority
-/// Example:
-/// ```swift
-///view.left(to: view2, 350 ! 999)
-///```
-/// `350 ! 999` above means: 350pt with 999 priority
+/// Operator for constraint + layout priority/strength.
+/// Example: `view.left(to: other, 350 ! 999)` means 350 points with priority 999.
 infix operator ! : AdditionPrecedence
-public func !(lhs: ConstraintValue, rhs: UILayoutPriority) -> ConstraintValue {
-    ConstraintValueType(lhs.constraintValue.relation, lhs.constraintValue.value, lhs.constraintValue.multiplier, rhs)
+public func !(lhs: ConstraintValue, rhs: Float) -> ConstraintValue {
+    ConstraintValueType(lhs.constraintValue.semanticRelation,
+                        lhs.constraintValue.value,
+                        lhs.constraintValue.multiplier,
+                        rhs)
 }
 
-public func !(lhs: ConstraintValue, rhs: Float) -> ConstraintValue {
-    ConstraintValueType(lhs.constraintValue.relation, lhs.constraintValue.value, lhs.constraintValue.multiplier, .init(rhs))
+#if os(macOS) || os(iOS) || os(tvOS)
+public func !(lhs: ConstraintValue, rhs: UILayoutPriority) -> ConstraintValue {
+    ConstraintValueType(lhs.constraintValue.semanticRelation,
+                        lhs.constraintValue.value,
+                        lhs.constraintValue.multiplier,
+                        rhs.rawValue)
 }
 #endif

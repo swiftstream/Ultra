@@ -22,7 +22,8 @@ extension DeclarativeProtocol {
                                         attribute2: attribute2,
                                         toSafe: toSafe,
                                         fromView: declarativeView,
-                                        destinationView: destinationView)
+                                        destinationView: destinationView,
+                                        intentKind: .relative)
         if let _ = declarativeView.superview {
             declarativeView.activateRelative(pc)
         } else {
@@ -580,6 +581,7 @@ extension DeclarativeProtocol {
         guard let _self = self as? DeclarativeProtocolInternal else { return }
         guard let destinationView = preConstraintView.unwrapWithSuperview(superview) else {
             guard let tag = preConstraintView.tag else { return }
+            pc.intent.markPendingTarget()
             NotificationCenter.default.addObserver(for: AddedViewWithTag(tag)) {
                 self.activateRelative(pc)
             }
@@ -588,20 +590,24 @@ extension DeclarativeProtocol {
         guard let _destinationView = destinationView as? DeclarativeProtocolInternal else { return }
         // Deactivate duplicate constraints and remove them from array
         _self._properties.appliedPreConstraintsRelative.removeAll {
-            $0 != pc
+            let shouldRemove = $0 != pc
                 && $0.attribute1 == pc.attribute1
                 &&  $0.attribute2 == pc.attribute2
                 && $0.relation == pc.relation
                 && $0.fromView === pc.fromView
                 &&  $0.destinationView?.preConstraintView?.unwrapWithSuperview(superview) === destinationView
+            if shouldRemove { $0.intent.remove() }
+            return shouldRemove
         }
         _destinationView._properties.appliedPreConstraintsRelative.removeAll {
-            $0 != pc
+            let shouldRemove = $0 != pc
                 && $0.attribute1 == pc.attribute2
                 &&  $0.attribute2 == pc.attribute1
                 && $0.relation == pc.relation
                 && $0.fromView === destinationView
                 &&  $0.destinationView?.preConstraintView?.unwrapWithSuperview(superview) === pc.fromView
+            if shouldRemove { $0.intent.remove() }
+            return shouldRemove
         }
         if let index = _self._properties.appliedPreConstraintsRelative.firstIndex(where: {
             $0.attribute1 == pc.attribute1
@@ -610,6 +616,7 @@ extension DeclarativeProtocol {
                 && $0.fromView === pc.fromView
                 &&  $0.destinationView?.preConstraintView?.unwrapWithSuperview(superview) === destinationView
         }) {
+            _self._properties.appliedPreConstraintsRelative[index].intent.remove()
             _self._properties.appliedPreConstraintsRelative[index].constraint?.isActive = false
             _self._properties.appliedPreConstraintsRelative[index].constraint?.shouldBeArchived = true
             _self._properties.appliedPreConstraintsRelative.remove(at: index)
@@ -617,6 +624,7 @@ extension DeclarativeProtocol {
         guard let _ = destinationView.superview else {
             _self._properties.notAppliedPreConstraintsRelative.removeAll(where: { $0 === pc })
             if let inverted = pc.inverted() {
+                pc.intent.remove()
                 _destinationView._properties.notAppliedPreConstraintsRelative.append(inverted)
             }
             return
@@ -818,6 +826,7 @@ extension DeclarativeProtocol {
         }
         // Store constraint into pre constraint
         pc.constraint = constraint
+        pc.intent.markMaterialized()
         // Activate constraint
         constraint?.isActive = true
         // Redraw itself

@@ -1,26 +1,33 @@
-#if os(macOS) || os(iOS) || os(tvOS)
 import Foundation
+#if os(macOS) || os(iOS) || os(tvOS)
 #if os(macOS)
 import AppKit
 #else
 import UIKit
 #endif
+#endif
 
 public struct ConstraintValueType: ConstraintValue {
     public var constraintValue: ConstraintValueType { self }
-    
-    let relation: NSLayoutConstraint.Relation
+
+    let semanticRelation: _LayoutRelation
     let value, multiplier: CGFloat
-    let priority: UILayoutPriority
-    
-    init (_ mode: NSLayoutConstraint.Relation = .equal,
-          _ value: CGFloat,
-          _ multiplier: CGFloat = 1,
-          _ priority: UILayoutPriority = .init(1000)) {
-        self.relation = mode
+    let strength: _LayoutStrength
+
+    init(_ mode: _LayoutRelation = .equal,
+         _ value: CGFloat,
+         _ multiplier: CGFloat = 1,
+         _ strength: Float = 1000) {
+        self.semanticRelation = mode
         self.value = value
         self.multiplier = multiplier
-        self.priority = priority
+        self.strength = _LayoutStrength(strength)
     }
+}
+
+#if os(macOS) || os(iOS) || os(tvOS)
+internal extension ConstraintValueType {
+    var relation: NSLayoutConstraint.Relation { semanticRelation.appleRelation }
+    var priority: UILayoutPriority { strength.applePriority }
 }
 #endif

@@ -22,7 +22,8 @@ extension DeclarativeProtocol {
                                         attribute2: attribute2,
                                         toSafe: toSafe,
                                         fromView: declarativeView,
-                                        destinationView: destinationView)
+                                        destinationView: destinationView,
+                                        intentKind: .super)
         if let _ = declarativeView.superview {
             declarativeView.activateSuper(pc)
         } else {
@@ -380,8 +381,13 @@ extension DeclarativeProtocol {
         guard let superview = declarativeView.superview else { return }
         guard let _self = self as? DeclarativeProtocolInternal else { return }
         // Deactivate duplicate constraint and remove it from array
-        _self._properties.notAppliedPreConstraintsSuper.removeAll { $0 != pc && $0.attribute1 == pc.attribute1 && $0.relation == pc.relation }
+        _self._properties.notAppliedPreConstraintsSuper.removeAll {
+            let shouldRemove = $0 != pc && $0.attribute1 == pc.attribute1 && $0.relation == pc.relation
+            if shouldRemove { $0.intent.remove() }
+            return shouldRemove
+        }
         if let index = _self._properties.appliedPreConstraintsSuper.firstIndex(where: { $0.attribute1 == pc.attribute1 && $0.relation == pc.relation }) {
+            _self._properties.appliedPreConstraintsSuper[index].intent.remove()
             _self._properties.appliedPreConstraintsSuper[index].constraint?.isActive = false
             _self._properties.appliedPreConstraintsSuper[index].constraint?.shouldBeArchived = true
             _self._properties.appliedPreConstraintsSuper.remove(at: index)
@@ -471,6 +477,7 @@ extension DeclarativeProtocol {
         }
         // Store constraint into pre constraint
         pc.constraint = constraint
+        pc.intent.markMaterialized()
         // Activate constraint
         constraint?.isActive = true
         // Link internal state with external

@@ -1,8 +1,10 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+import Foundation
 #if os(macOS)
 import AppKit
 #else
 import UIKit
+#endif
 #endif
 
 enum DeclarativeConstraintAnySide {
@@ -11,15 +13,20 @@ enum DeclarativeConstraintAnySide {
     case d(DeclarativeConstraintDSide)
     case x(DeclarativeConstraintXSide)
     case y(DeclarativeConstraintYSide)
-    
-    var attribute: NSLayoutConstraint.Attribute {
+
+    var layoutAttribute: _LayoutAttribute {
         switch self {
-        case .cx(let side): return side.side
-        case .cy(let side): return side.side
-        case .d(let side): return side.side
-        case .x(let side): return side.side
-        case .y(let side): return side.side
+        case .cx(let side): return side.layoutAttribute
+        case .cy(let side): return side.layoutAttribute
+        case .d(let side): return side.layoutAttribute
+        case .x(let side): return side.layoutAttribute
+        case .y(let side): return side.layoutAttribute
         }
     }
+}
+
+#if os(macOS) || os(iOS) || os(tvOS)
+internal extension DeclarativeConstraintAnySide {
+    var attribute: NSLayoutConstraint.Attribute { layoutAttribute.appleAttribute }
 }
 #endif

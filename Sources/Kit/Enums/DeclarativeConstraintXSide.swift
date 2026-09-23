@@ -1,50 +1,31 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+import Foundation
 #if os(macOS)
 import AppKit
 #else
 import UIKit
 #endif
+#endif
 
 public enum DeclarativeConstraintXSide: Int {
     case leading, leadingMargin, left, leftMargin, trailing, trailingMargin, right, rightMargin, centerX, centerXMargin
-    var side: NSLayoutConstraint.Attribute {
+
+    var layoutAttribute: _LayoutAttribute {
         switch self {
         case .leading: return .leading
-        case .leadingMargin:
-            #if os(macOS)
-            return .leading
-            #else
-            return .leadingMargin
-            #endif
+        case .leadingMargin: return .leadingMargin
         case .left: return .left
-        case .leftMargin:
-            #if os(macOS)
-            return .left
-            #else
-            return .leftMargin
-            #endif
+        case .leftMargin: return .leftMargin
         case .trailing: return .trailing
-        case .trailingMargin:
-            #if os(macOS)
-            return .trailing
-            #else
-            return .trailingMargin
-            #endif
+        case .trailingMargin: return .trailingMargin
         case .right: return .right
-        case .rightMargin:
-            #if os(macOS)
-            return .right
-            #else
-            return .rightMargin
-            #endif
+        case .rightMargin: return .rightMargin
         case .centerX: return .centerX
-        case .centerXMargin:
-            #if os(macOS)
-            return .centerX
-            #else
-            return .centerXWithinMargins
-            #endif
+        case .centerXMargin: return .centerXWithinMargins
         }
     }
+
+    #if os(macOS) || os(iOS) || os(tvOS)
+    var side: NSLayoutConstraint.Attribute { layoutAttribute.appleAttribute }
+    #endif
 }
-#endif

@@ -223,6 +223,29 @@ macOS-only views (guarded by `#if os(macOS)`):
 - `MacOS+GlassEffectView.swift` — macOS 26+ native `UGlassEffectView: NSGlassEffectView` declarative Glass host.
 - `MacOS+VisualEffectView.swift` — macOS native `UVisualEffectView: NSVisualEffectView` legacy effect host.
 
+### Sources/Kit/Layout/**
+
+Primary-owned Unified Layout semantic substrate shared by all selected backends:
+
+- `LayoutConstraintSemantics.swift` — toolkit-neutral relation, attribute, region,
+  and strength values for the maximal portable constraint graph. It is semantic
+  data, not a cross-toolkit GUI solver. [LY7][LY10][NB9]
+- `LayoutConstraintIntent.swift` — semantic constraint declaration, constraint
+  kind, stable target identity/token representation, replacement key, and
+  pending/materialized/deapplied/removed lifecycle. Object-target identity is
+  weak-target plus immutable strong token; removal is terminal while deapply
+  preserves the declaration for explicit rematerialization. [LY7][LY10][LY11]
+- `AppleLayoutConstraintMapping.swift` — Apple-only conversion between neutral
+  layout values and `NSLayoutConstraint`, including canonical weak-key /
+  strong-token object identity. Wave 01 preserves native Auto Layout lowering,
+  stores requested strength without applying it during initial materialization,
+  and keeps the accepted safe-content anchor/fallback multiplier behavior.
+  Baseline native attributes are outside the current portable/public constraint
+  vocabulary and fail closed rather than being silently mapped. [LY7][LY10][LY11]
+
+Backend-native GTK/Qt/Win/Android/TUI layout lowering is not owned by this
+directory and is not implied by the portable graph implementation. [NB9][NB12]
+
 ### Sources/Kit/Extensions/**
 
 Extension-driven feature composition (the `DeclarativeProtocol+Feature.swift` pattern):
@@ -282,7 +305,7 @@ generator artifacts remain historical evidence and must not be rewritten.
 ### Sources/Kit/Objects/**
 
 - `AttributedString.swift` — attributed string with color state listener and `AnyString.onUpdate`.
-- `PreConstraint.swift` — deferred layout constraint with self-owned `StateListener`.
+- `PreConstraint.swift` — legacy Apple deferred native constraint materialization boundary; owns the existing self-owned `StateListener` and exactly one portable `_LayoutConstraintIntent` declaration whose lifecycle follows materialization/deapply/removal. [LY7][LY10][LY11]
 - `ForEach.swift` — `ForEach` scoped subscriptions.
 
 ### Tests/UltraTests/**
@@ -310,6 +333,18 @@ generator artifacts remain historical evidence and must not be rewritten.
 - `MacOSControlContentInsetsTests.swift` — focused native construction,
   geometry, fluent mapping, State ownership, and supplied-cell compatibility
   coverage for macOS controls. [LC1][LC3][PA1][PA3][PA5][FC1][FC2][FC5][FC6][FC11][FC12][ST6][ST8]
+- `LayoutConstraintSemanticTests.swift` — toolkit-neutral semantic coverage
+  for portable relation/attribute/region/strength values, replacement identity,
+  weak target identity, lifecycle, and State-backed constant ownership.
+  [LY7][LY10][LY11]
+- `UnifiedLayoutAppleCompatibilityTests.swift` — focused Apple lowering and
+  lifecycle compatibility coverage, including canonical token reuse/non-retention,
+  distinct inverted intent, safe-content handled/fallback behavior, requested-
+  priority non-application in Wave 01, and deapply/rematerialization/removal.
+  [LY7][LY10][LY11][PA1]
+- `UnifiedLayoutSourceCompatibilityTests.swift` — compile-focused coverage for
+  the existing public constraint DSL spellings and overload resolution after
+  portable semantic extraction. [FC1][FC2][FC3][LY7]
 - `GTKPublicPrimitiveTests.swift` / `GTKPublicPrimitiveIntegrationTests.swift` —
   retained UIKitUltra public-facade GTK primitive coverage. Native-foundation
   runtime/layout/signal tests now belong to the external `UltraGTKTests`
@@ -335,7 +370,7 @@ certification. [NB12]
   `Sources/Core/StatesHolder.swift` own the portable core State engine;
   `Sources/Kit/Protocols/StateBindingOwner.swift` remains the UIKitUltra-side
   listener-ownership bridge.
-- `PreConstraint.swift` — self-owned `StateListener` pattern (completed in milestone 6).
+- `PreConstraint.swift` — self-owned `StateListener` pattern (completed in milestone 6) plus the Wave 01 bridge from legacy Apple deferred constraints to one portable semantic intent; native lowering remains Apple-owned.
 - `Identable.swift` — identity conformance for diff.
 - `Array+Diff.swift` — collision-safe identity and duplicate matching (completed in milestone 7).
 - `Menu.swift` owns native `_NSMenu` declarative-item storage; `MenuItem.swift` remains cycle-free; native AppKit ownership, not reverse wrapper cycles, keeps closure actions alive. [RT7][PA1][PA3]

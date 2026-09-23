@@ -1,29 +1,25 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+import Foundation
 #if os(macOS)
 import AppKit
 #else
 import UIKit
 #endif
+#endif
 
 public enum DeclarativeConstraintYSide: Int {
     case top, topMargin, bottom, bottomMargin
-    var side: NSLayoutConstraint.Attribute {
+
+    var layoutAttribute: _LayoutAttribute {
         switch self {
         case .top: return .top
-        case .topMargin:
-            #if os(macOS)
-            return .top
-            #else
-            return .topMargin
-            #endif
+        case .topMargin: return .topMargin
         case .bottom: return .bottom
-        case .bottomMargin:
-            #if os(macOS)
-            return .bottom
-            #else
-            return .bottomMargin
-            #endif
+        case .bottomMargin: return .bottomMargin
         }
     }
+
+    #if os(macOS) || os(iOS) || os(tvOS)
+    var side: NSLayoutConstraint.Attribute { layoutAttribute.appleAttribute }
+    #endif
 }
-#endif
