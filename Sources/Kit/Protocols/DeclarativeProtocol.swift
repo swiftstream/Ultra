@@ -28,4 +28,11 @@ public protocol DeclarativeProtocol: AnyObject {
     var tag: Int { get set }
 }
 protocol AnyDeclarativeProtocol: DeclarativeProtocol, _BackgroundColorable {}
+#else
+@MainActor
+public protocol DeclarativeProtocol: AnyObject {
+    associatedtype V: AnyObject, DeclarativeProtocol = Self
+
+    var declarativeView: V { get }
+}
 #endif
