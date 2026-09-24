@@ -53,6 +53,7 @@ This file stores lazy durable current-state memory for UIKitUltra agent work. Do
 
 ## Baselines
 
+- `PRIMARY-PEE-001` non-Apple portable public constraint emitters are implementation-accepted. Public non-Apple `DeclarativeProtocol` constraint surface is exactly 87 methods (47 fully portable; 40 mixed with Apple-only `relation`/`priority` labels removed; no new public relation/priority type). State/aspectRatio default strength is 750; width/heightToSuperview is 1000; ConstraintValue paths preserve relation/multiplier/strength from the value. The seam is a portable semantic emitter + internal MainActor host/store over the accepted Unified Layout graph; it is not a geometry engine and claims no native GTK/Qt/Win/Android/TUI materialization. External consumer gate allows ordinary `import Ultra` plus ordinary `import Foundation` for Foundation types such as `CGFloat`; Ultra does not re-export Foundation in this wave. Accepted source unit is the seven-path set under `Sources/Kit/**` Portable* plus `DeclarativeProtocol.swift` and the two focused UltraTests files.
 - Accepted NATIVE-ULAYOUT-001 primary-wave macOS baseline: 442 tests executed, 5 skipped, 0 failures under both Xcode 26.6 / Swift 6.3.3 and Xcode 27 / Swift 6.4.
 - iOS simulator baseline: 218
 

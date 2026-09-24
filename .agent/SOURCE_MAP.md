@@ -242,6 +242,25 @@ Primary-owned Unified Layout semantic substrate shared by all selected backends:
   and keeps the accepted safe-content anchor/fallback multiplier behavior.
   Baseline native attributes are outside the current portable/public constraint
   vocabulary and fail closed rather than being silently mapped. [LY7][LY10][LY11]
+- `PortablePreConstraintViewable.swift` — non-Apple public `PreConstraintViewable`
+  spelling; `Int` represents tag targets and internal conversion maps nil/Int/host
+  to the accepted semantic target identity. [LY3][LY9]
+- `PortableLayoutConstraintHost.swift` — internal MainActor host seam: stable
+  identity token, semantic store, contextual parent, scoped tag lookup,
+  attempt/dispose materialization hooks, and retry entrypoints. Not a public
+  layout-host protocol. [LY2][LY9]
+- `PortableLayoutConstraintStore.swift` — non-Apple semantic declaration/lifecycle
+  store only: ordered intent records, accepted `replacementKey` replacement,
+  terminal `removeAll` vs retained `deapplyAll`, explicit-deapply rebind and
+  pending retry, contextual super/relative deapply without automatic rebind,
+  solo survival across parent change. Holds no geometry and no native backend
+  objects. [LY1][LY2][LY9][LY10]
+- `PortableDeclarativeConstraints.swift` — non-Apple public constraint emitter
+  surface over the portable graph (exactly 87 methods; 47 portable / 40 mixed).
+  Injects accepted strength defaults (State/aspectRatio 750; width/heightToSuperview
+  1000) and preserves ConstraintValue relation/multiplier/strength. Ordinary
+  `import Foundation` only; no Foundation re-export and no native materializer.
+  [LY6][LY7][LY11]
 
 Backend-native GTK/Qt/Win/Android/TUI layout lowering is not owned by this
 directory and is not implied by the portable graph implementation. [NB9][NB12]
@@ -345,6 +364,15 @@ generator artifacts remain historical evidence and must not be rewritten.
 - `UnifiedLayoutSourceCompatibilityTests.swift` — compile-focused coverage for
   the existing public constraint DSL spellings and overload resolution after
   portable semantic extraction. [FC1][FC2][FC3][LY7]
+- `PortableLayoutConstraintStoreTests.swift` — non-Apple store lifecycle
+  coverage: weak identity, Int tag mapping, declaration before parent,
+  unresolved-tag retry, replacementKey replacement, terminal removal, explicit
+  deapply/rebind, ordinary super reparent behavior, solo survival, State
+  identity/payload, and deterministic record order. [LY1][LY2][LY9][LY10]
+- `PortableLayoutSourceCompatibilityTests.swift` — non-Apple public emitter
+  source-compatibility coverage for reduced mixed overloads, State/ConstraintValue
+  defaults (750/1000), safe-area region, and mixed-center axis semantics.
+  [LY7][LY11][FC1]
 - `GTKPublicPrimitiveTests.swift` / `GTKPublicPrimitiveIntegrationTests.swift` —
   retained UIKitUltra public-facade GTK primitive coverage. Native-foundation
   runtime/layout/signal tests now belong to the external `UltraGTKTests`
