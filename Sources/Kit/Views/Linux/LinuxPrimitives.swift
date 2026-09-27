@@ -115,7 +115,116 @@ private final class GTKButtonActionStorage: @unchecked Sendable {
 }
 
 @MainActor
-open class UView: GTKView {}
+open class UView: GTKFreeView, DeclarativeProtocol {
+    public typealias V = UView
+
+    public var declarativeView: UView { self }
+
+    internal let _layoutIdentityToken = _LayoutObjectIdentityToken()
+    internal lazy var _layoutConstraintStore = _LayoutConstraintStore(host: self)
+    internal var _layoutTag = 0
+    nonisolated(unsafe) internal var _layoutNativeHandles: [_LayoutConstraintReplacementKey: GTKConstraintHandle] = [:]
+    nonisolated(unsafe) internal var _layoutStateListeners: [UUID: StateListener] = [:]
+    internal var _layoutLastMaterializationDiagnostic: _GTKLayoutMaterializationDiagnostic?
+
+    private var attachedRuntime: GTKMainActorRuntime?
+
+    public override init() {
+        super.init()
+        _GTKLayoutHostRegistry.shared.register(self)
+    }
+
+    public init(@BodyBuilder block: BodyBuilder.SingleView) {
+        super.init()
+        _GTKLayoutHostRegistry.shared.register(self)
+        _appendBodyBuilderItem(block())
+    }
+
+    @discardableResult
+    public func body(@BodyBuilder block: BodyBuilder.SingleView) -> Self {
+        _appendBodyBuilderItem(block())
+        return self
+    }
+
+    @discardableResult
+    public func subviews(@BodyBuilder block: BodyBuilder.SingleView) -> Self {
+        body { block() }
+    }
+
+    public static func subviews(@BodyBuilder block: BodyBuilder.SingleView) -> UView {
+        UView(block: block)
+    }
+
+    public var tag: Int {
+        get { _layoutTag }
+        set {
+            _layoutTag = newValue
+            _layoutNotifyHierarchyChanged()
+        }
+    }
+
+    @discardableResult
+    public func tag(_ value: Int) -> Self {
+        tag = value
+        return self
+    }
+
+    package func _appendBodyBuilderItem(_ item: BodyBuilderItemable) {
+        for child in item.bodyBuilderItem._flatten() {
+            guard let view = child as? GTKView else {
+                preconditionFailure("UIKitUltra GTK view child is not a GTKView")
+            }
+            super.append(view)
+            if let attachedRuntime,
+               let attachable = view as? _GTKRuntimeAttachable {
+                attachable._attachGTKRuntime(attachedRuntime)
+            }
+        }
+    }
+
+    public override func _didAppendChild(_ child: GTKView) {
+        _layoutNotifyHierarchyChanged()
+    }
+
+    public override func _willRemoveChild(_ child: GTKView) {
+        guard let target = child as? UView else { return }
+        _layoutReconcileDependents(beforeRemoving: target)
+    }
+
+    public override func _didRemoveChild(_ child: GTKView) {
+        (child as? UView)?._layoutNotifyHierarchyChanged()
+        _layoutNotifyHierarchyChanged()
+    }
+
+    deinit {
+        _layoutStateListeners.values.forEach { $0.cancel() }
+        _layoutStateListeners.removeAll()
+        _layoutNativeHandles.removeAll()
+        attachedRuntime = nil
+    }
+}
+
+@MainActor
+extension UView: _GTKRuntimeAttachable {
+    package func _attachGTKRuntime(_ runtime: GTKMainActorRuntime) {
+        if let attachedRuntime {
+            precondition(attachedRuntime === runtime, "GTK view attached to a different runtime")
+            return
+        }
+        attachedRuntime = runtime
+        for child in children {
+            (child as? _GTKRuntimeAttachable)?._attachGTKRuntime(runtime)
+        }
+    }
+
+    package func _detachGTKRuntime() {
+        guard attachedRuntime != nil else { return }
+        for child in children.reversed() {
+            (child as? _GTKRuntimeAttachable)?._detachGTKRuntime()
+        }
+        attachedRuntime = nil
+    }
+}
 
 @MainActor
 open class UButton: GTKButton {
@@ -292,6 +401,7 @@ open class UStackView: GTKBox {
                let attachedRuntime {
                 attachable._attachGTKRuntime(attachedRuntime)
             }
+            (view as? UView)?._layoutNotifyHierarchyChanged()
         }
     }
 
