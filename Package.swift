@@ -79,6 +79,28 @@ var package = Package(
 )
 
 #if os(Linux)
+package.targets.append(
+    .systemLibrary(
+        name: "CQt6Widgets",
+        path: "Sources/QtRuntimeBridge/Qt6WidgetsSystem",
+        pkgConfig: "Qt6Widgets"
+    )
+)
+package.targets.append(
+    .target(
+        name: "QtRuntimeBridge",
+        dependencies: ["CQt6Widgets"],
+        path: "Sources/QtRuntimeBridge/Bridge",
+        publicHeadersPath: "include"
+    )
+)
+
+if let ultraQtRuntime = package.targets.first(where: { $0.name == "UltraQtRuntime" }) {
+    ultraQtRuntime.dependencies.append(
+        .target(name: "QtRuntimeBridge", condition: .when(platforms: [.linux]))
+    )
+}
+
 if isLocalDevelopment {
     package.dependencies.append(
         .package(name: "UltraGTK", path: "../UltraGTK")

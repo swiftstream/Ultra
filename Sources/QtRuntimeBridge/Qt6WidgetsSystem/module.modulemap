@@ -1,0 +1,4 @@
+module CQt6Widgets [system] {
+  header "shim.h"
+  export *
+}
