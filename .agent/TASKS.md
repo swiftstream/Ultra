@@ -71,16 +71,16 @@ Active governance-tracked work items.
 
 ### H3-ULTRAGTK-PRODUCTION-001 — Production UltraGTK extraction / migration
 
-- Status: COMPLETE / PRIMARY FINAL CLOSED — C01+C02+C03+C04, corrected C05, post-C05 stable agent-doc synchronization, and the final independent Wave C Sol audit are all accepted. Final audit verdict is CLEAN with 60 PASS / 0 FAIL and no findings; no production source, package, or stable-agent correction is required. Historical root SwiftPM planner overbuild remains retained as diagnostic context.
-- Accepted direction: sibling repository `UltraGTK`; dependency direction `UltraGTK -> Ultra -> application`; no reverse dependency; same native object; package-only Ultra runtime attachment lifecycle; canonical SwiftStream workspace `/Users/imike/Development/SwiftStream`
-- Current gate: Wave C technical/architectural work is closed. Any UIKitUltra staging/commit/tag/push is a separate Git-integration gate and remains unauthorized until the maintainer explicitly authorizes it.
-- Production repository identity: `SwiftStream/UltraGTK`; canonical SSH remote `git@github.com:swiftstream/UltraGTK.git`; published `main` root commit `894f4a545e21cc2f1363a231f4f00f69ba2fdb75`; HEAD tree `7eb36dc1f16b7f077469195a98414184825d80b4`; annotated `3.0.0-alpha.5` tag object `a23eacf57ca033f30d42e625de124e9c5846c89e` peels to the root commit
-- Release line: continue the existing ex-UIKitPlus/UIKitUltra `3.0.0-alpha.*` sequence; verified previous tag is annotated `3.0.0-alpha.4`; the authorized next UltraGTK production tag is annotated `3.0.0-alpha.5`; the historical disposable `1.0.0` mirror/tag is evidence-only and must never be treated as version-line precedent
+- Status: COMPLETE / PRIMARY FINAL CLOSED — the original Wave C extraction remains accepted, and the later recovery publication/conformance cycle is also closed through published `UltraGTK@3.0.0-alpha.6` plus the audited UIKitUltra exact-pin commit. Historical root SwiftPM planner overbuild remains retained as diagnostic context.
+- Accepted direction: sibling repository `UltraGTK`; dependency direction `UltraGTK -> Ultra -> application`; no reverse dependency; same native object; package-only Ultra runtime attachment lifecycle; canonical SwiftStream workspace `/Users/imike/Development/SwiftStream`.
+- Current UltraGTK publication: `origin/main` and annotated `3.0.0-alpha.6` both resolve to `c84da5090baef46c4e95ac9dd81bb985aeed077e`. The earlier `3.0.0-alpha.5` root publication at `894f4a545e21cc2f1363a231f4f00f69ba2fdb75` remains historical release provenance.
+- Release line: continue the existing ex-UIKitPlus/UIKitUltra `3.0.0-alpha.*` sequence; current published UltraGTK tag is annotated `3.0.0-alpha.6`; the historical disposable `1.0.0` mirror/tag remains evidence-only and is not version-line precedent.
 - UIKitUltra `Package.swift` carries the hard local-development switch
   `let isLocalDevelopment = false`; canonical production resolves exact
-  `swiftstream/UltraGTK@3.0.0-alpha.5`, while `../UltraGTK` is available only
-  for uncommitted local development
-- No broad Linux support claim follows from H3 technical acceptance
+  `swiftstream/UltraGTK@3.0.0-alpha.6`, while `../UltraGTK` is available only
+  for uncommitted local development.
+- The published-pin cold matrix passed on Swift 6.3.3 and 6.4, the fresh R5 whole-milestone Sol audit was CLEAN with no findings, and the exact pin is committed as `d12394eb3262b97902cd2711b67d514cd86fe488`.
+- No broad Linux support claim follows from GTK milestone acceptance. UIKitUltra push/tag publication remains a separate explicit maintainer gate.
 
 ### LEGACY-EXAMPLE-001 — Harvest and retire UIKitPlusExample
 
@@ -143,16 +143,19 @@ Active governance-tracked work items.
 
 ## Current Known Baseline
 
-- Current published HEAD: `e71947ab66d49b0186cb3c905a5fe3a04ab24920` — `📖 Harden UIKitUltra development governance`
-- Product/release-base integration commit: `c507cc41a3c4cadee4aec715ad4e04398cce9f0b` — `🛠 Finalize UIKitUltra identity and UltraGTK integration`
-- Current release tag: annotated `3.0.0-alpha.5` -> `e71947ab66d49b0186cb3c905a5fe3a04ab24920`
-- Published `origin/master` remains at the accepted `3.0.0-alpha.5` publication commit `e71947ab66d49b0186cb3c905a5fe3a04ab24920`; the accepted local common-graph base is `6bad74a31b566818a4a95faa9b351819329543d1`, and no push is authorized by that local commit
-- Further tag/push operations remain separate explicit maintainer gates
-- M1 macOS accepted validation: 420 tests executed, 5 skipped, 0 failures; ordinary build/consumer/iOS generic target PASS; tvOS PASS relative to known historical availability baseline
-- M1 Ubuntu ARM64 accepted validation: Core, GTK-only, Qt-only, both/neither diagnostics, and `import UIKitPlus` consumer contract PASS
-- M1 Windows ARM64 accepted validation: selected closure + external consumer/direct canary PASS; RAW-byte evidence identity defect corrected and focused re-audit CLEAN
-- M2 GTK E1.1 accepted evidence: generator arithmetic `29/17/41/2/39/7` with diagnostics/blockers `0/0` and overrides empty; Ubuntu real-Wayland `83/0/0`; macOS `420/5/0` with native GTK activity `0`; D01 real Wayland runtime PASS/accepted with exact `400x400` fixture, centered UVStack, 20 margin, 12 spacing, real pointer sequence `0 -> 1 -> 2 -> 3`, native interaction, clean close, and no GTK/GLib critical; no broad Linux support claim
-- Current sequence: Unified Layout architecture/stable sync accepted -> Correction 01 implementation plan accepted -> prerequisite implementation base committed/frozen -> primary Tasks 01-05 PASS -> independent implementation audit CLEAN -> PRIMARY implementation accepted -> required stable source/task/memory sync complete -> exact accepted common-graph base committed/frozen at `6bad74a31b566818a4a95faa9b351819329543d1` -> non-Apple portable public constraint emitters implemented/validated/audited and committed (`PRIMARY-PEE-001`) -> explicit backend-planning authorization -> independently audited GTK/Qt/Win/Android/TUI lane plans -> separately authorized production lanes
+- Current local `master` is `d12394eb3262b97902cd2711b67d514cd86fe488` — `🛠 Pin UltraGTK constraint foundation`; tracked tree is clean apart from the intentionally untracked local `.swift-version`.
+- Current fetched `origin/master` is `900d390f9c7b0784379098f0c84ff9721ee7415e`; R4 non-destructively reconciled that remote-only governance commit into local history at merge `3f185067d13b6c665c912e15554d1afabe47710e`. No UIKitUltra push is implied or authorized.
+- Current UIKitUltra release tag remains the historical annotated `3.0.0-alpha.5` -> `e71947ab66d49b0186cb3c905a5fe3a04ab24920`; current local development history is newer and unpublished.
+- Current canonical GTK dependency is published exact `swiftstream/UltraGTK@3.0.0-alpha.6` -> `c84da5090baef46c4e95ac9dd81bb985aeed077e`. Published-pin cold validation passed on Swift 6.3.3/6.4 plus Apple isolation, and the fresh R5 whole-milestone audit was CLEAN with no findings.
+- Qt and Windows candidate work remains preserved, subordinate, and provisional in locked recovery checkpoints/worktrees. Exact lane paths, branch names, and checkpoint SHAs remain transient `.artifacts/parallel/**` state. Neither lane is broad support or integrated-primary PASS.
+- TUI P01 remains OPEN and must be corrected/re-accepted before P02. Android remains prerequisite-blocked pending its Droid runtime/JNI pin/publication prerequisites and a fresh WIP review.
+- The accepted Unified Layout common-graph commit `6bad74a31b566818a4a95faa9b351819329543d1` remains the frozen historical architecture/backend-planning base; later recovery, pin, and status commits do not redefine it.
+- Further UIKitUltra tag/push operations remain separate explicit maintainer gates.
+- M1 macOS accepted validation: 420 tests executed, 5 skipped, 0 failures; ordinary build/consumer/iOS generic target PASS; tvOS PASS relative to known historical availability baseline.
+- M1 Ubuntu ARM64 accepted validation: Core, GTK-only, Qt-only, both/neither diagnostics, and `import UIKitPlus` consumer contract PASS.
+- M1 Windows ARM64 accepted validation: selected closure + external consumer/direct canary PASS; RAW-byte evidence identity defect corrected and focused re-audit CLEAN.
+- M2 GTK E1.1 historical evidence remains accepted; the newer GTK constraint-foundation/published-pin recovery supersedes its dependency-version status without broadening the Linux support claim.
+- Recovery sequence R2-R5 is complete; this R6 durable sync closes recovery authority. Next is R7: refresh Package.swift Gate v2 against the new canonical primary, then resume Qt before Windows.
 
 ## Ongoing Maintenance
 

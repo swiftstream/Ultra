@@ -30,7 +30,7 @@ Do not add transient commit logs here. Keep this map focused on stable source ow
   `UltraQtRuntime`. Local development uses `../UltraGTK` only when the
   commit-forbidden switch `isLocalDevelopment` is manually set to `true`;
   canonical committed state is `false` and resolves exact
-  `swiftstream/UltraGTK@3.0.0-alpha.5`. Windows attaches `UltraWinRuntime`
+  `swiftstream/UltraGTK@3.0.0-alpha.6`. Windows attaches `UltraWinRuntime`
   conditionally. Qt/Win still lack broad production UI control implementations
   at this milestone. These are not broad Linux support claims.
   [NB1][NB4][NB6][NB7][NB12]
@@ -261,9 +261,18 @@ Primary-owned Unified Layout semantic substrate shared by all selected backends:
   1000) and preserves ConstraintValue relation/multiplier/strength. Ordinary
   `import Foundation` only; no Foundation re-export and no native materializer.
   [LY6][LY7][LY11]
+- `GTKLayoutConstraintMaterializer.swift` — UIKitUltra-owned GTK lowering policy
+  from the portable semantic/store graph into the published `UltraGTK`
+  constraint/free-view primitives. It owns hierarchy-context retry,
+  relation/strength/margin/direction projection, rematerialization, and explicit
+  unsupported-region/structure conflicts; native GtkConstraintLayout wrappers
+  and constraint ownership remain in `UltraGTK`. The published dependency is
+  exact `UltraGTK@3.0.0-alpha.6`, validated on Swift 6.3.3 and 6.4. [NB9][NB12]
 
-Backend-native GTK/Qt/Win/Android/TUI layout lowering is not owned by this
-directory and is not implied by the portable graph implementation. [NB9][NB12]
+Qt/Win/Android/TUI backend-native layout lowering is not owned by this directory
+at the current milestone and is not implied by the portable graph implementation.
+GTK lowering is the explicit materializer above the native `UltraGTK` foundation,
+not a shared cross-toolkit solver. [NB9][NB12]
 
 ### Sources/Kit/Extensions/**
 
