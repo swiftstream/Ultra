@@ -31,9 +31,10 @@ Do not add transient commit logs here. Keep this map focused on stable source ow
   commit-forbidden switch `isLocalDevelopment` is manually set to `true`;
   canonical committed state is `false` and resolves exact
   `swiftstream/UltraGTK@3.0.0-alpha.6`. Windows attaches `UltraWinRuntime`
-  conditionally. Qt/Win still lack broad production UI control implementations
-  at this milestone. These are not broad Linux support claims.
-  [NB1][NB4][NB6][NB7][NB12]
+  conditionally. Qt and Windows now have accepted native runtime/bridge
+  foundations, but still lack broad production UI control implementations at
+  this milestone. These are not broad non-Apple support claims.
+  [NB1][NB4][NB6][NB7][NB11][NB12]
 
 ## Source Layout
 
@@ -90,24 +91,37 @@ production `UltraGTKRuntime` / `UltraGTKCore` split. [NB3][NB4][NB5][NB6]
   equivalence slice (same GtkBox `halign=center` + `valign=center`). Not a
   broad constraint-family or Linux support claim. [NB2][NB9][NB12]
 
-### Sources/QtRuntime/** and Sources/Qt/**
+### Sources/QtRuntime/**, Sources/QtRuntimeBridge/**, and Sources/Qt/**
 
-- `Sources/QtRuntime/BackendMarker.swift` — behavior-empty Qt runtime compile marker for `UltraQtRuntime`.
+- `Sources/QtRuntime/BackendMarker.swift` — Qt runtime compile marker for `UltraQtRuntime`.
+- `Sources/QtRuntime/QtRuntimeFoundation.swift` — Swift façade over the owned Qt C ABI for application/widget lifecycle.
+- `Sources/QtRuntimeBridge/Bridge/include/QtRuntimeBridge.h` — owned narrow C ABI for Qt application/widget lifetime and status values.
+- `Sources/QtRuntimeBridge/Bridge/QtRuntimeBridge.cpp` — owned Qt 6 Widgets implementation of that ABI, including process-entry-thread checks and deterministic lifecycle markers.
+- `Sources/QtRuntimeBridge/Qt6WidgetsSystem/**` — SwiftPM system-library boundary for Qt6Widgets.
 - `Sources/Qt/BackendOverlayMarker.swift` — explicit `UltraQt` overlay boundary.
 
-Qt/KF6 production controls, bindings, generator output, and runtime support are
-not implemented at this milestone. [NB4][NB10][NB12]
+The Qt native foundation is integrated and runtime-validated on Linux through
+the accepted R7-M4 matrix. Broad Qt/KF6 production controls, bindings, generator
+breadth, and public support certification remain future work. [NB4][NB10][NB12]
 
-### Sources/WinRuntime/** and Sources/Win/**
+### Sources/WinRuntime/**, Sources/WinRuntimeBridge/**, Sources/Win/**, and Tools/Win/**
 
-- `Sources/WinRuntime/BackendMarker.swift` — behavior-empty Windows runtime compile marker for `UltraWinRuntime`.
+- `Sources/WinRuntime/BackendMarker.swift` — Windows runtime compile marker for `UltraWinRuntime`.
+- `Sources/WinRuntimeBridge/UltraWinBridge.h` — owned ABI-v1 C surface and status/handle contract for the Windows native bridge.
+- `Sources/WinRuntimeBridge/UltraWinBridge.cpp` — owned C++/WinRT bridge foundation over Windows App SDK / WinUI metadata bootstrap and canary identity inspection.
 - `Sources/Win/BackendOverlayMarker.swift` — explicit `UltraWin` overlay boundary.
+- `Tools/Win/UltraWinBridge.vcxproj` — pinned Release|ARM64 MSBuild project for the bridge and native canary.
+- `Tools/Win/UltraWinCanary.cpp` — direct native ABI/WinUI metadata canary.
+- `Tools/Win/packages.config` — pinned native Windows package inputs.
+- `Tools/Win/ultra-win.ps1` — package-owned Windows validation/build orchestration with explicit scratch cleanup and consumer integration gates.
 
-M1 Task07 separately proved an owned source-first Windows ARM64
-SwiftPM-to-NuGet/MSBuild/C++/WinRT integration mechanism, but no broad production
-WinUI 3 control implementation or native bridge source is added here yet.
-The legacy UIKitUltra-owned `Sources/WinUI/**` path is absent from the active physical source tree; `WinUI` remains only as the name of Microsoft's native WinUI 3 technology.
-[NB4][NB11][NB12]
+The Windows bridge foundation is committed at `d1503ffe3b4bfa780784823a959c0bf2116d2918`
+and the R7-M4 W633 integrated matrix accepted ARM64 build, ABI v1, exact four
+exports, and external `import Ultra` consumer integration. This is still not a
+broad WinUI control implementation or interactive-rendering support claim.
+The legacy UIKitUltra-owned `Sources/WinUI/**` path is absent from the active
+physical source tree; `WinUI` remains only the name of Microsoft's native
+WinUI 3 technology. [NB4][NB11][NB12]
 
 ### Sources/Kit/Exports/**
 

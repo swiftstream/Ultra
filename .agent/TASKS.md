@@ -94,10 +94,19 @@ Active governance-tracked work items.
 
 ### NATIVE-PARALLEL-001 — Establish parallel backend worktree lanes
 
-- Status: READY FOR EXPLICIT BACKEND PLANNING AUTHORIZATION / EXECUTION NOT AUTHORIZED — the Unified Layout primary portable graph + Apple compatibility wave is implemented, cross-toolchain validated, independently audited CLEAN (80 PASS / 0 FAIL), PRIMARY-accepted, and committed as the frozen shared common-graph base `6bad74a31b566818a4a95faa9b351819329543d1`. Backend planning and production remain separate explicit gates; no backend lane may start from an unfrozen or later incidental local HEAD.
+- Status: ESTABLISHED / USED FOR NATIVE FOUNDATION RECOVERY — the Unified Layout common-graph commit `6bad74a31b566818a4a95faa9b351819329543d1` remains the frozen historical backend-planning base, while Qt and Windows foundation work has since been recovered, integrated into primary, and accepted through R7-M4. Parallel lanes remain a workflow mechanism, not a source of canonical authority.
 - Stable workflow authority: `.agent/PARALLEL_DEVELOPMENT.md`
 - Scope: isolated GTK, Qt, Win, Android, and TUI linked-worktree development with canonical artifacts under the primary checkout `.artifacts/parallel/**`; exact active paths/branches/base SHAs remain transient artifacts
-- Guardrails: never bootstrap a lane by copying dirty primary bytes; freeze each lane from the exact accepted committed common-graph base; primary line owns Apple/common DSL/Unified Layout/shared State/canonical integration; backend lanes are subordinate
+- Guardrails: never bootstrap a lane by copying dirty primary bytes; primary owns Apple/common DSL/Unified Layout/shared State/canonical integration; backend lanes are subordinate and must re-enter primary through reviewed integration gates
+
+### NATIVE-R7-INTEGRATION-001 — Integrate Qt/Windows native foundations and close R7-M4
+
+- Status: COMPLETE / R7-M4 FINAL PRIMARY ACCEPTED — Qt and Windows native foundations are integrated on primary, the final cross-platform matrix is accepted, and R7-M5 synchronizes the durable stable identities without replaying accepted host matrices.
+- Qt foundation: `UltraQtRuntime` now owns a Swift façade over the UIKitUltra-owned Qt C ABI under `Sources/QtRuntimeBridge/**`; Linux Q633/Q640 direct + external consumer/runtime rows passed with GTK and Windows actual closure zero. This is not broad Qt/KF6 control parity or a public support certification.
+- Windows foundation: commit `d1503ffe3b4bfa780784823a959c0bf2116d2918` adds `Sources/WinRuntimeBridge/UltraWinBridge.{h,cpp}` plus `Tools/Win/**`; W633 accepted Release|ARM64 bridge build, ABI v1, exact four exports, WinUI metadata canary, and external `import Ultra` consumer integration. This is not broad WinUI control parity or interactive-rendering certification.
+- Integrated manifest: `Package.swift` keeps `isLocalDevelopment = false`, exact `UltraGTK@3.0.0-alpha.6`, explicit Linux `UltraGTK` / `UltraQt` selection, Windows `UltraWinRuntime`, and no Android/TUI package/target/product/condition activation.
+- Matrix closure: A633, A640, G633, Q633, G640, Q640, B640 expected diagnostic, N640 expected diagnostic, W633, and static S0 all PASS / PRIMARY accepted.
+- Non-scope: broad Qt/Win UI controls, Android/TUI runtime activation, publication/tag/push.
 
 ### PRIMARY-PEE-001 — Non-Apple portable public constraint emitters
 
@@ -143,19 +152,17 @@ Active governance-tracked work items.
 
 ## Current Known Baseline
 
-- Current local `master` is `d12394eb3262b97902cd2711b67d514cd86fe488` — `🛠 Pin UltraGTK constraint foundation`; tracked tree is clean apart from the intentionally untracked local `.swift-version`.
-- Current fetched `origin/master` is `900d390f9c7b0784379098f0c84ff9721ee7415e`; R4 non-destructively reconciled that remote-only governance commit into local history at merge `3f185067d13b6c665c912e15554d1afabe47710e`. No UIKitUltra push is implied or authorized.
-- Current UIKitUltra release tag remains the historical annotated `3.0.0-alpha.5` -> `e71947ab66d49b0186cb3c905a5fe3a04ab24920`; current local development history is newer and unpublished.
-- Current canonical GTK dependency is published exact `swiftstream/UltraGTK@3.0.0-alpha.6` -> `c84da5090baef46c4e95ac9dd81bb985aeed077e`. Published-pin cold validation passed on Swift 6.3.3/6.4 plus Apple isolation, and the fresh R5 whole-milestone audit was CLEAN with no findings.
-- Qt and Windows candidate work remains preserved, subordinate, and provisional in locked recovery checkpoints/worktrees. Exact lane paths, branch names, and checkpoint SHAs remain transient `.artifacts/parallel/**` state. Neither lane is broad support or integrated-primary PASS.
+- R7-M4's accepted production-source baseline is `d1503ffe3b4bfa780784823a959c0bf2116d2918` — `🪚 Add Windows native bridge foundation`. R7-M5 is docs/governance-only and must not mutate that accepted production identity. The fetched `origin/master` baseline remains `900d390f9c7b0784379098f0c84ff9721ee7415e`; local history is newer and unpublished. The intentionally untracked local `.swift-version` remains outside commit scope.
+- Current UIKitUltra release tag remains the historical annotated `3.0.0-alpha.5` -> `e71947ab66d49b0186cb3c905a5fe3a04ab24920`; current local development history is newer and unpublished. No UIKitUltra push/tag is implied or authorized by R7 completion.
+- Current canonical GTK dependency is published exact `swiftstream/UltraGTK@3.0.0-alpha.6` -> `c84da5090baef46c4e95ac9dd81bb985aeed077e`. Published-pin cold validation passed on Swift 6.3.3/6.4 plus Apple isolation.
+- Qt native runtime foundation is integrated on primary through `Sources/QtRuntime/QtRuntimeFoundation.swift` and `Sources/QtRuntimeBridge/**`; accepted R7-M4 Q633/Q640 rows prove selected compile/link/runtime with GTK and Windows actual closure zero. This is not broad Qt/KF6 control parity or a support certification.
+- Windows native bridge foundation is integrated on primary at `d1503ffe3b4bfa780784823a959c0bf2116d2918` through `Sources/WinRuntimeBridge/**` and `Tools/Win/**`; accepted R7-M4 W633 proves ARM64 bridge build, ABI v1, exact four exports, native WinUI metadata canary, and external `import Ultra` consumer integration. This is not broad WinUI control parity or interactive-rendering certification.
+- R7-M4 final integrated matrix is PRIMARY accepted: A633, A640, G633, Q633, G640, Q640, B640 expected diagnostic, N640 expected diagnostic, W633, and static S0 all PASS. The integrated manifest keeps `isLocalDevelopment = false`, exact `UltraGTK@3.0.0-alpha.6`, explicit Linux backend traits, Windows `UltraWinRuntime`, and no Android/TUI activation.
 - TUI P01 remains OPEN and must be corrected/re-accepted before P02. Android remains prerequisite-blocked pending its Droid runtime/JNI pin/publication prerequisites and a fresh WIP review.
-- The accepted Unified Layout common-graph commit `6bad74a31b566818a4a95faa9b351819329543d1` remains the frozen historical architecture/backend-planning base; later recovery, pin, and status commits do not redefine it.
+- The accepted Unified Layout common-graph commit `6bad74a31b566818a4a95faa9b351819329543d1` remains the frozen historical architecture/backend-planning base; later integrated foundation commits do not redefine it.
 - Further UIKitUltra tag/push operations remain separate explicit maintainer gates.
-- M1 macOS accepted validation: 420 tests executed, 5 skipped, 0 failures; ordinary build/consumer/iOS generic target PASS; tvOS PASS relative to known historical availability baseline.
-- M1 Ubuntu ARM64 accepted validation: Core, GTK-only, Qt-only, both/neither diagnostics, and `import UIKitPlus` consumer contract PASS.
-- M1 Windows ARM64 accepted validation: selected closure + external consumer/direct canary PASS; RAW-byte evidence identity defect corrected and focused re-audit CLEAN.
-- M2 GTK E1.1 historical evidence remains accepted; the newer GTK constraint-foundation/published-pin recovery supersedes its dependency-version status without broadening the Linux support claim.
-- Recovery sequence R2-R5 is complete; this R6 durable sync closes recovery authority. Next is R7: refresh Package.swift Gate v2 against the new canonical primary, then resume Qt before Windows.
+- M1/M2 historical validation remains provenance; R7-M4 is the current integrated Apple/Linux/Windows topology acceptance and supersedes older provisional Qt/Windows recovery status without broadening public backend support claims.
+- R7-M5 is the stable final identity/docs synchronization for this accepted integrated state; it must not replay already accepted host matrices.
 
 ## Ongoing Maintenance
 
