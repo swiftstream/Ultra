@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <UltraScratchRoot Condition="'$(UltraScratchRoot)'==''"></UltraScratchRoot>
+    <UltraNativePackagesRoot Condition="'$(UltraNativePackagesRoot)'=='' and '$(UltraScratchRoot)'!=''">$(UltraScratchRoot)\packages</UltraNativePackagesRoot>
+    <NugetPackageDirectory Condition="'$(NugetPackageDirectory)'==''">$(UltraNativePackagesRoot)</NugetPackageDirectory>
+    <OutDir Condition="'$(OutDir)'=='' and '$(UltraScratchRoot)'!=''">$(UltraScratchRoot)\out\</OutDir>
+    <IntDir Condition="'$(IntDir)'=='' and '$(UltraScratchRoot)'!=''">$(UltraScratchRoot)\obj\</IntDir>
+    <GeneratedFilesDir Condition="'$(GeneratedFilesDir)'=='' and '$(UltraScratchRoot)'!=''">$(UltraScratchRoot)\generated\</GeneratedFilesDir>
+    <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
+  </PropertyGroup>
+  <ItemGroup>
+    <RequiredNativeImport Include="$(NugetPackageDirectory)\Microsoft.Windows.SDK.BuildTools.10.0.26100.4654\build\Microsoft.Windows.SDK.BuildTools.props" />
+    <RequiredNativeImport Include="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.2.4.0\build\native\Microsoft.WindowsAppSDK.props" />
+    <RequiredNativeImport Include="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.WinUI.2.3.6\build\native\Microsoft.WindowsAppSDK.WinUI.props" />
+    <RequiredNativeImport Include="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.Widgets.2.0.5\build\native\Microsoft.WindowsAppSDK.Widgets.props" />
+    <RequiredNativeImport Include="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.Runtime.2.4.0\build\native\Microsoft.WindowsAppSDK.Runtime.props" />
+    <RequiredNativeImport Include="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.Foundation.2.3.9\build\native\Microsoft.WindowsAppSDK.Foundation.props" />
+    <RequiredNativeImport Include="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.InteractiveExperiences.2.1.6\build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.props" />
+    <RequiredNativeImport Include="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.DWrite.2.1.0\build\Microsoft.WindowsAppSDK.DWrite.props" />
+    <RequiredNativeImport Include="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.Base.2.0.4\build\native\Microsoft.WindowsAppSDK.Base.props" />
+    <RequiredNativeImport Include="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.AI.2.4.4\build\native\Microsoft.WindowsAppSDK.AI.props" />
+    <RequiredNativeImport Include="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.ML.2.1.74\build\native\Microsoft.WindowsAppSDK.ML.props" />
+    <RequiredNativeImport Include="$(NugetPackageDirectory)\Microsoft.Windows.AI.MachineLearning.2.1.74\build\native\Microsoft.Windows.AI.MachineLearning.props" />
+    <RequiredNativeImport Include="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.Search.2.4.4\build\native\Microsoft.WindowsAppSDK.Search.props" />
+    <RequiredNativeImport Include="$(NugetPackageDirectory)\Microsoft.Windows.SDK.BuildTools.MSIX.1.7.20250829.1\build\Microsoft.Windows.SDK.BuildTools.MSIX.props" />
+    <RequiredNativeImport Include="$(NugetPackageDirectory)\Microsoft.Windows.CppWinRT.2.0.221121.5\build\native\Microsoft.Windows.CppWinRT.props" />
+    <RequiredNativeImport Include="$(NugetPackageDirectory)\Microsoft.Windows.SDK.BuildTools.10.0.26100.4654\build\Microsoft.Windows.SDK.BuildTools.targets" />
+    <RequiredNativeImport Include="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.2.4.0\build\native\Microsoft.WindowsAppSDK.targets" />
+    <RequiredNativeImport Include="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.WinUI.2.3.6\build\native\Microsoft.WindowsAppSDK.WinUI.targets" />
+    <RequiredNativeImport Include="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.Widgets.2.0.5\build\native\Microsoft.WindowsAppSDK.Widgets.targets" />
+    <RequiredNativeImport Include="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.Runtime.2.4.0\build\native\Microsoft.WindowsAppSDK.Runtime.targets" />
+    <RequiredNativeImport Include="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.Foundation.2.3.9\build\native\Microsoft.WindowsAppSDK.Foundation.targets" />
+    <RequiredNativeImport Include="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.InteractiveExperiences.2.1.6\build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.targets" />
+    <RequiredNativeImport Include="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.DWrite.2.1.0\build\Microsoft.WindowsAppSDK.DWrite.targets" />
+    <RequiredNativeImport Include="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.Base.2.0.4\build\native\Microsoft.WindowsAppSDK.Base.targets" />
+    <RequiredNativeImport Include="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.AI.2.4.4\build\native\Microsoft.WindowsAppSDK.AI.targets" />
+    <RequiredNativeImport Include="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.ML.2.1.74\build\native\Microsoft.WindowsAppSDK.ML.targets" />
+    <RequiredNativeImport Include="$(NugetPackageDirectory)\Microsoft.Windows.AI.MachineLearning.2.1.74\build\native\Microsoft.Windows.AI.MachineLearning.targets" />
+    <RequiredNativeImport Include="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.Search.2.4.4\build\native\Microsoft.WindowsAppSDK.Search.targets" />
+    <RequiredNativeImport Include="$(NugetPackageDirectory)\Microsoft.Windows.SDK.BuildTools.MSIX.1.7.20250829.1\build\Microsoft.Windows.SDK.BuildTools.MSIX.targets" />
+    <RequiredNativeImport Include="$(NugetPackageDirectory)\Microsoft.Windows.CppWinRT.2.0.221121.5\build\native\Microsoft.Windows.CppWinRT.targets" />
+    <RequiredNativeImport Include="$(NugetPackageDirectory)\Microsoft.Web.WebView2.1.0.3179.45\build\native\Microsoft.Web.WebView2.targets" />
+  </ItemGroup>
+  <Import Project="$(NugetPackageDirectory)\Microsoft.Windows.SDK.BuildTools.10.0.26100.4654\build\Microsoft.Windows.SDK.BuildTools.props" Condition="Exists('$(NugetPackageDirectory)\Microsoft.Windows.SDK.BuildTools.10.0.26100.4654\build\Microsoft.Windows.SDK.BuildTools.props')" />
+  <Import Project="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.2.4.0\build\native\Microsoft.WindowsAppSDK.props" Condition="Exists('$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.2.4.0\build\native\Microsoft.WindowsAppSDK.props')" />
+  <Import Project="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.WinUI.2.3.6\build\native\Microsoft.WindowsAppSDK.WinUI.props" Condition="Exists('$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.WinUI.2.3.6\build\native\Microsoft.WindowsAppSDK.WinUI.props')" />
+  <Import Project="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.Widgets.2.0.5\build\native\Microsoft.WindowsAppSDK.Widgets.props" Condition="Exists('$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.Widgets.2.0.5\build\native\Microsoft.WindowsAppSDK.Widgets.props')" />
+  <Import Project="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.Runtime.2.4.0\build\native\Microsoft.WindowsAppSDK.Runtime.props" Condition="Exists('$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.Runtime.2.4.0\build\native\Microsoft.WindowsAppSDK.Runtime.props')" />
+  <Import Project="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.Foundation.2.3.9\build\native\Microsoft.WindowsAppSDK.Foundation.props" Condition="Exists('$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.Foundation.2.3.9\build\native\Microsoft.WindowsAppSDK.Foundation.props')" />
+  <Import Project="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.InteractiveExperiences.2.1.6\build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.props" Condition="Exists('$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.InteractiveExperiences.2.1.6\build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.props')" />
+  <Import Project="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.DWrite.2.1.0\build\Microsoft.WindowsAppSDK.DWrite.props" Condition="Exists('$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.DWrite.2.1.0\build\Microsoft.WindowsAppSDK.DWrite.props')" />
+  <Import Project="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.Base.2.0.4\build\native\Microsoft.WindowsAppSDK.Base.props" Condition="Exists('$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.Base.2.0.4\build\native\Microsoft.WindowsAppSDK.Base.props')" />
+  <Import Project="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.AI.2.4.4\build\native\Microsoft.WindowsAppSDK.AI.props" Condition="Exists('$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.AI.2.4.4\build\native\Microsoft.WindowsAppSDK.AI.props')" />
+  <Import Project="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.ML.2.1.74\build\native\Microsoft.WindowsAppSDK.ML.props" Condition="Exists('$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.ML.2.1.74\build\native\Microsoft.WindowsAppSDK.ML.props')" />
+  <Import Project="$(NugetPackageDirectory)\Microsoft.Windows.AI.MachineLearning.2.1.74\build\native\Microsoft.Windows.AI.MachineLearning.props" Condition="Exists('$(NugetPackageDirectory)\Microsoft.Windows.AI.MachineLearning.2.1.74\build\native\Microsoft.Windows.AI.MachineLearning.props')" />
+  <Import Project="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.Search.2.4.4\build\native\Microsoft.WindowsAppSDK.Search.props" Condition="Exists('$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.Search.2.4.4\build\native\Microsoft.WindowsAppSDK.Search.props')" />
+  <Import Project="$(NugetPackageDirectory)\Microsoft.Windows.SDK.BuildTools.MSIX.1.7.20250829.1\build\Microsoft.Windows.SDK.BuildTools.MSIX.props" Condition="Exists('$(NugetPackageDirectory)\Microsoft.Windows.SDK.BuildTools.MSIX.1.7.20250829.1\build\Microsoft.Windows.SDK.BuildTools.MSIX.props')" />
+  <Import Project="$(NugetPackageDirectory)\Microsoft.Windows.CppWinRT.2.0.221121.5\build\native\Microsoft.Windows.CppWinRT.props" Condition="Exists('$(NugetPackageDirectory)\Microsoft.Windows.CppWinRT.2.0.221121.5\build\native\Microsoft.Windows.CppWinRT.props')" />
+  <PropertyGroup Label="Globals">
+    <CppWinRTOptimized>true</CppWinRTOptimized>
+    <CppWinRTRootNamespaceAutoMerge>true</CppWinRTRootNamespaceAutoMerge>
+    <MinimalCoreWin>true</MinimalCoreWin>
+    <ProjectGuid>{8C21A068-55CB-4A45-8B42-9A7DAF1BC402}</ProjectGuid>
+    <ProjectName>UltraWinBridge</ProjectName>
+    <RootNamespace>UltraWinBridge</RootNamespace>
+    <TargetName>UltraWinBridge</TargetName>
+    <DefaultLanguage>en-US</DefaultLanguage>
+    <MinimumVisualStudioVersion>16.0</MinimumVisualStudioVersion>
+    <AppContainerApplication>false</AppContainerApplication>
+    <ApplicationType>Windows Store</ApplicationType>
+    <ApplicationTypeRevision>10.0</ApplicationTypeRevision>
+    <WindowsTargetPlatformVersion>10.0.26100.0</WindowsTargetPlatformVersion>
+    <WindowsTargetPlatformMinVersion>10.0.22000.0</WindowsTargetPlatformMinVersion>
+    <UseWinUI>true</UseWinUI>
+    <EnableMsixTooling>false</EnableMsixTooling>
+    <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
+    <AppxPackage>false</AppxPackage>
+    <WindowsPackageType>None</WindowsPackageType>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Release|ARM64">
+      <Configuration>Release</Configuration>
+      <Platform>ARM64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <DesktopCompatible>true</DesktopCompatible>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <LinkIncremental>false</LinkIncremental>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings" />
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <AdditionalOptions>%(AdditionalOptions) /bigobj</AdditionalOptions>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory)\..\..\Sources\WinRuntimeBridge;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'">
+    <ClCompile>
+      <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="$(MSBuildProjectDirectory)\..\..\Sources\WinRuntimeBridge\UltraWinBridge.cpp" />
+    <ClInclude Include="$(MSBuildProjectDirectory)\..\..\Sources\WinRuntimeBridge\UltraWinBridge.h" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+    <Import Project="$(NugetPackageDirectory)\Microsoft.Windows.CppWinRT.2.0.221121.5\build\native\Microsoft.Windows.CppWinRT.targets" Condition="Exists('$(NugetPackageDirectory)\Microsoft.Windows.CppWinRT.2.0.221121.5\build\native\Microsoft.Windows.CppWinRT.targets')" />
+    <Import Project="$(NugetPackageDirectory)\Microsoft.Web.WebView2.1.0.3179.45\build\native\Microsoft.Web.WebView2.targets" Condition="Exists('$(NugetPackageDirectory)\Microsoft.Web.WebView2.1.0.3179.45\build\native\Microsoft.Web.WebView2.targets')" />
+    <Import Project="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.Base.2.0.4\build\native\Microsoft.WindowsAppSDK.Base.targets" Condition="Exists('$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.Base.2.0.4\build\native\Microsoft.WindowsAppSDK.Base.targets')" />
+    <Import Project="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.AI.2.4.4\build\native\Microsoft.WindowsAppSDK.AI.targets" Condition="Exists('$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.AI.2.4.4\build\native\Microsoft.WindowsAppSDK.AI.targets')" />
+    <Import Project="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.ML.2.1.74\build\native\Microsoft.WindowsAppSDK.ML.targets" Condition="Exists('$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.ML.2.1.74\build\native\Microsoft.WindowsAppSDK.ML.targets')" />
+    <Import Project="$(NugetPackageDirectory)\Microsoft.Windows.AI.MachineLearning.2.1.74\build\native\Microsoft.Windows.AI.MachineLearning.targets" Condition="Exists('$(NugetPackageDirectory)\Microsoft.Windows.AI.MachineLearning.2.1.74\build\native\Microsoft.Windows.AI.MachineLearning.targets')" />
+    <Import Project="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.Search.2.4.4\build\native\Microsoft.WindowsAppSDK.Search.targets" Condition="Exists('$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.Search.2.4.4\build\native\Microsoft.WindowsAppSDK.Search.targets')" />
+    <Import Project="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.DWrite.2.1.0\build\Microsoft.WindowsAppSDK.DWrite.targets" Condition="Exists('$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.DWrite.2.1.0\build\Microsoft.WindowsAppSDK.DWrite.targets')" />
+    <Import Project="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.InteractiveExperiences.2.1.6\build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.targets" Condition="Exists('$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.InteractiveExperiences.2.1.6\build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.targets')" />
+    <Import Project="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.Foundation.2.3.9\build\native\Microsoft.WindowsAppSDK.Foundation.targets" Condition="Exists('$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.Foundation.2.3.9\build\native\Microsoft.WindowsAppSDK.Foundation.targets')" />
+    <Import Project="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.Runtime.2.4.0\build\native\Microsoft.WindowsAppSDK.Runtime.targets" Condition="Exists('$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.Runtime.2.4.0\build\native\Microsoft.WindowsAppSDK.Runtime.targets')" />
+    <Import Project="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.Widgets.2.0.5\build\native\Microsoft.WindowsAppSDK.Widgets.targets" Condition="Exists('$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.Widgets.2.0.5\build\native\Microsoft.WindowsAppSDK.Widgets.targets')" />
+    <Import Project="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.WinUI.2.3.6\build\native\Microsoft.WindowsAppSDK.WinUI.targets" Condition="Exists('$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.WinUI.2.3.6\build\native\Microsoft.WindowsAppSDK.WinUI.targets')" />
+    <Import Project="$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.2.4.0\build\native\Microsoft.WindowsAppSDK.targets" Condition="Exists('$(NugetPackageDirectory)\Microsoft.WindowsAppSDK.2.4.0\build\native\Microsoft.WindowsAppSDK.targets')" />
+    <Import Project="$(NugetPackageDirectory)\Microsoft.Windows.SDK.BuildTools.MSIX.1.7.20250829.1\build\Microsoft.Windows.SDK.BuildTools.MSIX.targets" Condition="Exists('$(NugetPackageDirectory)\Microsoft.Windows.SDK.BuildTools.MSIX.1.7.20250829.1\build\Microsoft.Windows.SDK.BuildTools.MSIX.targets')" />
+    <Import Project="$(NugetPackageDirectory)\Microsoft.Windows.SDK.BuildTools.10.0.26100.4654\build\Microsoft.Windows.SDK.BuildTools.targets" Condition="Exists('$(NugetPackageDirectory)\Microsoft.Windows.SDK.BuildTools.10.0.26100.4654\build\Microsoft.Windows.SDK.BuildTools.targets')" />
+  </ImportGroup>
+  <Target Name="ValidatePinnedNativeInputs" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(UltraScratchRoot)'==''" Text="UltraScratchRoot must be an explicit absolute scratch path." />
+    <Error Condition="!$([System.IO.Path]::IsPathRooted('$(UltraScratchRoot)'))" Text="UltraScratchRoot must be absolute." />
+    <Error Condition="'$(UltraNativePackagesRoot)'=='' or !Exists('$(UltraNativePackagesRoot)')" Text="UltraNativePackagesRoot must point at the restored scratch packages directory." />
+    <Error Condition="'$(OutDir)'=='' or !Exists('$(OutDir)')" Text="OutDir must be an explicit scratch output directory." />
+    <Error Condition="'$(IntDir)'=='' or !Exists('$(IntDir)')" Text="IntDir must be an explicit scratch intermediate directory." />
+    <Error Condition="'$(GeneratedFilesDir)'=='' or !Exists('$(GeneratedFilesDir)')" Text="GeneratedFilesDir must be an explicit scratch generated-files directory." />
+    <Error Condition="'$(Configuration)|$(Platform)'!='Release|ARM64'" Text="Only Release|ARM64 is authorized for this project." />
+    <Error Condition="'$(PlatformToolset)'!='v143'" Text="VS 2022 ARM64 v143 is required." />
+    <Error Condition="'$(WindowsAppSDKSelfContained)'!='false'" Text="Task 02 requires the framework-dependent Windows App SDK runtime." />
+    <Error Condition="'$(VCToolsInstallDir)'==''" Text="An initialized Visual Studio C++ developer environment is required." />
+    <Error Condition="!Exists('$(VCToolsInstallDir)bin\HostARM64\arm64\cl.exe')" Text="The VS ARM64-hosted ARM64 compiler was not found." />
+    <Error Condition="!Exists('$(VCToolsInstallDir)bin\HostARM64\arm64\link.exe')" Text="The VS ARM64-hosted ARM64 linker was not found." />
+    <Error Condition="!Exists('$(UltraNativePackagesRoot)\Microsoft.WindowsAppSDK.Runtime.2.4.0\include\WindowsAppSDK-VersionInfo.h')" Text="The restored WindowsAppSDK-VersionInfo.h is required." />
+    <Error Condition="!Exists('$(MSBuildProjectDirectory)\..\..\Sources\WinRuntimeBridge\UltraWinBridge.cpp')" Text="The frozen bridge source is missing." />
+    <Error Condition="!Exists('$(MSBuildProjectDirectory)\..\..\Sources\WinRuntimeBridge\UltraWinBridge.h')" Text="The frozen bridge header is missing." />
+    <Error Condition="!Exists('$(MSBuildProjectDirectory)\..\..\Tools\Win\UltraWinCanary.cpp')" Text="The frozen native canary source is missing." />
+    <Error Condition="!Exists('%(RequiredNativeImport.Identity)')" Text="Missing pinned native package props/targets import: %(RequiredNativeImport.Identity)" />
+  </Target>
+  <Target Name="BuildUltraWinCanary" DependsOnTargets="Build">
+    <MakeDir Directories="$(UltraScratchRoot)\canary-obj" />
+    <Message Importance="High" Text="ULTRAWIN_CANARY_COMPILE: &quot;$(VCToolsInstallDir)bin\HostARM64\arm64\cl.exe&quot; /nologo /std:c++17 /EHsc /W4 /MD /c /Fo&quot;$(UltraScratchRoot)\canary-obj\UltraWinCanary.obj&quot; &quot;$(MSBuildProjectDirectory)\..\..\Tools\Win\UltraWinCanary.cpp&quot;" />
+    <Exec WorkingDirectory="$(MSBuildProjectDirectory)" Command="&quot;$(VCToolsInstallDir)bin\HostARM64\arm64\cl.exe&quot; /nologo /std:c++17 /EHsc /W4 /MD /c /Fo&quot;$(UltraScratchRoot)\canary-obj\UltraWinCanary.obj&quot; &quot;$(MSBuildProjectDirectory)\..\..\Tools\Win\UltraWinCanary.cpp&quot;" />
+    <Message Importance="High" Text="ULTRAWIN_CANARY_LINK: &quot;$(VCToolsInstallDir)bin\HostARM64\arm64\link.exe&quot; /NOLOGO /MACHINE:ARM64 /SUBSYSTEM:CONSOLE /INCREMENTAL:NO /OUT:&quot;$(UltraScratchRoot)\out\UltraWinCanary.exe&quot; /VERBOSE:LIB &quot;$(UltraScratchRoot)\canary-obj\UltraWinCanary.obj&quot; Ole32.lib" />
+    <Exec WorkingDirectory="$(MSBuildProjectDirectory)" Command="&quot;$(VCToolsInstallDir)bin\HostARM64\arm64\link.exe&quot; /NOLOGO /MACHINE:ARM64 /SUBSYSTEM:CONSOLE /INCREMENTAL:NO /OUT:&quot;$(UltraScratchRoot)\out\UltraWinCanary.exe&quot; /VERBOSE:LIB &quot;$(UltraScratchRoot)\canary-obj\UltraWinCanary.obj&quot; Ole32.lib" />
+  </Target>
+</Project>
