@@ -1,6 +1,6 @@
 # Commit Rules
 
-Git, staging, commit-message, and preservation rules for UIKitUltra.
+Git, staging, commit-message, and preservation rules for Ultra.
 
 ## Pre-Work Check
 
@@ -104,7 +104,7 @@ After explicit maintainer authorization covers the exact tag and remote refs:
 3. push the production branch and that exact tag in the same release step;
 4. verify remote branch and tag identities after push.
 
-For the current UIKitUltra release line:
+For the current Ultra release line:
 
 ```text
 3.0.0-alpha.*
@@ -130,7 +130,7 @@ small logical unit -> commit
 completed accepted release block -> next alpha tag + branch push + exact tag push
 ```
 
-## UIKitUltra Commit Message Style
+## Ultra Commit Message Style
 
 Use:
 
@@ -145,7 +145,7 @@ Rules:
 - Keep the subject short, action-oriented, and normally imperative in spirit (`Add`, `Fix`, `Correct`, `Document`, `Remove`, `Harden`, `Finalize`, etc.).
 - An optional semantic scope may use `:`, for example `Window: ...` or `State: ...`, when it improves clarity.
 - Wrap Swift/API/type/symbol names in backticks, for example `UList`, `NSTableView`, `Window`, or `State`.
-- Do not prefix subjects with `UIKitUltra:` merely to repeat the repository name.
+- Do not prefix subjects with `Ultra:` merely to repeat the repository name.
 - Do not use generic Conventional Commit prefixes such as `feat:`, `fix:`, or `chore:` by default.
 - Do not append contributor-integration suffixes such as `(#54 by ...)` to ordinary maintainer-local commits. Such historical forms, if present, belong to contributor integration context rather than normal local work.
 - Never add coding-agent, model, or tool attribution to source headers or commit messages merely because assisted tooling participated in the work.
@@ -154,7 +154,7 @@ Rules:
 
 Commit subjects describe the repository or product change, not the internal development workflow that produced it.
 
-Prefer domain and implementation language a maintainer would naturally expect to read in long-lived Git history. A future reader should understand what changed in UIKitUltra without needing to know that agents, prompts, audit sessions, task files, artifact handoffs, correction waves, or staged review gates were involved.
+Prefer domain and implementation language a maintainer would naturally expect to read in long-lived Git history. A future reader should understand what changed in Ultra without needing to know that agents, prompts, audit sessions, task files, artifact handoffs, correction waves, or staged review gates were involved.
 
 Do not use internal orchestration state as the subject when a direct technical description exists. In particular, avoid process-heavy words such as `synchronize`, `gate`, `candidate`, `closure`, `wave`, `execution`, or `acceptance` when they merely describe the development workflow rather than the committed change itself.
 

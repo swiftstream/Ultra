@@ -12,7 +12,7 @@ private func runPublicGTKApp(
     MainActor.assumeIsolated {
         gtk_init()
         let application = GTKApplication(
-            applicationID: "com.uikitultra.waveb.public",
+            applicationID: "com.swiftstream.ultra.waveb.public",
             nonUnique: true
         )
         _ = application.onActivate(body)

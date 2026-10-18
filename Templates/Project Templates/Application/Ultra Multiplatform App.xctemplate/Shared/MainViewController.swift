@@ -13,10 +13,10 @@ final class MainViewController: ViewController {
 
         body {
             #if os(macOS)
-            UText("UIKitUltra for macOS")
+            UText("Ultra for macOS")
                 .centerInSuperview()
             #else
-            UText("UIKitUltra for iOS")
+            UText("Ultra for iOS")
                 .color(.black)
                 .centerInSuperview()
             #endif

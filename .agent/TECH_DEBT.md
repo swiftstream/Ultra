@@ -44,7 +44,7 @@ Do not update this file for:
 - Files:
   - `.agent/STATE_VNEXT_PLAN.md` (§5)
 - Issue:
-  - UIKitUltra strict-concurrency diagnostics are currently clean.
+  - Ultra strict-concurrency diagnostics are currently clean.
   - `swift build -Xswiftc -strict-concurrency=complete` passes.
   - `swift test -Xswiftc -strict-concurrency=complete` passes (286 tests, 0 failures).
   - Zero State-related diagnostics found.
@@ -67,7 +67,7 @@ Do not update this file for:
 - Files:
   - `.agent/STATE_VNEXT_PLAN.md`
 - Issue:
-  - UIKitUltra `@State` previously diverged from desired DX and lifecycle conventions.
+  - Ultra `@State` previously diverged from desired DX and lifecycle conventions.
   - `listenDistinct`, `removeListeners()`, `StateValuable` minimal API, `CombinedState3...7`, `holdIfOwned(by:)` cleanup, and S6 concurrency envelope ADR/probe are resolved (S1-S6).
   - Remaining: audited extraction/conformance of the canonical implementation into `https://github.com/MihaelIsaev/State` (S7) and migration of consuming frameworks.
 - Risk:

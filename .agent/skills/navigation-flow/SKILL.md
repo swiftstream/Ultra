@@ -1,11 +1,11 @@
 ---
 name: navigation-flow
-description: Change or review UIKitUltra navigation wrappers and navigation DSL internals inside the UIKitUltra source repository. Use for push/pop behavior, transition helpers, swipe-back configuration, lifecycle effects, and platform-specific navigation implementation; not for ordinary downstream navigation usage.
+description: Change or review Ultra navigation wrappers and navigation DSL internals inside the Ultra source repository. Use for push/pop behavior, transition helpers, swipe-back configuration, lifecycle effects, and platform-specific navigation implementation; not for ordinary downstream navigation usage.
 ---
 
-# Maintain UIKitUltra Navigation Flow
+# Maintain Ultra Navigation Flow
 
-Use this LOCAL contributor skill for built-in UIKitUltra navigation source work.
+Use this LOCAL contributor skill for built-in Ultra navigation source work.
 
 ## Load the smallest decision-complete context
 

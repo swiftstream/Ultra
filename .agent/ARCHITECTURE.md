@@ -1,6 +1,6 @@
-# UIKitUltra Architecture Specification
+# Ultra Architecture Specification
 
-This file is a compact compatibility index for the architecture chunk set. The canonical product identity is UIKitUltra and the canonical public Swift product/module is Ultra. Active source uses the final UIKitUltra/Ultra* identity scheme; historical evidence may retain legacy UIKitPlus naming where historically accurate.
+This file is a compact compatibility index for the architecture chunk set. The canonical product identity is Ultra and the canonical public Swift product/module is Ultra. Active source uses the final Ultra/Ultra* identity scheme; historical evidence may retain legacy UIKitPlus and retired UIKitUltra naming where historically accurate.
 
 ## Architecture Documents
 
@@ -25,15 +25,15 @@ This file is a compact compatibility index for the architecture chunk set. The c
 
 ## Architectural Core
 
-UIKitUltra is governed by these core facts:
+Ultra is governed by these core facts:
 - DSL surface is reference-semantic, not value-semantic.
 - Fluent chains are in-place mutation APIs returning `Self`.
 - State propagation is listener-driven and synchronous by default.
 - Constraint application can be deferred until superview/context availability.
 - Extension composition is the primary delivery mechanism for framework features.
 - UIKit/AppKit abstraction is conditional and intentionally asymmetric where platform APIs differ; cross-backend expansion follows the real-native/owned-runtime contracts in `NATIVE_BACKENDS.md`.
-- UIKitUltra application state follows Application State Ownership: local state belongs to its natural View/ViewController owner, sibling-shared state to the nearest common composition owner, app-wide environment to `App`, and authoritative runtime/domain state to a justified dedicated owner.
-- A ViewModel/PresentationModel is not a default UIKitUltra layer; children receive exact state references, immutable values, and focused callbacks instead of broad state bags.
+- Ultra application state follows Application State Ownership: local state belongs to its natural View/ViewController owner, sibling-shared state to the nearest common composition owner, app-wide environment to `App`, and authoritative runtime/domain state to a justified dedicated owner.
+- A ViewModel/PresentationModel is not a default Ultra layer; children receive exact state references, immutable values, and focused callbacks instead of broad state bags.
 
 ## Contract Priority
 
@@ -72,7 +72,7 @@ When contracts conflict, use this priority:
 - `EX*`: extension system
 - `RT*`: runtime model
 - `MU*`: mutation model
-- `AO*`: UIKitUltra application state ownership
+- `AO*`: Ultra application state ownership
 - `UL*`: macOS UList / NSTableView runtime contract
 - `UTK*`: macOS UList / TextKit 2 application-row integration
 - `WT*`: macOS native window-tab topology, lazy content, and state invariants

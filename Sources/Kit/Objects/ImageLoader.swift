@@ -6,7 +6,7 @@ import AppKit
 import UIKit
 #endif
 
-fileprivate let loaderQueue = DispatchQueue(label: "com.uikitultra.imageloader")
+fileprivate let loaderQueue = DispatchQueue(label: "com.swiftstream.ultra.imageloader")
 
 private let cache = ImagesCache()
 

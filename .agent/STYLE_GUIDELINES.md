@@ -16,7 +16,7 @@
 
 ## Repository Terminology
 
-Use canonical UIKitUltra terms:
+Use canonical Ultra terms:
 - `DeclarativeProtocol`
 - `State` / `InnerState`
 - `PreConstraint`

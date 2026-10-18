@@ -9,7 +9,7 @@ final class MainViewController: ViewController {
         view.backgroundColor = .white
 
         body {
-            UText("UIKitUltra")
+            UText("Ultra")
                 .color(.black)
                 .centerInSuperview()
         }

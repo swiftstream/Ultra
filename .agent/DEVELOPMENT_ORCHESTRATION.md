@@ -1,8 +1,8 @@
 # Development Orchestration
 
-Model-independent authority for coordinating UIKitUltra repository work with LLMs and coding agents. Active source uses the final `UIKitUltra` brand with `Ultra` / `Ultra*` Swift identities; historical/frozen evidence may retain legacy `UIKitPlus` spellings where historically accurate.
+Model-independent authority for coordinating Ultra repository work with LLMs and coding agents. Active source uses the final `Ultra` brand with `Ultra` / `Ultra*` Swift identities; historical/frozen evidence may retain legacy `UIKitPlus` and retired `UIKitUltra` spellings where historically accurate.
 
-This file owns **roles, delegation, independent review, and execution gates**. UIKitUltra-specific PLAN/IMPLEMENT/AUDIT mechanics remain in `DEVELOPMENT_PHASES.md`. Detailed `.artifacts/**` structure and task/report mechanics are owned by `ARTIFACTS_WORKFLOW.md`. Load `PARALLEL_DEVELOPMENT.md` only when linked-worktree/parallel-lane work is actually in scope.
+This file owns **roles, delegation, independent review, and execution gates**. Ultra-specific PLAN/IMPLEMENT/AUDIT mechanics remain in `DEVELOPMENT_PHASES.md`. Detailed `.artifacts/**` structure and task/report mechanics are owned by `ARTIFACTS_WORKFLOW.md`. Load `PARALLEL_DEVELOPMENT.md` only when linked-worktree/parallel-lane work is actually in scope.
 
 ## Roles
 
@@ -13,7 +13,7 @@ For non-trivial work, the stronger reasoning/review layer:
 - restores current context from real Git, source, and stable docs;
 - performs or directs focused research;
 - designs and independently audits the implementation plan;
-- grounds behavior-affecting work in the relevant UIKitUltra architecture IDs and owners;
+- grounds behavior-affecting work in the relevant Ultra architecture IDs and owners;
 - decomposes substantial work into numbered surgical task files;
 - gives the implementation executor only a short coordinator prompt;
 - independently inspects actual source, diff, Git state, and validation after execution;
@@ -32,7 +32,7 @@ The executor implements an already-reviewed task contract:
 
 - reads the next numbered task immediately before work;
 - modifies only its explicit scope/allowlist;
-- follows closed mechanics without redesigning UIKitUltra architecture;
+- follows closed mechanics without redesigning Ultra architecture;
 - preserves fluent/reference semantics and relevant architecture-ID contracts;
 - runs required validation and inspects the actual diff;
 - appends execution evidence after the task;
@@ -126,8 +126,8 @@ The plan must be grounded in current source/Git facts and close:
 
 - scope and non-goals;
 - relevant architecture owners and IDs;
-- analogous existing UIKitUltra implementations and reusable patterns;
-- native-wrapper vs UIKitUltra-convenience layering where applicable;
+- analogous existing Ultra implementations and reusable patterns;
+- native-wrapper vs Ultra-convenience layering where applicable;
 - ownership/lifecycle/mutation mechanics;
 - allowed/forbidden mutation paths;
 - fluent-chain, state, extension, layout, and platform risks as relevant;
@@ -155,7 +155,7 @@ Do not treat compilation, tests, rendered acceptance, or an executor report alon
 
 If the coordinator/reviewer cannot directly execute a required verification because its tool surface lacks the necessary command/runtime/UI capability, do not leave that evidence permanently unverified. Create a focused read-only verification task/prompt for an agent that has the required environment/tools, require exact commands/observations and a written report artifact, then review that report together with every repository fact that can still be checked directly. Clearly distinguish delegated execution evidence from directly inspected source/Git evidence.
 
-For difficult rendered UIKit/AppKit/UIKitUltra diagnosis of any UI surface, route the verifier through `.agent/skills/uikitultra-visual-ui-diagnostics/SKILL.md` when unique temporary visual markers can turn an ambiguous visibility/layout/scrolling/ownership question into objective rendered evidence. Prefer a disposable/debug verification copy for instrumentation, correlate the marker with native/runtime geometry when possible, and never leave diagnostic colors/markers in production source. In a dedicated verification step this skill replaces the implementation skill instead of expanding the normal one-skill context budget.
+For difficult rendered UIKit/AppKit/Ultra diagnosis of any UI surface, route the verifier through `.agent/skills/ultra-visual-ui-diagnostics/SKILL.md` when unique temporary visual markers can turn an ambiguous visibility/layout/scrolling/ownership question into objective rendered evidence. Prefer a disposable/debug verification copy for instrumentation, correlate the marker with native/runtime geometry when possible, and never leave diagnostic colors/markers in production source. In a dedicated verification step this skill replaces the implementation skill instead of expanding the normal one-skill context budget.
 
 If defects remain, create a new focused numbered correction wave instead of one large correction prompt.
 
@@ -198,7 +198,7 @@ Implementation remains unstaged unless the maintainer explicitly authorizes stag
 
 Normal implementation tasks forbid staging, commit/amend, merge/rebase/reset/restore/clean/stash, branch mutation, push, unrelated fixes, and history rewriting.
 
-Commit and push are separate phases governed by `COMMIT_RULES.md` and explicit maintainer authorization. UIKitUltra's existing push lock remains in force until its project-specific prerequisites are satisfied and the maintainer explicitly authorizes push.
+Commit and push are separate phases governed by `COMMIT_RULES.md` and explicit maintainer authorization. Ultra's existing push lock remains in force until its project-specific prerequisites are satisfied and the maintainer explicitly authorizes push.
 
 ## Disposable Working Memory
 

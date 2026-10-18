@@ -1,11 +1,11 @@
 ---
 name: state-binding
-description: Change or review UIKitUltra State/InnerState internals and built-in State-backed fluent APIs inside the UIKitUltra source repository. Use for mapped/merged state, listener ownership, ST8 setter classification, FC11/FC12 API contracts, and synchronization behavior; not for ordinary downstream State usage.
+description: Change or review Ultra State/InnerState internals and built-in State-backed fluent APIs inside the Ultra source repository. Use for mapped/merged state, listener ownership, ST8 setter classification, FC11/FC12 API contracts, and synchronization behavior; not for ordinary downstream State usage.
 ---
 
-# Maintain UIKitUltra State Binding
+# Maintain Ultra State Binding
 
-Use this LOCAL contributor skill for changes to `State`, `InnerState`, mapped/merged state behavior, and built-in fluent setters that bind UIKitUltra UI/runtime properties to State.
+Use this LOCAL contributor skill for changes to `State`, `InnerState`, mapped/merged state behavior, and built-in fluent setters that bind Ultra UI/runtime properties to State.
 
 ## Load the smallest decision-complete context
 

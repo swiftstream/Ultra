@@ -45,10 +45,10 @@ Application targets own their entry point explicitly: annotate the `BaseApp` or 
 In Xcode 26+, choose `File -> Add Package Dependencies` and enter:
 
 ```text
-https://github.com/swiftstream/UIKitUltra
+https://github.com/swiftstream/Ultra
 ```
 
-Swift Package Manager is the supported dependency-manager installation path for the current UIKitUltra release line. Application source imports the `Ultra` module.
+Swift Package Manager is the supported dependency-manager installation path for the current Ultra release line. Application source imports the `Ultra` module.
 
 SwiftUI-backed previews are availability-gated. Xcode 26 weak-links later-availability system frameworks automatically, so current projects do not need a manual `-weak_framework SwiftUI` linker flag.
 
@@ -56,9 +56,9 @@ SwiftUI-backed previews are availability-gated. Xcode 26 weak-links later-availa
 
 The repository includes three Xcode project templates:
 
-- `UIKitUltra App`: iOS/iPadOS application, iOS 12+
-- `UIKitUltra macOS App`: macOS application, macOS 10.15+
-- `UIKitUltra Multiplatform App`: one iOS/iPadOS/macOS target with platform-specific entry points and shared UI code
+- `Ultra App`: iOS/iPadOS application, iOS 12+
+- `Ultra macOS App`: macOS application, macOS 10.15+
+- `Ultra Multiplatform App`: one iOS/iPadOS/macOS target with platform-specific entry points and shared UI code
 
 Install them from a repository checkout:
 
@@ -67,13 +67,13 @@ mkdir -p ~/Library/Developer/Xcode/Templates
 cp -R "Templates/Project Templates" ~/Library/Developer/Xcode/Templates/
 ```
 
-Restart Xcode, choose `File -> New -> Project`, and select the required UIKitUltra template. Add UIKitUltra to the generated target with Swift Package Manager.
+Restart Xcode, choose `File -> New -> Project`, and select the required Ultra template. Add Ultra to the generated target with Swift Package Manager.
 
-The templates do not embed a package reference because Xcode project-template metadata cannot reliably declare an external local or remote Swift package dependency. To add UIKitUltra with Swift Package Manager:
+The templates do not embed a package reference because Xcode project-template metadata cannot reliably declare an external local or remote Swift package dependency. To add Ultra with Swift Package Manager:
 
 1. Select `File -> Add Package Dependencies`.
-2. For a published dependency, enter `https://github.com/swiftstream/UIKitUltra.git`.
-3. For framework development, choose `Add Local...` and select the UIKitUltra repository checkout.
+2. For a published dependency, enter `https://github.com/swiftstream/Ultra.git`.
+3. For framework development, choose `Add Local...` and select the Ultra repository checkout.
 4. Add the `Ultra` library product to the generated app target. The multiplatform template has one target, so link the product once.
 
 ## Features
@@ -165,7 +165,7 @@ Custom trait collections.
 
 Live preview provided by SwiftUI (available only since macOS Catalina).
 
-> The only problem we have is that since names of views are the same in `UIKitUltra` and `SwiftUI` we should use aliases like `UButton` for `Button` or `UView` for `View`, so everything with `U` prefix. It is only necessary if you want to use live previews, otherwise there is no need to import `SwiftUI`, so no name conflicts.
+> The only problem we have is that since names of views are the same in `Ultra` and `SwiftUI` we should use aliases like `UButton` for `Button` or `UView` for `View`, so everything with `U` prefix. It is only necessary if you want to use live previews, otherwise there is no need to import `SwiftUI`, so no name conflicts.
 
 #### Preview single item
 
@@ -788,7 +788,7 @@ UView().body {
 
 `// implemented. to be described more`
 
-This is really bonus view! :D Almost every app now uses verification codes for login and now you can easily implement that code view with UIKitUltra! :)
+This is really bonus view! :D Almost every app now uses verification codes for login and now you can easily implement that code view with Ultra! :)
 ```swift
 VerificationCodeField().digitWidth(64)
                        .digitsMargin(25)

@@ -1,9 +1,9 @@
 ---
 name: view-composition
-description: Change or review UIKitUltra view composition internals inside the UIKitUltra source repository. Use for BodyBuilder, BodyBuilderItem, View+Body, View+Add, ForEach, stack insertion/removal, subscriptions, and composition diff behavior; not for ordinary downstream view construction.
+description: Change or review Ultra view composition internals inside the Ultra source repository. Use for BodyBuilder, BodyBuilderItem, View+Body, View+Add, ForEach, stack insertion/removal, subscriptions, and composition diff behavior; not for ordinary downstream view construction.
 ---
 
-# Maintain UIKitUltra View Composition
+# Maintain Ultra View Composition
 
 Use this LOCAL contributor skill for built-in composition/runtime source work.
 
@@ -43,4 +43,4 @@ Verify:
 - runtime docs change only if durable update timing/ownership actually changed;
 - unrelated source/governance remains untouched.
 
-Stop and re-plan if the work requires a new composition ownership/lifecycle mechanism rather than an implementation inside current UIKitUltra architecture.
+Stop and re-plan if the work requires a new composition ownership/lifecycle mechanism rather than an implementation inside current Ultra architecture.

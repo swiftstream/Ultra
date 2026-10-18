@@ -47,12 +47,12 @@ This index is a router, not a preload checklist. Do not load every architecture 
     `LAYOUT_SYSTEM.md`, or `MUTATION_MODEL.md`, selected by the task
   - Skill: `.agent/skills/macos-ulist/SKILL.md`
 
-- General rendered UIKit/AppKit/UIKitUltra diagnosis when visibility, clipping,
+- General rendered UIKit/AppKit/Ultra diagnosis when visibility, clipping,
   native ownership, viewport reach, resize behavior, or actual rendered
   boundaries are ambiguous from source/logs/geometry alone:
   - Architecture: keep the primary owner already selected for the defect;
     add at most one supporting contract only when needed to interpret evidence
-  - Skill: `.agent/skills/uikitultra-visual-ui-diagnostics/SKILL.md`
+  - Skill: `.agent/skills/ultra-visual-ui-diagnostics/SKILL.md`
   - Use this as a dedicated diagnostic/verification-step skill. It replaces the
     implementation skill for that step rather than being loaded as a second
     operational skill.

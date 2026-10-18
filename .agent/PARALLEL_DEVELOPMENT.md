@@ -1,6 +1,6 @@
 # Parallel Development
 
-Focused stable owner for UIKitUltra linked-worktree development.
+Focused stable owner for Ultra linked-worktree development.
 
 **Lazy-load rule:** do not read this file for ordinary single-checkout work. Load it only when creating, operating, auditing, handing off, or integrating a parallel worktree lane.
 

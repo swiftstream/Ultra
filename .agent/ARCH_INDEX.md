@@ -1,6 +1,6 @@
 # Architecture Index
 
-Authoritative routing and architecture-ID ownership index for UIKitUltra. Keep context minimal and layer-aware. This is a router: load only the owner needed for the current task.
+Authoritative routing and architecture-ID ownership index for Ultra. Keep context minimal and layer-aware. This is a router: load only the owner needed for the current task.
 
 Operational development authorities are routed separately from technical architecture:
 
@@ -49,9 +49,9 @@ Default max active architecture docs: `3`.
 
 - Platform layer:
   - `.agent/architecture/PLATFORM_ABSTRACTION.md`
-  - `.agent/architecture/NATIVE_BACKENDS.md` for UIKitUltra GTK/Qt/Win/Android/TUI backend topology, explicit module/import boundaries, owned bridge/runtime architecture, dependency isolation, semantic promotion, and support-gating rules
+  - `.agent/architecture/NATIVE_BACKENDS.md` for Ultra GTK/Qt/Win/Android/TUI backend topology, explicit module/import boundaries, owned bridge/runtime architecture, dependency isolation, semantic promotion, and support-gating rules
 
-- UIKitUltra application architecture:
+- Ultra application architecture:
   - `.agent/architecture/APPLICATION_STATE_OWNERSHIP.md`
 
 - macOS native window tabs, lazy content, native detach/reattach, topology

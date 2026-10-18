@@ -21,7 +21,7 @@ internal func _layoutTargetIdentity(
     }
 
     preconditionFailure(
-        "Portable layout target must be an UIKitUltra layout host or Int tag."
+        "Portable layout target must be an Ultra layout host or Int tag."
     )
 }
 #endif

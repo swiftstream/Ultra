@@ -22,12 +22,12 @@ $ErrorActionPreference = "Stop"
 
 <#
 .SYNOPSIS
-    Prepares and verifies the UIKitUltra Windows ARM64 native bridge from source.
+    Prepares and verifies the Ultra Windows ARM64 native bridge from source.
 
 .DESCRIPTION
     This package-owned command implements the accepted Route B prerequisite.
 
-    Build proves that ConsumerRoot resolves this exact UIKitUltra checkout,
+    Build proves that ConsumerRoot resolves this exact Ultra checkout,
     restores the checked-in native package pins, builds the Release|ARM64
     bridge and direct native canary, verifies provenance, AA64, the exact
     export surface and ABI v1, then compiles and links the selected external
@@ -52,7 +52,7 @@ $ErrorActionPreference = "Stop"
 
 .PARAMETER ScratchRoot
     Absolute caller-selected non-existing scratch root owned by this invocation.
-    It must be outside UIKitUltra and ConsumerRoot.
+    It must be outside Ultra and ConsumerRoot.
 
 .PARAMETER NuGetPath
     Optional absolute path to an installed nuget.exe. If omitted, an installed
@@ -460,7 +460,7 @@ function Get-SourceFingerprint {
     }
 }
 
-function Get-UIKitUltraNode {
+function Get-UltraNode {
     param([Parameter(Mandatory = $true)] $RootNode)
 
     $foundNodes = New-Object System.Collections.Generic.List[object]
@@ -481,14 +481,14 @@ function Get-UIKitUltraNode {
             $nodeName = [string] $Node.name
         }
 
-        $isUIKitUltra = $false
-        if (-not [string]::IsNullOrWhiteSpace($identity) -and $identity.ToLowerInvariant() -eq "uikitultra") {
-            $isUIKitUltra = $true
+        $isUltra = $false
+        if (-not [string]::IsNullOrWhiteSpace($identity) -and $identity.ToLowerInvariant() -eq "ultra") {
+            $isUltra = $true
         }
-        if (-not [string]::IsNullOrWhiteSpace($nodeName) -and $nodeName.ToLowerInvariant() -eq "uikitultra") {
-            $isUIKitUltra = $true
+        if (-not [string]::IsNullOrWhiteSpace($nodeName) -and $nodeName.ToLowerInvariant() -eq "ultra") {
+            $isUltra = $true
         }
-        if ($isUIKitUltra) {
+        if ($isUltra) {
             $foundNodes.Add($Node)
         }
 
@@ -717,14 +717,14 @@ try {
         Throw-Contract "ConsumerRoot does not exist: $consumerRootFull"
     }
     if ((Get-ComparablePath $consumerRootFull) -eq (Get-ComparablePath $packageRoot)) {
-        Throw-Contract "ConsumerRoot must be an external consumer, not the UIKitUltra package root."
+        Throw-Contract "ConsumerRoot must be an external consumer, not the Ultra package root."
     }
 
     if (Test-Path -LiteralPath $scratchRootFull) {
         Throw-Contract "ScratchRoot must not pre-exist; stale or shared scratch is forbidden: $scratchRootFull"
     }
     if (Test-PathWithin $scratchRootFull $packageRoot) {
-        Throw-Contract "ScratchRoot must be outside UIKitUltra: $scratchRootFull"
+        Throw-Contract "ScratchRoot must be outside Ultra: $scratchRootFull"
     }
     if (Test-PathWithin $scratchRootFull $consumerRootFull) {
         Throw-Contract "ScratchRoot must be outside ConsumerRoot: $scratchRootFull"
@@ -872,17 +872,17 @@ try {
         Throw-Contract "SwiftPM dependency graph was not valid JSON: $($_.Exception.Message)"
     }
 
-    $uikitUltraNodes = @(Get-UIKitUltraNode $graph)
-    if ($uikitUltraNodes.Count -ne 1) {
-        Throw-Contract "consumer dependency graph must contain exactly one UIKitUltra node; found $($uikitUltraNodes.Count)."
+    $ultraNodes = @(Get-UltraNode $graph)
+    if ($ultraNodes.Count -ne 1) {
+        Throw-Contract "consumer dependency graph must contain exactly one Ultra node; found $($ultraNodes.Count)."
     }
 
-    $uikitUltraNode = $uikitUltraNodes[0]
-    if (-not ($uikitUltraNode.PSObject.Properties.Name -contains "path") -or [string]::IsNullOrWhiteSpace([string] $uikitUltraNode.path)) {
-        Throw-Contract "resolved UIKitUltra dependency node did not expose a checkout/path; exact package-root proof is unavailable."
+    $ultraNode = $ultraNodes[0]
+    if (-not ($ultraNode.PSObject.Properties.Name -contains "path") -or [string]::IsNullOrWhiteSpace([string] $ultraNode.path)) {
+        Throw-Contract "resolved Ultra dependency node did not expose a checkout/path; exact package-root proof is unavailable."
     }
 
-    $graphPackagePath = [string] $uikitUltraNode.path
+    $graphPackagePath = [string] $ultraNode.path
     if ([System.IO.Path]::IsPathRooted($graphPackagePath)) {
         $consumerPackagePath = [System.IO.Path]::GetFullPath($graphPackagePath)
     }
@@ -891,9 +891,9 @@ try {
     }
 
     if ((Get-ComparablePath $consumerPackagePath) -ne (Get-ComparablePath $packageRoot)) {
-        Throw-Contract "consumer resolved UIKitUltra at '$consumerPackagePath', but this script belongs to '$packageRoot'. Refusing cross-checkout native preparation."
+        Throw-Contract "consumer resolved Ultra at '$consumerPackagePath', but this script belongs to '$packageRoot'. Refusing cross-checkout native preparation."
     }
-    Write-Trace "ULTRA_WIN_RESOLVED_UIKITULTRA=$consumerPackagePath"
+    Write-Trace "ULTRA_WIN_RESOLVED_ULTRA=$consumerPackagePath"
 
     $packagesConfig = Join-Path $packageRoot "Tools\Win\packages.config"
     $pins = @(Get-PackagePins $packagesConfig)

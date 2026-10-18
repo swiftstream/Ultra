@@ -1,6 +1,6 @@
 # Modules
 
-Framework-oriented module map for UIKitUltra.
+Framework-oriented module map for Ultra.
 
 ## Controllers
 

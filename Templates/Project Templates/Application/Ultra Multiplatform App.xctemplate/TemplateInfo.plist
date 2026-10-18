@@ -5,25 +5,23 @@
 	<key>Kind</key>
 	<string>Xcode.Xcode3.ProjectTemplateUnitKind</string>
 	<key>Identifier</key>
-	<string>com.mihaelisaev.uikitultra.macos-app</string>
+	<string>com.mihaelisaev.ultra.multiplatform-app</string>
 	<key>Concrete</key>
 	<true/>
 	<key>SortOrder</key>
-	<integer>-1</integer>
+	<integer>0</integer>
 	<key>Description</key>
-	<string>A Swift 6 UIKitUltra application for macOS.</string>
+	<string>A Swift 6 Ultra project with one iOS, iPadOS, and macOS application target.</string>
 	<key>NameOfInitialFileForEditor</key>
-	<string>MacApp.swift</string>
+	<string>Shared/MainViewController.swift</string>
 	<key>Platforms</key>
-	<array>
-		<string>com.apple.platform.macosx</string>
-	</array>
+	<array/>
 	<key>Project</key>
 	<dict>
-		<key>SDK</key>
-		<string>macosx</string>
 		<key>SharedSettings</key>
 		<dict>
+			<key>ALWAYS_USE_SEPARATE_HEADERMAPS</key>
+			<string>YES</string>
 			<key>CLANG_ENABLE_MODULES</key>
 			<string>YES</string>
 			<key>CLANG_WARN_DOCUMENTATION_COMMENTS</key>
@@ -40,7 +38,7 @@
 	<array>
 		<dict>
 			<key>TargetIdentifier</key>
-			<string>com.apple.dt.osxApplicationTarget</string>
+			<string>com.apple.dt.iosApplicationTarget</string>
 			<key>Name</key>
 			<string>___PACKAGENAME___</string>
 			<key>ProductType</key>
@@ -61,9 +59,7 @@
 				</dict>
 			</array>
 			<key>Frameworks</key>
-			<array>
-				<string>AppKit</string>
-			</array>
+			<array/>
 			<key>SharedSettings</key>
 			<dict>
 				<key>ALWAYS_USE_SEPARATE_HEADERMAPS</key>
@@ -72,14 +68,22 @@
 				<string>AppIcon</string>
 				<key>CLANG_ENABLE_MODULES</key>
 				<string>YES</string>
+				<key>CODE_SIGN_STYLE</key>
+				<string>Automatic</string>
 				<key>COMBINE_HIDPI_IMAGES</key>
 				<string>YES</string>
 				<key>CURRENT_PROJECT_VERSION</key>
 				<string>1.0.0</string>
+				<key>ENABLE_APP_SANDBOX</key>
+				<string>YES</string>
+				<key>ENABLE_HARDENED_RUNTIME</key>
+				<string>YES</string>
 				<key>INFOPLIST_FILE</key>
 				<string>___PACKAGENAME___/Info.plist</string>
+				<key>IPHONEOS_DEPLOYMENT_TARGET</key>
+				<string>12.0</string>
 				<key>LD_RUNPATH_SEARCH_PATHS</key>
-				<string>$(inherited) @executable_path/../Frameworks</string>
+				<string>$(inherited) @executable_path/Frameworks</string>
 				<key>MACOSX_DEPLOYMENT_TARGET</key>
 				<string>10.15</string>
 				<key>MARKETING_VERSION</key>
@@ -91,13 +95,21 @@
 				<key>PRODUCT_NAME</key>
 				<string>$(TARGET_NAME)</string>
 				<key>SDKROOT</key>
-				<string>macosx</string>
+				<string>iphoneos</string>
 				<key>SUPPORTED_PLATFORMS</key>
-				<string>macosx</string>
+				<string>iphoneos iphonesimulator macosx</string>
+				<key>SUPPORTS_MACCATALYST</key>
+				<string>NO</string>
+				<key>SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD</key>
+				<string>NO</string>
+				<key>SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD</key>
+				<string>NO</string>
 				<key>SWIFT_STRICT_CONCURRENCY</key>
 				<string>complete</string>
 				<key>SWIFT_VERSION</key>
 				<string>6.0</string>
+				<key>TARGETED_DEVICE_FAMILY</key>
+				<string>1,2</string>
 			</dict>
 			<key>Configurations</key>
 			<dict>
@@ -157,19 +169,33 @@
 	</array>
 	<key>Nodes</key>
 	<array>
-		<string>MacApp.swift</string>
+		<string>Platform/iOS/MobileApp.swift</string>
+		<string>Platform/macOS/MacApp.swift</string>
 		<string>Info.plist</string>
-		<string>ViewControllers/MainViewController.swift</string>
+		<string>Shared/MainViewController.swift</string>
 		<string>Assets.xcassets</string>
 	</array>
 	<key>Definitions</key>
 	<dict>
-		<key>MacApp.swift</key>
+		<key>Platform/iOS/MobileApp.swift</key>
 		<dict>
 			<key>Path</key>
-			<string>MacApp.swift</string>
-			<key>SortOrder</key>
-			<integer>1</integer>
+			<string>Platform/iOS/MobileApp.swift</string>
+			<key>Group</key>
+			<array>
+				<string>Platform</string>
+				<string>iOS</string>
+			</array>
+		</dict>
+		<key>Platform/macOS/MacApp.swift</key>
+		<dict>
+			<key>Path</key>
+			<string>Platform/macOS/MacApp.swift</string>
+			<key>Group</key>
+			<array>
+				<string>Platform</string>
+				<string>macOS</string>
+			</array>
 		</dict>
 		<key>Info.plist</key>
 		<dict>
@@ -180,16 +206,14 @@
 			<key>TargetIndices</key>
 			<array/>
 		</dict>
-		<key>ViewControllers/MainViewController.swift</key>
+		<key>Shared/MainViewController.swift</key>
 		<dict>
 			<key>Path</key>
-			<string>ViewControllers/MainViewController.swift</string>
+			<string>Shared/MainViewController.swift</string>
 			<key>Group</key>
 			<array>
-				<string>ViewControllers</string>
+				<string>Shared</string>
 			</array>
-			<key>SortOrder</key>
-			<integer>3</integer>
 		</dict>
 		<key>Assets.xcassets</key>
 		<dict>
@@ -206,6 +230,8 @@
 					<string>AppIcon</string>
 					<key>Platforms</key>
 					<dict>
+						<key>iOS</key>
+						<string>true</string>
 						<key>macOS</key>
 						<string>true</string>
 					</dict>

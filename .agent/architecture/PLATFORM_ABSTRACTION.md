@@ -7,15 +7,15 @@
 
 ## Purpose
 
-Define how UIKitUltra preserves UIKit/AppKit-native Apple behavior while exposing a universal DSL across GTK, Qt, Win, Android, and TUI under `NATIVE_BACKENDS.md`. Active source uses the final `UIKitUltra` / `Ultra*` identity scheme and UIKitUltra-owned Windows paths use `Win` / `WinRuntime`; historical evidence may retain legacy `UIKitPlus` or UIKitUltra-owned `WinUI` spellings where historically accurate. Final backend naming is defined by `NATIVE_BACKENDS.md`.
+Define how Ultra preserves UIKit/AppKit-native Apple behavior while exposing a universal DSL across GTK, Qt, Win, Android, and TUI under `NATIVE_BACKENDS.md`. Active source uses the final `Ultra` / `Ultra*` identity scheme and Ultra-owned Windows paths use `Win` / `WinRuntime`; historical evidence may retain legacy `UIKitPlus` or Ultra-owned `WinUI` spellings where historically accurate. Final backend naming is defined by `NATIVE_BACKENDS.md`.
 
-The broad production implementation remains Apple-backed. M2 has an audited GTK owned generator plus real-native primitive/runtime slice; Qt/Win/Android/TUI remain implementation-gated. Apple aliases are compatibility anchors, while foreign backends use their own UIKitUltra-owned wrapper/runtime bases rather than stretching UIKit/AppKit types into a fake universal hierarchy.
+The broad production implementation remains Apple-backed. M2 has an audited GTK owned generator plus real-native primitive/runtime slice; Qt/Win/Android/TUI remain implementation-gated. Apple aliases are compatibility anchors, while foreign backends use their own Ultra-owned wrapper/runtime bases rather than stretching UIKit/AppKit types into a fake universal hierarchy.
 
 ## Current Package/Platform Boundary
 
 The package/platform boundary is physically explicit:
 
-- `Package.swift` keeps package/repository identity `UIKitUltra` while exposing the primary public module/product `Ultra`;
+- `Package.swift` keeps package/repository identity `Ultra` while exposing the primary public module/product `Ultra`;
 - `UltraCore`, `UltraQtRuntime`, and `UltraWinRuntime` remain current internal runtime identities for their present lanes;
 - H3 Wave C has completed the GTK production cutover: the external
   native-foundation package/product/module `UltraGTK` replaces the former
@@ -25,7 +25,7 @@ The package/platform boundary is physically explicit:
 - Apple `BaseView` remains `NSView` / `UIView`; selected GTK Linux lowers the same semantic role to the external `GTKView` foundation without changing Apple superclass relationships;
 - M1 historically introduced `UIKitPlusGTK` / `UIKitPlusQt` / `UIKitPlusWinUI` structural skeletons; those names are historical evidence, not current manifest identity;
 - current source contains no live root-owned GTK runtime/adapter ownership
-  roots; UIKitUltra keeps the public Linux façade while external `UltraGTK`
+  roots; Ultra keeps the public Linux façade while external `UltraGTK`
   owns the native hierarchy/runtime/generated/C-bridge foundation.
 
 The package structure scopes the existing Apple abstraction; it does not
@@ -36,8 +36,8 @@ broaden `BaseView` or other UIKit/AppKit aliases into non-Apple types.
 
 - macOS 26+ maps directly to the native `UGlassEffectView: NSGlassEffectView` implementation. [PA1][PA3]
 - iOS/iPadOS 26+ use native `UIGlassEffect` and `UIGlassContainerEffect` objects. tvOS 26+ exposes the same native effect fluent extensions because the installed SDK/compiler accepts those APIs. [PA1][PA2][PA3]
-- UIKit Glass effects are installed through the existing `UVisualEffectView`; UIKitUltra provides no synthetic UIKit Glass view or wrapper effect. [PA2][PA3]
-- Native `UIVisualEffectView` installation may copy a supplied effect. UIKitUltra does not promise supplied-effect identity after installation; the supported contract is the installed native effect type and copied public configuration. [PA1][PA2][PA3]
+- UIKit Glass effects are installed through the existing `UVisualEffectView`; Ultra provides no synthetic UIKit Glass view or wrapper effect. [PA2][PA3]
+- Native `UIVisualEffectView` installation may copy a supplied effect. Ultra does not promise supplied-effect identity after installation; the supported contract is the installed native effect type and copied public configuration. [PA1][PA2][PA3]
 - `UIView.cornerConfiguration` is exposed by a generic declarative modifier on supported UIKit platforms. [PA2][PA3]
 - Mac Catalyst follows the iOS source branch. A dedicated macabi typecheck was not validated in the current toolchain because the compiler failed before source checking with `no such module 'UIKit'`. [PA1][PA3]
 - visionOS and watchOS are excluded from this feature. [PA1][PA3]
@@ -69,10 +69,10 @@ supplies no hidden full-width row padding; callers own visual content insets.
 The public high-level intent remains `UList`, while native implementation
 details remain platform-explicit. [PA4][PA5][VC5]
 
-### PA5: Native Wrapper First, UIKitUltra Conventions Second
+### PA5: Native Wrapper First, Ultra Conventions Second
 
-Existing UIKitUltra engineering approaches are authoritative. Before adding a
-new class or behavior, inspect comparable UIKitUltra implementations and reuse
+Existing Ultra engineering approaches are authoritative. Before adding a
+new class or behavior, inspect comparable Ultra implementations and reuse
 their fluent API shape, composition model, state/listener ownership, platform
 split, naming, lifecycle, and documentation conventions.
 
@@ -80,13 +80,13 @@ Every new feature is delivered in at least two explicit stages:
 
 1. **Native declarative wrapper** — expose the relevant UIKit/AppKit or
    backend-native type, property, delegate, data-source, constraint, or
-   lifecycle capability through a simple declarative UIKitUltra surface with
+   lifecycle capability through a simple declarative Ultra surface with
    native semantics intact. Direct/native-style wrapper capability remains
    first-class.
-2. **UIKitUltra convenience layer** — add ergonomic state bindings, fluent
+2. **Ultra convenience layer** — add ergonomic state bindings, fluent
    modifiers, builders, mappings, callbacks, composition helpers, or other
    conveniences only by following the established patterns already used by
-   analogous UIKitUltra classes. Fluent/declarative/reactive convenience is
+   analogous Ultra classes. Fluent/declarative/reactive convenience is
    additive, not mandatory-only.
 
 The second stage extends the native wrapper; it must not replace native behavior
@@ -108,11 +108,11 @@ Normal `import Ultra` must remain a clean universal DSL; explicit backend import
 
 A new engineering approach, coordination model, lifecycle mechanism, or
 abstraction pattern is not an implementation detail an agent may invent. It
-requires a written design proposal and explicit approval from the UIKitUltra
+requires a written design proposal and explicit approval from the Ultra
 author before source mutation.
 
 Edge cases must not be hidden inside compensating heuristics or private hacks.
-When callers need control beyond the default native mapping, UIKitUltra should
+When callers need control beyond the default native mapping, Ultra should
 provide a clean, optional, composable public declarative API through which the
 caller explicitly selects or configures that behavior. The default path remains
 simple, native, and predictable.
@@ -121,7 +121,7 @@ simple, native, and predictable.
 
 GTK/libadwaita, Qt/KF6, Win over WinUI 3, Android Views/Material, and TUI are governed by `NATIVE_BACKENDS.md`.
 
-GUI backends preserve one authoritative host-native object path. TUI uses the UIKitUltra-owned retained terminal hierarchy because no host-native widget hierarchy exists. Common `U*` types may inherit backend-owned Swift wrappers, but backend-specific convenience surface belongs to explicit backend modules so ordinary `import Ultra` remains clean. [NB1][NB2][NB4][NB13][NB15][NB18]
+GUI backends preserve one authoritative host-native object path. TUI uses the Ultra-owned retained terminal hierarchy because no host-native widget hierarchy exists. Common `U*` types may inherit backend-owned Swift wrappers, but backend-specific convenience surface belongs to explicit backend modules so ordinary `import Ultra` remains clean. [NB1][NB2][NB4][NB13][NB15][NB18]
 
 Current production GTK architecture uses the external `UltraGTK` native
 foundation below `Ultra`, with one authoritative GTK object/runtime path and
@@ -136,7 +136,7 @@ and support claims remain gated by NB12.
 - Calling AppKit-only APIs from shared code without guards.
 - Hiding platform-specific behavior under shared names without documentation.
 - Designing a new internal approach before inspecting and exhausting analogous
-  UIKitUltra patterns already present in the repository.
+  Ultra patterns already present in the repository.
 - Collapsing the native-wrapper stage and convenience stage into opaque behavior
   whose native semantics cannot be identified or controlled by the caller.
 - Building parallel layout, resize, scrolling, animation, cell-reuse, or diffing
@@ -148,7 +148,7 @@ and support claims remain gated by NB12.
 - Hiding edge-case heuristics in private implementation when a clean public
   opt-in declarative control can express the requirement.
 - Introducing a new engineering pattern without prior written approval from the
-  UIKitUltra author.
+  Ultra author.
 - Forcing supported wrapper capabilities into convenience-only DSL when
   direct/native-style wrapper access remains first-class.
 - Promising raw GTK/Qt/WinUI types in common cross-platform API signatures.
@@ -157,18 +157,18 @@ and support claims remain gated by NB12.
 
 ## Integration Rules
 
-- Before designing a new API, identify and document the analogous UIKitUltra
+- Before designing a new API, identify and document the analogous Ultra
   classes and the established conventions being reused.
 - New functionality must plan and review the native declarative wrapper stage
-  separately from the UIKitUltra convenience stage.
+  separately from the Ultra convenience stage.
 - New shared abstractions must declare platform mappings.
 - New platform-only APIs must document non-availability on other targets.
 - Wrapper implementations must first express behavior through native UIKit or
   AppKit APIs, hierarchy, constraints, delegates, data sources, and lifecycle.
-- UIKitUltra conveniences must be composed from established library mechanisms
+- Ultra conveniences must be composed from established library mechanisms
   and remain layered on top of the native wrapper.
 - A genuinely new engineering approach requires a written proposal, explicit
-  alternatives, compatibility impact, and approval from the UIKitUltra author
+  alternatives, compatibility impact, and approval from the Ultra author
   before implementation.
 - Edge-case controls should be public, optional, declarative, composable, and
   explicit at the call site; they must not complicate or silently alter the

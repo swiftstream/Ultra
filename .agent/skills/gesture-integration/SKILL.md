@@ -1,9 +1,9 @@
 ---
 name: gesture-integration
-description: Change or review UIKitUltra gesture recognizer wrappers and gesture DSL internals inside the UIKitUltra source repository. Use for recognizer attachment, delegate fallback, State-driven callbacks, extension overloads, and platform-specific gesture behavior; not for ordinary downstream gesture usage.
+description: Change or review Ultra gesture recognizer wrappers and gesture DSL internals inside the Ultra source repository. Use for recognizer attachment, delegate fallback, State-driven callbacks, extension overloads, and platform-specific gesture behavior; not for ordinary downstream gesture usage.
 ---
 
-# Maintain UIKitUltra Gesture Integration
+# Maintain Ultra Gesture Integration
 
 Use this LOCAL contributor skill for built-in gesture-wrapper and gesture-DSL source work.
 

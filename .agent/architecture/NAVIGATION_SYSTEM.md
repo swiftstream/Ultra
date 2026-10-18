@@ -7,7 +7,7 @@
 
 ## Purpose
 
-Define UIKitUltra navigation wrappers and their platform-specific behaviors.
+Define Ultra navigation wrappers and their platform-specific behaviors.
 
 ## Invariants
 

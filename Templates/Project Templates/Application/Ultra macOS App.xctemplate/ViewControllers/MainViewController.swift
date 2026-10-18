@@ -8,7 +8,7 @@ final class MainViewController: ViewController {
         super.buildUI()
 
         body {
-            UText("UIKitUltra for macOS")
+            UText("Ultra for macOS")
                 .centerInSuperview()
         }
     }

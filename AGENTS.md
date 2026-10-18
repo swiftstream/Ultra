@@ -1,10 +1,10 @@
-# UIKitUltra - Agent Governance
+# Ultra - Agent Governance
 
 ## Repository Identity
 
-UIKitUltra is the canonical repository/package/framework brand; the canonical public Swift library/module is `Ultra`. The repository migrated from the legacy `UIKitPlus` name; that rename is historical migration context rather than an active identity transition. The existing public `U*` prefix is retained and means **Ultra**. Naming authority: `.agent/PRODUCT_IDENTITY.md`.
+Ultra is the canonical repository/package/framework brand and canonical public Swift library/module. The repository previously used the legacy `UIKitPlus` and retired `UIKitUltra` identities; both renames are historical migration context, not active identity. The existing public `U*` prefix is retained and means **Ultra**. Naming authority: `.agent/PRODUCT_IDENTITY.md`.
 
-UIKitUltra is a declarative, protocol-oriented UI framework whose Apple implementation remains built directly on UIKit/AppKit and whose accepted expansion architecture targets additional real-native backends plus an owned TUI runtime. Backend naming/architecture is routed through `ARCH_INDEX.md`; one-time rename mechanics stay in `.artifacts/**`.
+Ultra is a declarative, protocol-oriented UI framework whose Apple implementation remains built directly on UIKit/AppKit and whose accepted expansion architecture targets additional real-native backends plus an owned TUI runtime. Backend naming/architecture is routed through `ARCH_INDEX.md`; one-time rename mechanics stay in `.artifacts/**`.
 
 Core characteristics:
 - fluent `Self`-returning API composition;
@@ -30,28 +30,28 @@ When stable documents conflict, higher authority wins. **This hierarchy is for c
 
 `.artifacts/**` is disposable Git-ignored working memory and never stable authority.
 
-Architecture owners win on UIKitUltra semantics. Link to owners instead of duplicating full contracts in routing/workflow docs.
+Architecture owners win on Ultra semantics. Link to owners instead of duplicating full contracts in routing/workflow docs.
 
 ## Mandatory Development Workflow
 
 **PLAN -> IMPLEMENT -> AUDIT**
 
 - Non-trivial work requires current-repository research and a reviewed plan before production mutation.
-- Use `.agent/DEVELOPMENT_PHASES.md` for UIKitUltra-specific phase mechanics.
+- Use `.agent/DEVELOPMENT_PHASES.md` for Ultra-specific phase mechanics.
 - For non-trivial iterative LLM-assisted work, load `.agent/DEVELOPMENT_ORCHESTRATION.md` and `.agent/ARTIFACTS_WORKFLOW.md`.
 - Large/cognitively dense implementation or correction work is decomposed into numbered surgical task files; detailed mechanics stay in those files and the executor receives one short coordinator prompt.
 - Executor reports are evidence, never proof. Independently inspect actual source/diff/Git and relevant architecture owners.
 - If a materially reviewed assumption fails during implementation, stop that path and re-plan rather than silently widening scope.
 - Commit and push are separate explicit gates; passing AUDIT does not authorize either.
 
-## UIKitUltra Engineering Routing
+## Ultra Engineering Routing
 
 For source/API work:
 
 1. Use `.agent/ARCH_INDEX.md` to select **one primary architecture owner**.
 2. Add at most two supporting architecture docs only when the task actually crosses those boundaries; `LAYER_MODEL.md` is not a ceremonial mandatory read.
-3. Inspect analogous existing UIKitUltra source before designing a new approach; consult legacy UIKitPlus history only when it is actually relevant.
-4. Preserve the native-first two-stage pattern where applicable: thin native/backend wrapper first, UIKitUltra convenience layer second.
+3. Inspect analogous existing Ultra source before designing a new approach; consult legacy UIKitPlus history only when it is actually relevant.
+4. Preserve the native-first two-stage pattern where applicable: thin native/backend wrapper first, Ultra convenience layer second.
 5. Preserve fluent/reference/state/extension/platform invariants owned by the selected architecture docs.
 
 Application state-placement work additionally routes through `.agent/architecture/APPLICATION_STATE_OWNERSHIP.md` and its `AO*` invariants.

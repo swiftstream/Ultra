@@ -4,9 +4,9 @@ Living source ownership/navigation map for humans and LLM agents.
 
 This document is source navigation guidance. It is not architecture authority, task log, or governance authority.
 
-## UIKitUltra Identity
+## Ultra Identity
 
-The canonical project/framework identity is `UIKitUltra`, while the canonical public Swift module/product is `Ultra`. Active source uses the final `Ultra*` module/runtime/backend identities. Historical/frozen evidence retains historical spellings where required; final backend/module naming is owned by `architecture/NATIVE_BACKENDS.md`.
+The canonical project/framework identity is `Ultra`, while the canonical public Swift module/product is `Ultra`. Active source uses the final `Ultra*` module/runtime/backend identities. Historical/frozen evidence retains historical spellings where required; final backend/module naming is owned by `architecture/NATIVE_BACKENDS.md`.
 
 Keep this map aligned with physical source as each migration slice lands. Historical frozen evidence keeps its historical spelling and must not be mechanically rewritten.
 
@@ -22,7 +22,7 @@ Do not add transient commit logs here. Keep this map focused on stable source ow
 ## Entry Points
 
 - `Package.swift` — SwiftPM package manifest. The package/repository name remains
-  `UIKitUltra`, while the primary public library/module is `Ultra`. Internal
+  `Ultra`, while the primary public library/module is `Ultra`. Internal
   runtime targets are `UltraCore`, `UltraQtRuntime`, and `UltraWinRuntime`.
   Explicit root-owned backend products are `UltraQt` and `UltraWin`. On Linux,
   trait `UltraGTK` conditionally attaches the external sibling package/product
@@ -56,8 +56,8 @@ directory name is only source-layout organization, not a public module name.
 
 ### External sibling: ../UltraGTK/Sources/**
 
-The H3 Wave C cutover moved the GTK native foundation out of UIKitUltra.
-There are no live UIKitUltra-owned files under `Sources/GTK/**`,
+The H3 Wave C cutover moved the GTK native foundation out of Ultra.
+There are no live Ultra-owned files under `Sources/GTK/**`,
 `Sources/GTKCore/**`, `Sources/CUltraGTK/**`, or `Sources/GTKBridge/**`.
 Those paths are historical provenance only.
 
@@ -119,7 +119,7 @@ The Windows bridge foundation is committed at `d1503ffe3b4bfa780784823a959c0bf21
 and the R7-M4 W633 integrated matrix accepted ARM64 build, ABI v1, exact four
 exports, and external `import Ultra` consumer integration. This is still not a
 broad WinUI control implementation or interactive-rendering support claim.
-The legacy UIKitUltra-owned `Sources/WinUI/**` path is absent from the active
+The legacy Ultra-owned `Sources/WinUI/**` path is absent from the active
 physical source tree; `WinUI` remains only the name of Microsoft's native
 WinUI 3 technology. [NB4][NB11][NB12]
 
@@ -142,13 +142,13 @@ widget hierarchy. [PA6][NB2][NB4]
 `Classes/**` was the legacy pre-M1 physical source root. It has now been retired
 in favor of `Sources/Kit/**`. The shorter `Kit` directory name is an internal
 physical-layout choice; the public Swift module/target is `Ultra`.
-CocoaPods distribution itself is no longer a supported UIKitUltra installation
+CocoaPods distribution itself is no longer a supported Ultra installation
 surface; the former root `UIKit-Plus.podspec` has been removed and Swift Package
 Manager is the maintained package-distribution path.
 
 ### Sources/Kit/Controllers/**
 
-- `Menu.swift` — macOS `NSMenu` wrapper; UIKitUltra-created menus use private
+- `Menu.swift` — macOS `NSMenu` wrapper; Ultra-created menus use private
   `_NSMenu` storage to retain declarative `MenuItem` action owners for the
   native AppKit menu lifetime. [RT7][PA1][PA3]
 - `ViewController.swift` — cross-platform controller wrapper; macOS window
@@ -275,7 +275,7 @@ Primary-owned Unified Layout semantic substrate shared by all selected backends:
   1000) and preserves ConstraintValue relation/multiplier/strength. Ordinary
   `import Foundation` only; no Foundation re-export and no native materializer.
   [LY6][LY7][LY11]
-- `GTKLayoutConstraintMaterializer.swift` — UIKitUltra-owned GTK lowering policy
+- `GTKLayoutConstraintMaterializer.swift` — Ultra-owned GTK lowering policy
   from the portable semantic/store graph into the published `UltraGTK`
   constraint/free-view primitives. It owns hierarchy-context retry,
   relation/strength/margin/direction projection, rematerialization, and explicit
@@ -327,7 +327,7 @@ State-adjacent files that still live here include:
 - `InnerState.swift` — parent projection listener.
 - `CodableState.swift` — projected value forwarding.
 - `StateStringBuilder.swift` — State-aware string builder support.
-- `StateValuable.swift` — UIKitUltra-side State value protocol/extensions that
+- `StateValuable.swift` — Ultra-side State value protocol/extensions that
   remain part of the public source-compatibility surface.
 - `LinuxAppBuilder.swift` — public Linux application builder façade for the M2 GTK slice.
 - `LinuxBodyBuilder.swift` — public Linux body-builder façade for the M2 GTK slice.
@@ -336,11 +336,11 @@ State-adjacent files that still live here include:
 
 The deterministic GIR generator, M2 configuration/provenance corpora, CLI, and
 generator tests moved with GTK ownership into the external `UltraGTK` sibling.
-UIKitUltra no longer has a live `Tools/GTKGenerator/**` tree.
+Ultra no longer has a live `Tools/GTKGenerator/**` tree.
 
 Generated output remains deterministic, source-controlled, and backend-private;
 hand-authored corrections belong in the external generator/configuration inputs,
-not by patching installed generated source. Historical UIKitUltra-local frozen
+not by patching installed generated source. Historical Ultra-local frozen
 generator artifacts remain historical evidence and must not be rewritten.
 [NB3][NB5][NB12]
 
@@ -397,11 +397,11 @@ generator artifacts remain historical evidence and must not be rewritten.
   defaults (750/1000), safe-area region, and mixed-center axis semantics.
   [LY7][LY11][FC1]
 - `GTKPublicPrimitiveTests.swift` / `GTKPublicPrimitiveIntegrationTests.swift` —
-  retained UIKitUltra public-facade GTK primitive coverage. Native-foundation
+  retained Ultra public-facade GTK primitive coverage. Native-foundation
   runtime/layout/signal tests now belong to the external `UltraGTKTests`
   target in the sibling repository.
 
-The retained UIKitUltra GTK tests validate the `Ultra` public façade against
+The retained Ultra GTK tests validate the `Ultra` public façade against
 the external native foundation. Full native-foundation ownership/testing is no
 longer duplicated in this repository. This remains not a broad Linux support
 certification. [NB12]
@@ -419,7 +419,7 @@ certification. [NB12]
 
 - `Sources/Core/State.swift`, `Sources/Core/StateListener.swift`, and
   `Sources/Core/StatesHolder.swift` own the portable core State engine;
-  `Sources/Kit/Protocols/StateBindingOwner.swift` remains the UIKitUltra-side
+  `Sources/Kit/Protocols/StateBindingOwner.swift` remains the Ultra-side
   listener-ownership bridge.
 - `PreConstraint.swift` — self-owned `StateListener` pattern (completed in milestone 6) plus the Wave 01 bridge from legacy Apple deferred constraints to one portable semantic intent; native lowering remains Apple-owned.
 - `Identable.swift` — identity conformance for diff.

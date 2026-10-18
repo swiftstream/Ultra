@@ -13,7 +13,7 @@ private extension DeclarativeProtocol {
         }
 
         preconditionFailure(
-            "Portable constraint APIs require an UIKitUltra internal layout host."
+            "Portable constraint APIs require an Ultra internal layout host."
         )
     }
 

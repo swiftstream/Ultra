@@ -357,7 +357,7 @@ final class ProtocolStateBindingOwnerRoutingTests: XCTestCase {
     @MainActor
     func testUIKitBaseAppShortcutTitleBindingRemainsLiveWithoutOwner() {
         let source = State<String>(wrappedValue: "Initial")
-        let shortcut = BaseApp.Shortcut("com.example.uikitultra.tests")
+        let shortcut = BaseApp.Shortcut("com.example.ultra.tests")
         XCTAssertFalse(shortcut is _StateBindingOwner)
 
         shortcut.title(source)

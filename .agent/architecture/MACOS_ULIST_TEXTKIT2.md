@@ -14,7 +14,7 @@ chat message containing paragraphs, lists, links, and code blocks.
 For TextKit 2 row work, this document is the primary owner and `MACOS_ULIST_NSTABLEVIEW.md` is its required generic-list dependency. Do not load `LAYER_MODEL.md` by default; add one further supporting contract only when the task genuinely crosses that boundary.
 
 Generic `UList` remains content-agnostic. AppKit owns native table behavior,
-UIKitUltra owns generic list composition and cell hosting, and the application
+Ultra owns generic list composition and cell hosting, and the application
 row owns its TextKit 2 objects, measurement, reflow, and height callback.
 
 Reference shape:

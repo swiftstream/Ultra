@@ -7,7 +7,7 @@
 
 ## Purpose
 
-Define the authoritative 3-layer architecture used to reason about UIKitUltra changes. Active source uses the final UIKitUltra/Ultra* identity scheme; historical M1 evidence below may retain `UIKitPlus*` names where that is the historically accurate identity:
+Define the authoritative 3-layer architecture used to reason about Ultra changes. Active source uses the final Ultra/Ultra* identity scheme; historical M1 evidence below may retain `UIKitPlus*` names where that is the historically accurate identity:
 1. DSL Layer
 2. Runtime Layer
 3. Platform Layer
@@ -63,7 +63,7 @@ Primary artifacts:
 - UIKit/AppKit split implementations
 - platform-specific navigation/controller wrappers
 - historical M1 backend target boundaries used `UIKitPlusGTK`, `UIKitPlusQt`,
-  and `UIKitPlusWinUI`; current UIKitUltra root-owned runtime targets are
+  and `UIKitPlusWinUI`; current Ultra root-owned runtime targets are
   `UltraQtRuntime` and `UltraWinRuntime`, with public overlays `UltraQt` and
   `UltraWin`. The GTK native foundation is the external sibling
   package/product/module `UltraGTK`, conditionally attached to `Ultra` on
@@ -71,7 +71,7 @@ Primary artifacts:
   `UltraGTKRuntime` / `UltraGTKCore` split. Android/TUI module identities
   remain `UltraAndroid` and `UltraTUI`. [NB4]
 - current post-H3 state is that GTK native-foundation ownership has been cut
-  over to external `UltraGTK` and the UIKitUltra public Linux façade remains in
+  over to external `UltraGTK` and the Ultra public Linux façade remains in
   `Sources/Kit/**`; broad Qt/Win/Android/TUI production implementation remains
   future/parallel-lane work
 - compile-time backend selection/facade routing in
@@ -111,7 +111,7 @@ A change is cross-layer when it modifies:
 
 ## Forbidden Patterns
 
-- Treating UIKitUltra as SwiftUI-style value-semantic builder architecture.
+- Treating Ultra as SwiftUI-style value-semantic builder architecture.
 - Introducing undocumented cross-layer behavior.
 - Changing runtime-layer semantics from DSL-layer API changes without contract updates.
 - Embedding platform-specific behavior in shared DSL methods without explicit conditional guards.

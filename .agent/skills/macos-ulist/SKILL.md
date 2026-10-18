@@ -1,11 +1,11 @@
 ---
 name: macos-ulist
-description: Change or review UIKitUltra macOS UList/NSTableView source behavior inside the UIKitUltra repository. Use for row hosting, self-sizing, recycling, scrolling, automatic heights, live resize, and TextKit 2 row interactions under the UL/UTK architecture contracts; not as a general downstream table-view guide.
+description: Change or review Ultra macOS UList/NSTableView source behavior inside the Ultra repository. Use for row hosting, self-sizing, recycling, scrolling, automatic heights, live resize, and TextKit 2 row interactions under the UL/UTK architecture contracts; not as a general downstream table-view guide.
 ---
 
 # Maintain macOS UList / NSTableView
 
-Use this LOCAL contributor skill for UIKitUltra's built-in macOS `UList` implementation.
+Use this LOCAL contributor skill for Ultra's built-in macOS `UList` implementation.
 
 Architecture authority remains [`MACOS_ULIST_NSTABLEVIEW.md`](../../architecture/MACOS_ULIST_NSTABLEVIEW.md) (`UL1`–`UL10`). Load [`MACOS_ULIST_TEXTKIT2.md`](../../architecture/MACOS_ULIST_TEXTKIT2.md) (`UTK1`–`UTK8`) only when TextKit 2 application rows are involved.
 

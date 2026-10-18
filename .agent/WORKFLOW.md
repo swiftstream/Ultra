@@ -1,6 +1,6 @@
 # Workflow
 
-Mandatory development workflow for UIKitUltra. Active source uses the final `UIKitUltra` brand with `Ultra` / `Ultra*` Swift identities; historical/frozen evidence may retain legacy `UIKitPlus` spellings where historically accurate.
+Mandatory development workflow for Ultra. Active source uses the final `Ultra` brand with `Ultra` / `Ultra*` Swift identities; historical/frozen evidence may retain legacy `UIKitPlus` and retired `UIKitUltra` spellings where historically accurate.
 
 ## PLAN -> IMPLEMENT -> AUDIT
 
@@ -12,18 +12,18 @@ Every non-trivial task follows:
 
 Small typo/format-only work may skip a formal artifact plan but still requires scope/result verification.
 
-UIKitUltra-specific PLAN/IMPLEMENT/AUDIT mechanics are in `DEVELOPMENT_PHASES.md`. Model-independent coordinator/executor roles and review gates are in `DEVELOPMENT_ORCHESTRATION.md`. Detailed transient task/report mechanics are in `ARTIFACTS_WORKFLOW.md`. Load `PARALLEL_DEVELOPMENT.md` only when linked-worktree/parallel-lane work is actually in scope. The one-time UIKitPlus -> UIKitUltra rename is migration history, not permanent workflow authority.
+Ultra-specific PLAN/IMPLEMENT/AUDIT mechanics are in `DEVELOPMENT_PHASES.md`. Model-independent coordinator/executor roles and review gates are in `DEVELOPMENT_ORCHESTRATION.md`. Detailed transient task/report mechanics are in `ARTIFACTS_WORKFLOW.md`. Load `PARALLEL_DEVELOPMENT.md` only when linked-worktree/parallel-lane work is actually in scope. The completed `UIKitPlus -> UIKitUltra -> Ultra` identity transitions are migration history, not permanent workflow authority.
 
 Git cadence is governed by `COMMIT_RULES.md`: prefer small completed validated logical units, but staging/commit/tag/push still require the explicit authorization that covers each exact Git operation/scope. Tag + push are eligible only at an accepted release-block boundary. Do not duplicate the detailed cadence here.
 
-## UIKitUltra Development Shape
+## Ultra Development Shape
 
 For new native/backend-backed functionality, preserve the established two-stage rule:
 
 ```text
-inspect analogous current UIKitUltra implementation; use legacy UIKitPlus history only when relevant
+inspect analogous current Ultra implementation; use legacy UIKitPlus history only when relevant
 -> Stage 1: thin truthful native/backend wrapper preserving authoritative backend semantics
--> Stage 2: UIKitUltra conveniences/common DSL using established mechanisms
+-> Stage 2: Ultra conveniences/common DSL using established mechanisms
 -> focused validation
 -> independent architecture/source audit
 ```

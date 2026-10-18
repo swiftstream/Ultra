@@ -172,7 +172,7 @@ open class UView: GTKFreeView, DeclarativeProtocol {
     package func _appendBodyBuilderItem(_ item: BodyBuilderItemable) {
         for child in item.bodyBuilderItem._flatten() {
             guard let view = child as? GTKView else {
-                preconditionFailure("UIKitUltra GTK view child is not a GTKView")
+                preconditionFailure("Ultra GTK view child is not a GTKView")
             }
             super.append(view)
             if let attachedRuntime,
@@ -394,7 +394,7 @@ open class UStackView: GTKBox {
     package func _appendBodyBuilderItem(_ item: BodyBuilderItemable) {
         for child in item.bodyBuilderItem._flatten() {
             guard let view = child as? GTKView else {
-                preconditionFailure("UIKitUltra GTK stack child is not a GTKView")
+                preconditionFailure("Ultra GTK stack child is not a GTKView")
             }
             append(view)
             if let attachable = view as? _GTKRuntimeAttachable,

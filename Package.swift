@@ -7,7 +7,7 @@ import PackageDescription
 let isLocalDevelopment = false
 
 var package = Package(
-    name: "UIKitUltra",
+    name: "Ultra",
     platforms: [
         .macOS(.v10_15), .iOS(.v12), .tvOS(.v13),
     ],

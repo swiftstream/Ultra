@@ -1,15 +1,15 @@
 # Native Backends
 
-Focused architecture owner for UIKitUltra cross-backend UI rules.
+Focused architecture owner for Ultra cross-backend UI rules.
 
 **Lazy-load rule:** do not read this file for ordinary Apple-only/state/navigation/layout work unless backend architecture is actually involved. Load it for GTK/Qt/Win/Android/TUI work, backend module/import boundaries, cross-backend semantic promotion, or support claims.
 
 ## Metadata
 
 - Layer: Platform / Cross-Layer
-- Canonical product: `UIKitUltra`; `U*` means **Ultra**
+- Canonical product: `Ultra`; `U*` means **Ultra**
 - Apple: UIKit/AppKit remain direct native implementations
-- Additional families: GTK 4/libadwaita, Qt 6/KF6, Win over WinUI 3/Windows App SDK, Android Views/Material, UIKitUltra-owned TUI
+- Additional families: GTK 4/libadwaita, Qt 6/KF6, Win over WinUI 3/Windows App SDK, Android Views/Material, Ultra-owned TUI
 - Current implementation/status belongs in `PROJECT_MEMORY.md` / `TASKS.md`; execution evidence belongs in `.artifacts/**`
 
 ## Invariants
@@ -24,19 +24,19 @@ import Ultra
 
 The common module exposes the universal `U*` DSL only. Backend-direct API is opt-in and must not pollute ordinary autocomplete through transitive superclass imports.
 
-Active source uses the final `UIKitUltra` brand and `Ultra` / `Ultra*` Swift identities. Historical/frozen evidence may retain `UIKitPlus` spellings where historically accurate; those spellings are not current API identity.
+Active source uses the final `Ultra` brand and `Ultra` / `Ultra*` Swift identities. Historical/frozen evidence may retain `UIKitPlus` or retired `UIKitUltra` spellings where historically accurate; those spellings are not current API identity.
 
 ### NB2: One Authoritative Backend Object Model
 
 For GUI backends, the real host-native object/hierarchy is authoritative. Do not introduce a competing renderer, shadow widget tree, UIKit emulator, cross-toolkit layout solver, or fake list virtualization when the host owns those facilities.
 
-TUI is different because terminals have no native widget hierarchy: UIKitUltra's retained `TUI*` tree/render/focus/input runtime is the authoritative TUI backend, not a shadow of another toolkit. [NB18]
+TUI is different because terminals have no native widget hierarchy: Ultra's retained `TUI*` tree/render/focus/input runtime is the authoritative TUI backend, not a shadow of another toolkit. [NB18]
 
-### NB3: UIKitUltra Owns Production Bridges
+### NB3: Ultra Owns Production Bridges
 
-No third-party Swift UI wrapper may sit between UIKitUltra and GTK/Qt/Win as a required production substrate. No third-party complete TUI framework may own the UIKitUltra TUI runtime.
+No third-party Swift UI wrapper may sit between Ultra and GTK/Qt/Win as a required production substrate. No third-party complete TUI framework may own the Ultra TUI runtime.
 
-UIKitUltra owns its generated/mechanical bridge layers. Android retains the maintainer-owned JNIKit + shared Droid runtime direction. [NB17]
+Ultra owns its generated/mechanical bridge layers. Android retains the maintainer-owned JNIKit + shared Droid runtime direction. [NB17]
 
 External projects/tools may be research/reference/validation inputs without becoming runtime dependencies.
 
@@ -54,7 +54,7 @@ Ultra common module
 application
 ```
 
-The selected backend foundation owns the minimum native superclass/object/runtime machinery used by `U*`. `Ultra` owns shared UIKitUltra semantics, builders, State/fluent conveniences, and cross-platform application semantics above that foundation.
+The selected backend foundation owns the minimum native superclass/object/runtime machinery used by `U*`. `Ultra` owns shared Ultra semantics, builders, State/fluent conveniences, and cross-platform application semantics above that foundation.
 
 For GTK, the accepted production identity is one external source-control package/product/module:
 
@@ -85,12 +85,12 @@ SwiftStream local-development topology is sibling-based:
 
 ```text
 /Users/imike/Development/SwiftStream/
-├── UIKitUltra/
+├── Ultra/
 ├── UltraGTK/
 └── UltraDemoApp/
 ```
 
-UIKitUltra's manifest carries `let isLocalDevelopment = false` as a committed safety switch. When a child backend package dependency is wired:
+Ultra's manifest carries `let isLocalDevelopment = false` as a committed safety switch. When a child backend package dependency is wired:
 
 - `false` is the only commit/release-safe value and resolves the dependency from its canonical `https://github.com/swiftstream/<Repo>.git` source-control repository;
 - `true` is local-working-tree-only and selects a relative sibling path such as `../UltraGTK`;
@@ -106,10 +106,10 @@ Where native API breadth is generated:
 
 ```text
 authoritative metadata/headers
-→ UIKitUltra-owned deterministic importer
+→ Ultra-owned deterministic importer
 → generator-only normalized IR
 → backend-private generated bindings/bridge source
-→ curated UIKitUltra semantic layer
+→ curated Ultra semantic layer
 ```
 
 Generated source is reproducible/provenanced and not manually patched. The IR is build-time tooling, not a runtime universal widget model.
@@ -154,7 +154,7 @@ That graph is not a shared geometry solver. Each backend materializes/solves it 
 - Qt -> QWidget + Qt-private constraint-capable QLayout/geometry engine where stock layouts are insufficient;
 - Win -> WinUI native panels first, with Win-private constraint-capable Panel/engine for graph gaps;
 - Android -> parent-owned `LayoutParams` plus ConstraintLayout/equivalent first, with Android-private ViewGroup/engine for semantic gaps;
-- TUI -> UIKitUltra-owned integer-cell constraint/layout engine.
+- TUI -> Ultra-owned integer-cell constraint/layout engine.
 
 A backend-local engine may implement the same graph without becoming a forbidden cross-toolkit solver. One shared runtime GUI solver used across GTK/Qt/Win/Android remains unauthorized unless a new architecture decision explicitly changes this rule.
 
@@ -166,9 +166,9 @@ After shared architecture gates are accepted, substantial GTK/Qt/Win/Android/TUI
 
 Exact committed bases are mandatory. Shared/common contracts remain primary-owned. Use `PRIMARY_SYNC_REQUIRED` / `CROSS_LANE_INTEGRATION_REQUIRED` rather than silent copying/merging. [NB20]
 
-### NB11: Win Means UIKitUltra Win; Native Toolkit Remains WinUI
+### NB11: Win Means Ultra Win; Native Toolkit Remains WinUI
 
-UIKitUltra-owned names use `Win`:
+Ultra-owned names use `Win`:
 
 ```text
 UltraWin
@@ -179,7 +179,7 @@ WinButton
 
 Microsoft's toolkit remains correctly named **WinUI 3 / Windows App SDK**.
 
-Accepted production boundary remains UIKitUltra-owned Swift/C ABI + C++/WinRT bridge over native WinUI unless new evidence explicitly revises it. Direct `swift-winrt` is optional/reference tooling, not a required production substrate.
+Accepted production boundary remains Ultra-owned Swift/C ABI + C++/WinRT bridge over native WinUI unless new evidence explicitly revises it. Direct `swift-winrt` is optional/reference tooling, not a required production substrate.
 
 Historical evidence using `UIKitPlusWinUI` keeps its historical spelling.
 
@@ -202,7 +202,7 @@ iOS/tvOS UButton → UIButton
 macOS    UButton → NSButton
 ```
 
-Foreign GUI backends use UIKitUltra-owned Swift wrappers around exactly one authoritative native object:
+Foreign GUI backends use Ultra-owned Swift wrappers around exactly one authoritative native object:
 
 ```text
 UButton → GTKButton     → GtkButton*
@@ -219,7 +219,7 @@ TUI analogously uses `UButton → TUIButton`, with `TUIButton` itself authoritat
 
 ### NB14: Universal DSL Is a Semantic Superset
 
-Do not reduce UIKitUltra to the lowest common denominator.
+Do not reduce Ultra to the lowest common denominator.
 
 Promote valuable UIKit/AppKit/GTK/Qt/WinUI/Android/TUI capabilities into common `U*` API when an honest semantic exists. If one backend lacks a stock widget or stock layout feature, a high-quality custom native/backend implementation is allowed.
 
@@ -253,9 +253,9 @@ No proxy/copy control is created for an escape.
 
 Product rule:
 
-> If you know UIKit then you already know everything in UIKitUltra.
+> If you know UIKit then you already know everything in Ultra.
 
-Existing Apple/UIKitUltra DSL is the primary compatibility/naming reference. A major release may improve awkward APIs when justified, but avoid gratuitous breakage.
+Existing Apple/Ultra DSL is the primary compatibility/naming reference. A major release may improve awkward APIs when justified, but avoid gratuitous breakage.
 
 UIKit-like semantics such as control states/title/image/background should receive real behavior on other backends when feasible.
 
@@ -266,9 +266,9 @@ UIKit-like semantics such as control states/title/image/background should receiv
 Android goes directly to the intended production architecture:
 
 - JNIKit remains the canonical Java/JNI foundation;
-- extract/formalize shared low-level Droid runtime used directly by SwifDroid and UIKitUltra;
+- extract/formalize shared low-level Droid runtime used directly by SwifDroid and Ultra;
 - do not make official/third-party Java interop a migration target;
-- use Android Views, not Jetpack Compose, as the UIKitUltra object model;
+- use Android Views, not Jetpack Compose, as the Ultra object model;
 - prefer the current appropriate Material control for each common semantic;
 - alternate classic/AppCompat/widget families remain SwifDroid territory;
 - explicit direct module is `UltraAndroid`;
@@ -280,7 +280,7 @@ Accepted class:
 
 `HYBRID_OWN_RUNTIME_EXTERNAL_TERMINAL_LAYER`
 
-UIKitUltra owns retained `TUI*` objects, State binding, layout, focus/responder routing, normalized input, semantics, cell raster/diff renderer, frame scheduling, image policy, and headless test representation. A narrow replaceable terminal/OS protocol driver sits below it.
+Ultra owns retained `TUI*` objects, State binding, layout, focus/responder routing, normalized input, semantics, cell raster/diff renderer, frame scheduling, image policy, and headless test representation. A narrow replaceable terminal/OS protocol driver sits below it.
 
 TUI implements the same accepted common constraint graph as GUI backends — including relation, multiplier/expression, constant, priority/strength, State-backed values, parent/sibling targets, and deferred lifecycle — but resolves it in deterministic integer-cell geometry through its own backend-private engine. That engine must not be reused as a GUI solver. [NB9]
 
@@ -290,7 +290,7 @@ True multi-touch is not a portable common TUI guarantee.
 
 ### NB19: State Has One Shared Package Authority
 
-The maintainer-owned standalone `State` repository is the accepted long-term State authority for UIKitUltra, SwifDroid/Droid, and compatible frameworks:
+The maintainer-owned standalone `State` repository is the accepted long-term State authority for Ultra, SwifDroid/Droid, and compatible frameworks:
 
 `https://github.com/MihaelIsaev/State`
 

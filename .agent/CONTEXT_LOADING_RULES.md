@@ -1,6 +1,6 @@
 # Context Loading Rules
 
-Mandatory progressive-loading discipline for UIKitUltra agent work. The goal is decision-complete context, not complete-document awareness.
+Mandatory progressive-loading discipline for Ultra agent work. The goal is decision-complete context, not complete-document awareness.
 
 ## Default Budget
 

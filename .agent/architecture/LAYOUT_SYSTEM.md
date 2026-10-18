@@ -7,7 +7,7 @@
 
 ## Purpose
 
-Define the current Apple UIKitUltra constraint DSL runtime: pre-constraint
+Define the current Apple Ultra constraint DSL runtime: pre-constraint
 storage, deferred activation, relative/tag resolution, and state-backed
 constant propagation over UIKit/AppKit Auto Layout, plus the accepted durable Unified Layout architecture for one portable constraint graph across Apple, GTK, Qt, Win, Android, and TUI.
 
@@ -42,7 +42,7 @@ Relative constraints can target views by tag via `PreConstraintViewable`; unreso
 
 `PreConstraint`, `NSLayoutConstraint`, deferred activation, and the existing constraint-state graph remain the Apple UIKit/AppKit layout runtime. They are not generalized into a cross-toolkit solver.
 
-Unified UIKitUltra layout must map honest shared intent onto each backend's real mechanism while preserving current Apple semantics unchanged: GTK/Qt/Win native layout primitives, Android parent-owned `LayoutParams`/ViewGroup mechanisms, and UIKitUltra-owned TUI cell layout. [NB9][NB13]
+Unified Ultra layout must map honest shared intent onto each backend's real mechanism while preserving current Apple semantics unchanged: GTK/Qt/Win native layout primitives, Android parent-owned `LayoutParams`/ViewGroup mechanisms, and Ultra-owned TUI cell layout. [NB9][NB13]
 
 ### LY7: Portable Constraint Graph, Not Shared GUI Solver
 
@@ -77,7 +77,7 @@ Missing stock support is not permission to weaken the common graph. When an acce
 - Qt: QWidget + Qt-private constraint-capable QLayout/geometry engine;
 - Win: WinUI native panels first; Win-private constraint-capable Panel/engine;
 - Android: ConstraintLayout first/equivalent; Android-private ViewGroup/engine for semantic gaps;
-- TUI: UIKitUltra-owned cell constraint engine.
+- TUI: Ultra-owned cell constraint engine.
 
 Backend-private engines must not create a shadow GUI hierarchy and must not become one shared cross-toolkit GUI solver. [NB2][NB9][NB13][NB14][NB18]
 
@@ -85,7 +85,7 @@ Backend-private engines must not create a shadow GUI hierarchy and must not beco
 
 The portable constraint graph preserves declaration-before-parent as a first-class capability: a constraint may be created before a parent, sibling target, backend runtime, or native materialization exists; it remains semantic state and materializes when compatible context becomes available.
 
-This requirement comes from existing Apple UIKitUltra pre-constraint behavior (LY2) and applies to Apple, GTK, Qt, Win, Android, and TUI.
+This requirement comes from existing Apple Ultra pre-constraint behavior (LY2) and applies to Apple, GTK, Qt, Win, Android, and TUI.
 
 ### LY10: Detach/Reparent Compatibility Is Frozen to U02 Evidence
 

@@ -1,11 +1,11 @@
 ---
 name: constraint-system
-description: Change or review UIKitUltra constraint DSL and activation behavior inside the UIKitUltra source repository. Use for PreConstraint, solo/super/relative constraints, deferred activation, State-backed constants, and tag-based relative resolution; not for ordinary downstream layout usage.
+description: Change or review Ultra constraint DSL and activation behavior inside the Ultra source repository. Use for PreConstraint, solo/super/relative constraints, deferred activation, State-backed constants, and tag-based relative resolution; not for ordinary downstream layout usage.
 ---
 
-# Maintain the UIKitUltra Constraint System
+# Maintain the Ultra Constraint System
 
-Use this LOCAL contributor skill when changing UIKitUltra constraint implementation or built-in constraint DSL behavior.
+Use this LOCAL contributor skill when changing Ultra constraint implementation or built-in constraint DSL behavior.
 
 ## Load the smallest decision-complete context
 

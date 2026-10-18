@@ -1,11 +1,11 @@
-# UIKitUltra Shared State vNext Plan
+# Ultra Shared State vNext Plan
 
 Status: `IN PROGRESS — shared standalone State package direction accepted; extraction/migration not implemented`
 
 Owner scope: `GLOBAL STATE ARCHITECTURE DEBT`
 
 Primary frameworks:
-- UIKitUltra (canonical public Swift module/product `Ultra`; legacy `UIKitPlus` wording retained deeper in this long-lived plan records pre-rename decisions/evidence and must not be read as current product/module identity)
+- Ultra (canonical public Swift module/product `Ultra`; legacy `UIKitPlus` wording retained deeper in this long-lived plan records pre-rename decisions/evidence and must not be read as current product/module identity)
 - SwifDroid
 - SwifWeb
 - standalone `State` package — accepted canonical destination: `https://github.com/MihaelIsaev/State`
@@ -17,16 +17,16 @@ Primary implementation reference for Swift 6 strict concurrency:
 - `SwifDroid/droid/Sources/Droid/State.swift`
 
 Primary implementation reference for listener lifecycle improvements:
-- current UIKitUltra `Sources/Core/State.swift`
-- current UIKitUltra `Sources/Core/StateListener.swift`
-- current UIKitUltra `Sources/Core/StatesHolder.swift`
-- current UIKitUltra `Sources/Kit/Protocols/StateBindingOwner.swift`
+- current Ultra `Sources/Core/State.swift`
+- current Ultra `Sources/Core/StateListener.swift`
+- current Ultra `Sources/Core/StatesHolder.swift`
+- current Ultra `Sources/Kit/Protocols/StateBindingOwner.swift`
 
 ---
 
 ## 1. Purpose
 
-This document records the detailed future plan for repairing and unifying `@State` in UIKitUltra.
+This document records the detailed future plan for repairing and unifying `@State` in Ultra.
 
 This is not an immediate implementation task.
 
@@ -136,7 +136,7 @@ The exact final declaration may differ after ADR review, but the direction is ma
 
 ## 3. Current Known UIKitPlus Deviations from Desired DX
 
-This section records differences between current UIKitUltra and the SwifDroid `docs/state.md` developer experience.
+This section records differences between current Ultra and the SwifDroid `docs/state.md` developer experience.
 
 **S1-S5 are now resolved.** Items 3.1–3.5 are implemented/accepted. S6 remains the next State vNext planning task.
 
@@ -156,7 +156,7 @@ $selectedCountry.listenDistinct { oldValue, newValue in
 }
 ```
 
-Current UIKitUltra status:
+Current Ultra status:
 
 ```text
 Implemented:
@@ -213,7 +213,7 @@ TitleView().text("Hello")
 TitleView().text($titleText)
 ```
 
-Current UIKitUltra status:
+Current Ultra status:
 
 ```text
 Implemented:
@@ -296,7 +296,7 @@ Desired DX:
 value.removeListeners()
 ```
 
-Current UIKitUltra status:
+Current Ultra status:
 
 ```text
 Implemented:
@@ -337,7 +337,7 @@ TextView("Hey")
     })
 ```
 
-Current UIKitUltra status:
+Current Ultra status:
 
 ```text
 Implemented:
@@ -777,7 +777,7 @@ Recommended order:
 1. Finish UIKitPlus governance docs commit.
 2. Run and accept the current independent local-commit audit required by the live push delta.
 3. Migrate UIKitPlus to Swift 6 strict concurrency.
-4. Run a focused source/conformance audit comparing current UIKitUltra/UIKitPlus, SwifDroid, SwifWeb, and standalone State implementations and freeze the canonical behavior set.
+4. Run a focused source/conformance audit comparing current Ultra/UIKitPlus, SwifDroid, SwifWeb, and standalone State implementations and freeze the canonical behavior set.
 5. Implement State vNext directly in the maintainer-owned standalone `State` package (`https://github.com/MihaelIsaev/State`).
 6. Add compatibility shims where needed.
 7. Migrate one framework first according to dependency/validation readiness; Android production work must not establish a permanent second State runtime while this migration is pending.
@@ -1014,7 +1014,7 @@ The shared-package destination is no longer an open architecture choice: the mai
 
 Recommended next State-specific step, when State work is activated, is:
 
-1. **S7 — shared State conformance/extraction audit and implementation plan** comparing UIKitUltra/UIKitPlus, SwifDroid, SwifWeb, and the standalone State package.
+1. **S7 — shared State conformance/extraction audit and implementation plan** comparing Ultra/UIKitPlus, SwifDroid, SwifWeb, and the standalone State package.
 2. Implement the accepted canonical behavior in the standalone package.
 3. Migrate consuming frameworks under their own reviewed/audited waves.
 

@@ -5,13 +5,13 @@
 	<key>Kind</key>
 	<string>Xcode.Xcode3.ProjectTemplateUnitKind</string>
 	<key>Identifier</key>
-	<string>com.mihaelisaev.uikitultra.ios-app</string>
+	<string>com.mihaelisaev.ultra.ios-app</string>
 	<key>Concrete</key>
 	<true/>
 	<key>SortOrder</key>
 	<integer>-2</integer>
 	<key>Description</key>
-	<string>A Swift 6 UIKitUltra application for iOS and iPadOS.</string>
+	<string>A Swift 6 Ultra application for iOS and iPadOS.</string>
 	<key>NameOfInitialFileForEditor</key>
 	<string>App.swift</string>
 	<key>Platforms</key>

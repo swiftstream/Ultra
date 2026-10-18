@@ -26,7 +26,7 @@ enum class AppState { never_created, live, destroyed };
 AppState state = AppState::never_created;
 QApplication *application = nullptr;
 int app_argc = 1;
-char app_name[] = "UIKitUltra Qt Runtime";
+char app_name[] = "Ultra Qt Runtime";
 char *app_argv[] = {app_name, nullptr};
 std::vector<std::unique_ptr<UltraQtWidgetHandle>> handle_tombstones;
 std::unordered_set<UltraQtWidgetHandle *> live_handles;

@@ -59,28 +59,42 @@ Active governance-tracked work items.
 
 ### IDENTITY-ULTRA-001 — Rename UIKitPlus project identity to UIKitUltra and Swift modules to Ultra*
 
-- Status: COMPLETE / FINAL INDEPENDENT AUDIT CLEAN AFTER CORRECTION 01 — the full identity migration is closed. The original final source/evidence/root audit found one stable-doc blocker (`IRFA-001-STABLE-NB4-PUBLIC-MODULE-IDENTITY-STALE`); PRIMARY corrected only the two stale NB4 public-module facts and the focused independent Correction 01 re-audit returned CLEAN with `IRFA-001: CLOSED`, `A11: PASS`, and `A18: PASS`. Active source/filesystem/package/Xcode/template/test/generator identity is accepted under the `UIKitUltra` brand + `Ultra*` Swift module scheme. Historical/frozen evidence and real historical/external URLs retain old spellings where explicitly required.
-- Accepted identity: project/repository/framework brand `UIKitUltra`; canonical public Swift module/product `Ultra`; `U` prefix means `Ultra`; Windows backend public naming is `Win`, not `WinUI`
+- Status: COMPLETE / HISTORICAL — this first identity migration closed under the then-current `UIKitUltra` repository/framework brand + `Ultra*` Swift module scheme. Its original final source/evidence/root audit found one stable-doc blocker (`IRFA-001-STABLE-NB4-PUBLIC-MODULE-IDENTITY-STALE`); PRIMARY corrected only the two stale NB4 public-module facts and the focused independent Correction 01 re-audit returned CLEAN with `IRFA-001: CLOSED`, `A11: PASS`, and `A18: PASS`. This milestone is superseded for current naming by `IDENTITY-ULTRA-002`; historical/frozen evidence and real historical/external URLs retain old spellings where explicitly required.
+- Historical accepted identity at this milestone: project/repository/framework brand `UIKitUltra`; canonical public Swift module/product `Ultra`; `U` prefix means `Ultra`; Windows backend public naming is `Win`, not `WinUI`
 - Public common module target: `Ultra`; current root-owned internal runtime
   targets include `UltraCore`, `UltraQtRuntime`, `UltraWinRuntime`; H3 Wave C
   removed the pre-cutover `UltraGTKRuntime` / `UltraGTKCore` production
   closure in favor of external `UltraGTK`
 - Explicit/direct backend modules: external `UltraGTK`, plus `UltraQt`, `UltraWin`, `UltraAndroid`, `UltraTUI`
-- Stable naming fact: package/repository name remains `UIKitUltra`; all consumer imports/modules use `Ultra` / `Ultra*`; final backend module names are owned by `.agent/architecture/NATIVE_BACKENDS.md`; one-time rename mechanics stay in `.artifacts/migrations/**`
+- Historical naming fact for this milestone: package/repository name was `UIKitUltra`; all consumer imports/modules used `Ultra` / `Ultra*`; final backend module names remain owned by `.agent/architecture/NATIVE_BACKENDS.md`; one-time migration mechanics stay in `.artifacts/**`
 - Guardrails: preserve historical/frozen evidence verbatim; do not mechanically rewrite old artifact paths/commit messages/accepted evidence; retain intentional compatibility IDs and real historical URLs; do not stage, commit, or push without a separate explicit gate
+
+### IDENTITY-ULTRA-002 — Rename canonical project identity from UIKitUltra to Ultra
+
+- Status: COMPLETE / PRIMARY FINAL CLOSED — canonical repository/package/framework identity is `Ultra`; P03 closure, main-root relocation, semantic rename, three-host native validation, static census, Git/worktree preservation, and local migration commit boundary are accepted. Push/tag remain separately unauthorized.
+- Canonical identity: repository/package/framework brand `Ultra`; canonical public Swift module/product `Ultra`; `U` prefix means `Ultra`
+- Canonical repository: `swiftstream/Ultra`; canonical local root: `/Users/imike/Development/SwiftStream/Ultra`
+- Entry gate: R8 TUI P03 is `PRIMARY_ACCEPTED_PASS` with final independent audit CLEAN; relocation to the new root and `git worktree repair` are PRIMARY-verified PASS
+- Preservation: the two locked historical recovery worktrees remain at their original `UIKitUltra-*` paths and are historical Git topology, not active product identity
+- Accepted scope: `Package.swift`, active source/tool diagnostics and package-identity checks, tracked Xcode templates, local ignored Xcode project identity, README/AGENTS, stable `.agent/**` identity/docs/skill routing, semantic old-identity census, validation, independent diff audit, and one coherent migration commit
+- Historical rule: exact old commit subjects, frozen `.artifacts/**`, historical migration/task referents, and historical external paths remain verbatim where required
+- Host-native validation: macOS Swift 6.3.3/6.4 focused `Ultra` builds PASS; full-package `QtRuntimeBridge` failure is baseline-equivalent and not rename-induced; Ubuntu Swift 6.4 UltraGTK build/tests and UltraQt build PASS; Windows ARM64 PowerShell parser/static identity/manifest PASS
+- Active old-identity census: zero outside explicitly historical/retired/frozen references
+- Git preservation: main HEAD remained `daa13357da4c51a4f161ccdd31cd3eb250e10127` through validation, staging remained empty, and both locked recovery worktrees were preserved
+- Push/tag: forbidden without explicit maintainer authorization
 
 ### H3-ULTRAGTK-PRODUCTION-001 — Production UltraGTK extraction / migration
 
-- Status: COMPLETE / PRIMARY FINAL CLOSED — the original Wave C extraction remains accepted, and the later recovery publication/conformance cycle is also closed through published `UltraGTK@3.0.0-alpha.6` plus the audited UIKitUltra exact-pin commit. Historical root SwiftPM planner overbuild remains retained as diagnostic context.
+- Status: COMPLETE / PRIMARY FINAL CLOSED — the original Wave C extraction remains accepted, and the later recovery publication/conformance cycle is also closed through published `UltraGTK@3.0.0-alpha.6` plus the audited pre-Ultra exact-pin commit. Historical root SwiftPM planner overbuild remains retained as diagnostic context.
 - Accepted direction: sibling repository `UltraGTK`; dependency direction `UltraGTK -> Ultra -> application`; no reverse dependency; same native object; package-only Ultra runtime attachment lifecycle; canonical SwiftStream workspace `/Users/imike/Development/SwiftStream`.
 - Current UltraGTK publication: `origin/main` and annotated `3.0.0-alpha.6` both resolve to `c84da5090baef46c4e95ac9dd81bb985aeed077e`. The earlier `3.0.0-alpha.5` root publication at `894f4a545e21cc2f1363a231f4f00f69ba2fdb75` remains historical release provenance.
 - Release line: continue the existing ex-UIKitPlus/UIKitUltra `3.0.0-alpha.*` sequence; current published UltraGTK tag is annotated `3.0.0-alpha.6`; the historical disposable `1.0.0` mirror/tag remains evidence-only and is not version-line precedent.
-- UIKitUltra `Package.swift` carries the hard local-development switch
+- Ultra `Package.swift` carries the hard local-development switch
   `let isLocalDevelopment = false`; canonical production resolves exact
   `swiftstream/UltraGTK@3.0.0-alpha.6`, while `../UltraGTK` is available only
   for uncommitted local development.
 - The published-pin cold matrix passed on Swift 6.3.3 and 6.4, the fresh R5 whole-milestone Sol audit was CLEAN with no findings, and the exact pin is committed as `d12394eb3262b97902cd2711b67d514cd86fe488`.
-- No broad Linux support claim follows from GTK milestone acceptance. UIKitUltra push/tag publication remains a separate explicit maintainer gate.
+- No broad Linux support claim follows from GTK milestone acceptance. Ultra push/tag publication remains a separate explicit maintainer gate.
 
 ### LEGACY-EXAMPLE-001 — Harvest and retire UIKitPlusExample
 
@@ -88,7 +102,7 @@ Active governance-tracked work items.
 - Source local path: `/Users/imike/Development/UIKitPlusExample`
 - Source GitHub repository: `MihaelIsaev/UIKitPlusExample`
 - Goal: identify everything still useful (examples, integration patterns, assets, docs, edge-case demonstrations, test ideas, migration knowledge, or other reusable material), move or rewrite only the useful parts into the correct current SwiftStream repositories/documentation, and leave no active dependency on the legacy example repository
-- Destination rule: place each retained item in the current owning project (`UIKitUltra`, `UltraDemoApp`, or another explicit SwiftStream child repository) rather than copying the legacy repository wholesale
+- Destination rule: place each retained item in the current owning project (`Ultra`, `UltraDemoApp`, or another explicit SwiftStream child repository) rather than copying the legacy repository wholesale
 - Guardrails: do not delete `/Users/imike/Development/UIKitPlusExample`, archive `MihaelIsaev/UIKitPlusExample`, or mutate its Git history as part of the harvest task; first produce an explicit inventory/disposition and verify all retained material exists in its canonical destination
 - Completion gate: after the harvest is reviewed and accepted, tell the maintainer that the local folder is safe to delete manually and the GitHub repository is safe to archive manually
 
@@ -102,7 +116,7 @@ Active governance-tracked work items.
 ### NATIVE-R7-INTEGRATION-001 — Integrate Qt/Windows native foundations and close R7-M4
 
 - Status: COMPLETE / R7-M4 FINAL PRIMARY ACCEPTED — Qt and Windows native foundations are integrated on primary, the final cross-platform matrix is accepted, and R7-M5 synchronizes the durable stable identities without replaying accepted host matrices.
-- Qt foundation: `UltraQtRuntime` now owns a Swift façade over the UIKitUltra-owned Qt C ABI under `Sources/QtRuntimeBridge/**`; Linux Q633/Q640 direct + external consumer/runtime rows passed with GTK and Windows actual closure zero. This is not broad Qt/KF6 control parity or a public support certification.
+- Qt foundation: `UltraQtRuntime` now owns a Swift façade over the Ultra-owned Qt C ABI under `Sources/QtRuntimeBridge/**`; Linux Q633/Q640 direct + external consumer/runtime rows passed with GTK and Windows actual closure zero. This is not broad Qt/KF6 control parity or a public support certification.
 - Windows foundation: commit `d1503ffe3b4bfa780784823a959c0bf2116d2918` adds `Sources/WinRuntimeBridge/UltraWinBridge.{h,cpp}` plus `Tools/Win/**`; W633 accepted Release|ARM64 bridge build, ABI v1, exact four exports, WinUI metadata canary, and external `import Ultra` consumer integration. This is not broad WinUI control parity or interactive-rendering certification.
 - Integrated manifest: `Package.swift` keeps `isLocalDevelopment = false`, exact `UltraGTK@3.0.0-alpha.6`, explicit Linux `UltraGTK` / `UltraQt` selection, Windows `UltraWinRuntime`, and no Android/TUI package/target/product/condition activation.
 - Matrix closure: A633, A640, G633, Q633, G640, Q640, B640 expected diagnostic, N640 expected diagnostic, W633, and static S0 all PASS / PRIMARY accepted.
@@ -153,14 +167,14 @@ Active governance-tracked work items.
 ## Current Known Baseline
 
 - R7-M4's accepted production-source baseline is `d1503ffe3b4bfa780784823a959c0bf2116d2918` — `🪚 Add Windows native bridge foundation`. R7-M5 is docs/governance-only and must not mutate that accepted production identity. The fetched `origin/master` baseline remains `900d390f9c7b0784379098f0c84ff9721ee7415e`; local history is newer and unpublished. The intentionally untracked local `.swift-version` remains outside commit scope.
-- Current UIKitUltra release tag remains the historical annotated `3.0.0-alpha.5` -> `e71947ab66d49b0186cb3c905a5fe3a04ab24920`; current local development history is newer and unpublished. No UIKitUltra push/tag is implied or authorized by R7 completion.
+- The most recent pre-Ultra release tag remains the historical annotated `3.0.0-alpha.5` -> `e71947ab66d49b0186cb3c905a5fe3a04ab24920`; current local development history is newer and unpublished. No Ultra push/tag is implied or authorized by R7 completion.
 - Current canonical GTK dependency is published exact `swiftstream/UltraGTK@3.0.0-alpha.6` -> `c84da5090baef46c4e95ac9dd81bb985aeed077e`. Published-pin cold validation passed on Swift 6.3.3/6.4 plus Apple isolation.
 - Qt native runtime foundation is integrated on primary through `Sources/QtRuntime/QtRuntimeFoundation.swift` and `Sources/QtRuntimeBridge/**`; accepted R7-M4 Q633/Q640 rows prove selected compile/link/runtime with GTK and Windows actual closure zero. This is not broad Qt/KF6 control parity or a support certification.
 - Windows native bridge foundation is integrated on primary at `d1503ffe3b4bfa780784823a959c0bf2116d2918` through `Sources/WinRuntimeBridge/**` and `Tools/Win/**`; accepted R7-M4 W633 proves ARM64 bridge build, ABI v1, exact four exports, native WinUI metadata canary, and external `import Ultra` consumer integration. This is not broad WinUI control parity or interactive-rendering certification.
 - R7-M4 final integrated matrix is PRIMARY accepted: A633, A640, G633, Q633, G640, Q640, B640 expected diagnostic, N640 expected diagnostic, W633, and static S0 all PASS. The integrated manifest keeps `isLocalDevelopment = false`, exact `UltraGTK@3.0.0-alpha.6`, explicit Linux backend traits, Windows `UltraWinRuntime`, and no Android/TUI activation.
 - TUI P01 remains OPEN and must be corrected/re-accepted before P02. Android remains prerequisite-blocked pending its Droid runtime/JNI pin/publication prerequisites and a fresh WIP review.
 - The accepted Unified Layout common-graph commit `6bad74a31b566818a4a95faa9b351819329543d1` remains the frozen historical architecture/backend-planning base; later integrated foundation commits do not redefine it.
-- Further UIKitUltra tag/push operations remain separate explicit maintainer gates.
+- Further Ultra tag/push operations remain separate explicit maintainer gates.
 - M1/M2 historical validation remains provenance; R7-M4 is the current integrated Apple/Linux/Windows topology acceptance and supersedes older provisional Qt/Windows recovery status without broadening public backend support claims.
 - R7-M5 is the stable final identity/docs synchronization for this accepted integrated state; it must not replay already accepted host matrices.
 

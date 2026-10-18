@@ -1,15 +1,15 @@
 # Project Memory
 
-This file stores lazy durable current-state memory for UIKitUltra agent work. Do not load it at startup unless the current task needs these facts.
+This file stores lazy durable current-state memory for Ultra agent work. Do not load it at startup unless the current task needs these facts.
 
 ## Repository Identity
 
-- Canonical local workspace root is `/Users/imike/Development/SwiftStream`; canonical local project path is `/Users/imike/Development/SwiftStream/UIKitUltra`.
-- Canonical GitHub organization is `swiftstream`; UIKitUltra lives at `https://github.com/swiftstream/UIKitUltra`. New UIKitUltra-family `Ultra*` repositories belong in the same organization unless explicitly decided otherwise.
-- UIKitUltra, `UltraGTK`, and `UltraDemoApp` are independent sibling repositories under the SwiftStream workspace, not subdirectories of one shared Git repository.
+- Canonical local workspace root is `/Users/imike/Development/SwiftStream`; canonical local project path is `/Users/imike/Development/SwiftStream/Ultra`.
+- Canonical GitHub organization is `swiftstream`; Ultra lives at `https://github.com/swiftstream/Ultra`. New Ultra-family `Ultra*` repositories belong in the same organization unless explicitly decided otherwise.
+- Ultra, `UltraGTK`, and `UltraDemoApp` are independent sibling repositories under the SwiftStream workspace, not subdirectories of one shared Git repository.
 - `Package.swift` permanently carries `let isLocalDevelopment = false`; `true` is a local-only uncommitted override for relative sibling package paths and is forbidden in any commit/tag/release/push.
-- Canonical project/framework identity is **UIKitUltra**; canonical public Swift module/product identity is **Ultra**; `U*` means **Ultra**. Active source uses the final identity scheme; one-time rename mechanics and historical evidence stay in `.artifacts/migrations/**`.
-- Golden developer-experience rule: `If you know UIKit then you already know everything in UIKitUltra.`
+- Canonical project/framework identity is **Ultra**; canonical public Swift module/product identity is **Ultra**; `U*` means **Ultra**. Active source uses the final identity scheme; historical rename mechanics and evidence stay in `.artifacts/**`.
+- Golden developer-experience rule: `If you know UIKit then you already know everything in Ultra.`
 - Apple remains directly UIKit/AppKit-native. Additional backend families and exact public backend/module naming are owned by `architecture/NATIVE_BACKENDS.md`.
 - Core contract root remains `DeclarativeProtocol` with reference semantics. Public API growth is extension-driven.
 
@@ -18,29 +18,30 @@ This file stores lazy durable current-state memory for UIKitUltra agent work. Do
 - The source baseline underlying the macOS UList/NSTableView governance contract
   is `56b726fbbf9ec6218677a106ff33599a5b1187c3`; framework source was unchanged.
 - R7-M4's accepted production-source baseline is `d1503ffe3b4bfa780784823a959c0bf2116d2918` (`🪚 Add Windows native bridge foundation`). R7-M5 is stable docs/governance synchronization only and must not alter that accepted production identity. Fetched `origin/master` remains at `900d390f9c7b0784379098f0c84ff9721ee7415e`; local development history is newer and unpublished. The historical UIKitUltra annotated `3.0.0-alpha.5` release tag remains at `e71947ab66d49b0186cb3c905a5fe3a04ab24920`. The accepted Unified Layout common-graph commit `6bad74a31b566818a4a95faa9b351819329543d1` remains the frozen historical backend-planning base; later integrated foundation commits do not redefine it.
-- Further UIKitUltra tag/push operations remain separate explicit maintainer-authorized Git gates; neither the historical UIKitUltra alpha.5 release nor the sibling UltraGTK alpha.6 publication creates standing UIKitUltra publication authorization.
+- Further Ultra tag/push operations remain separate explicit maintainer-authorized Git gates; neither the historical UIKitUltra alpha.5 release nor the sibling UltraGTK alpha.6 publication creates standing Ultra publication authorization.
 - Stable development orchestration is model-independent and routed through `DEVELOPMENT_ORCHESTRATION.md` plus `ARTIFACTS_WORKFLOW.md` for non-trivial iterative work.
 - `.artifacts/**` is transient, Git-ignored working memory and is reconstructable from stable docs + Git + actual source when missing.
 - Parallel linked-worktree work is governed lazily by `.agent/PARALLEL_DEVELOPMENT.md`; concrete lane paths/base SHAs/status remain transient `.artifacts/**` state.
-- The standalone maintainer-owned `State` repository (`https://github.com/MihaelIsaev/State`) is the accepted canonical destination for shared State used by UIKitUltra/SwifDroid/compatible frameworks; extraction/migration remains implementation-gated.
-- `IDENTITY-ULTRA-001` is final-CLEAN after Correction 01. The original independent final rename audit found only `IRFA-001-STABLE-NB4-PUBLIC-MODULE-IDENTITY-STALE`; PRIMARY corrected the two stale NB4 module/product facts and the focused independent re-audit closed `IRFA-001` with `A11` and `A18` PASS. Identity migration is no longer a blocker for Unified Layout research or future lane planning.
+- The standalone maintainer-owned `State` repository (`https://github.com/MihaelIsaev/State`) is the accepted canonical destination for shared State used by Ultra/SwifDroid/compatible frameworks; extraction/migration remains implementation-gated.
+- `IDENTITY-ULTRA-001` is historical final-CLEAN after Correction 01. It closed the earlier `UIKitPlus -> UIKitUltra` era and is superseded for current naming by `IDENTITY-ULTRA-002`.
+- `IDENTITY-ULTRA-002` is COMPLETE / PRIMARY FINAL CLOSED. Canonical repository/package/framework identity is `Ultra`; the main checkout is `/Users/imike/Development/SwiftStream/Ultra`; canonical origin is `swiftstream/Ultra`; both locked recovery worktrees remain preserved at their historical `UIKitUltra-*` paths. Active package/source/tool/template/stable-doc identity is migrated to Ultra. Host-native validation is accepted: macOS Swift 6.3.3/6.4 focused `Ultra` builds pass and the full-package `QtRuntimeBridge` failure is baseline-equivalent/pre-existing; Ubuntu Swift 6.4 UltraGTK build/tests and UltraQt build pass; Windows ARM64 PowerShell parser/static identity/manifest checks pass. Active old-identity census is zero outside explicit historical/retired/frozen references. Push/tag remain separately unauthorized.
 - `INTEGRATION-001` and `AUDIT-001` are complete. The accepted release block is exactly Commit R `c507cc41a3c4cadee4aec715ad4e04398cce9f0b` (287 literal paths) plus Commit G `e71947ab66d49b0186cb3c905a5fe3a04ab24920` (28 literal paths), with a disjoint 315-path union and no `.artifacts/**` committed. The independent committed-history release-block audit returned CLEAN with 50 PASS / 0 FAIL. Annotated `3.0.0-alpha.5` was created on exact HEAD `e71947ab66d49b0186cb3c905a5fe3a04ab24920`; `origin/master` and the exact tag were published non-force and verified. That published commit remains the accepted `3.0.0-alpha.5` publication/history anchor; the later Unified Layout common-graph commit owns the backend-planning base. Stable `.agent/**` documentation remains PRIMARY-owned.
 - `NATIVE-ULAYOUT-001` architecture/stable sync and the Correction 01 implementation plan are PRIMARY-final-accepted. Architecture correction re-audit is CLEAN 44/44 (`7637638e3719ae32544c09e623ebd4f793439a7f4079d64c0dc81c47cf26b023`, 305 lines); focused stable-sync audit is CLEAN 32/32 (`cb7d1cf8551f3e528edfbf4d6b6a188d3c1b034dc9fda651a9c83e99d08af1ce`, 321 lines); implementation-plan Correction 01 re-audit is CLEAN 24/24 with no findings (`05378f0e652f06407c88e2935d186ccde2d26ba74633f7be6c35661d92cb7a68`, 398 lines), with PRIMARY plan acceptance at `.artifacts/planning/unified-layout-portable-constraint-graph-implementation-2026-09-23/PRIMARY_IMPLEMENTATION_PLAN_CORRECTION_01_REAUDIT_ACCEPTANCE.md`. The accepted common model is a maximal AutoLayout-style semantic constraint graph carrying target/attribute, relation (`==/<=/>=`), multiplier/expression, constant, portable priority/strength, State-backed values, and deferred/materialized/deapplied lifecycle; it is not a shared GUI solver. Wave 01 additionally freezes Apple compatibility details: initial native materialization retains but does not apply stored requested priority, requested `safeContent` remains distinct from the exact legacy safe-area/fallback materialization matrix, handled safe-area anchor paths keep effective multiplier 1 while ordinary/fallback NSLayoutConstraint paths consume the requested multiplier, and weak object target identity uses immutable canonical tokens with no strong target retention. The five-task primary implementation wave is complete: the frozen 20-path source/test candidate is cross-toolchain validated, the fresh independent implementation audit is CLEAN with A01-A80 = 80 PASS / 0 FAIL and no findings, and PRIMARY implementation acceptance is recorded at `.artifacts/implementation/unified-layout-portable-constraint-graph-primary-wave-2026-09-23/PRIMARY_IMPLEMENTATION_AUDIT_01_ACCEPTANCE.md`. Accepted validation includes macOS Swift 6.3.3 and 6.4 full suites at 442 executed / 5 skipped / 0 failures, focused iOS 26.2 U02 preservation, and selected Linux UltraGTK/UltraQt structural builds plus portable semantic tests without claiming native backend layout runtime support. The Swift 6.4 Apple reverse-mapping exhaustiveness diagnostic for unsupported `.firstBaseline` / `.lastBaseline` is an accepted classified limitation: baseline attributes are outside the current portable/public constraint vocabulary and unsupported native input fails closed rather than being silently mapped. The exact accepted semantic commit `6bad74a31b566818a4a95faa9b351819329543d1` contains the 20 source/test candidate paths plus the required `SOURCE_MAP`/`TASKS`/`PROJECT_MEMORY` synchronization and is frozen as the shared backend-planning common-graph base. Tag/push remain separate explicit maintainer Git gates, and backend planning/execution remain unauthorized until their own explicit gates.
-- M1 structural native-backend foundation is implemented/audited and the active package exposes public module/product `Ultra`. H3 Wave C production UltraGTK extraction/migration remains PRIMARY FINAL CLOSED, and the later recovery cycle has now published the constraint/free-view foundation as annotated `UltraGTK@3.0.0-alpha.6` on exact commit `c84da5090baef46c4e95ac9dd81bb985aeed077e`. GTK native-foundation ownership is external and singular: sibling repository/package/product/module/import `UltraGTK` sits below `Ultra`; UIKitUltra owns the portable graph and `GTKLayoutConstraintMaterializer` lowering policy above it. Linux selection remains explicit through `UltraGTK` / `UltraQt` traits. Canonical UIKitUltra keeps `isLocalDevelopment = false` and now resolves exact `swiftstream/UltraGTK@3.0.0-alpha.6`; uncommitted local development may still use sibling `../UltraGTK`. The published-pin cold matrix passed Swift 6.3.3/6.4 plus Apple isolation, the fresh R5 whole-milestone audit was CLEAN with no findings, and the exact pin is committed at `d12394eb3262b97902cd2711b67d514cd86fe488`. Historical alpha.5 publication evidence remains provenance rather than current dependency state. No broad non-Apple support claim follows from this closure.
+- M1 structural native-backend foundation is implemented/audited and the active package exposes public module/product `Ultra`. H3 Wave C production UltraGTK extraction/migration remains PRIMARY FINAL CLOSED, and the later recovery cycle has now published the constraint/free-view foundation as annotated `UltraGTK@3.0.0-alpha.6` on exact commit `c84da5090baef46c4e95ac9dd81bb985aeed077e`. GTK native-foundation ownership is external and singular: sibling repository/package/product/module/import `UltraGTK` sits below `Ultra`; Ultra owns the portable graph and `GTKLayoutConstraintMaterializer` lowering policy above it. Linux selection remains explicit through `UltraGTK` / `UltraQt` traits. Canonical Ultra keeps `isLocalDevelopment = false` and now resolves exact `swiftstream/UltraGTK@3.0.0-alpha.6`; uncommitted local development may still use sibling `../UltraGTK`. The published-pin cold matrix passed Swift 6.3.3/6.4 plus Apple isolation, the fresh R5 whole-milestone audit was CLEAN with no findings, and the exact pin is committed at `d12394eb3262b97902cd2711b67d514cd86fe488`. Historical alpha.5 publication evidence remains provenance rather than current dependency state. No broad non-Apple support claim follows from this closure.
 - Native-backend recovery has progressed through R7-M4 final integrated acceptance. Qt foundation source is integrated on primary through `Sources/QtRuntime/QtRuntimeFoundation.swift` plus `Sources/QtRuntimeBridge/**`, and accepted Q633/Q640 rows prove Qt-selected compile/link/runtime while opposite GTK/Windows actual closure stays zero. Windows foundation source is integrated at `d1503ffe3b4bfa780784823a959c0bf2116d2918` through `Sources/WinRuntimeBridge/**` plus `Tools/Win/**`; accepted W633 proves Release|ARM64 bridge build, ABI v1, exact four exports, WinUI metadata canary, and external `import Ultra` consumer integration. R7-M4 also accepts Apple A633/A640, GTK G633/G640, Linux both/neither expected diagnostics, and static S0. These are foundation/integration facts, not broad Qt/Win public support claims. Exact old recovery lane paths/branch checkpoints remain transient `.artifacts/parallel/**` provenance. TUI P01 remains OPEN and Android remains prerequisite-blocked pending its Droid runtime/JNI prerequisites and fresh WIP review.
 - `UltraCore` currently contains exactly `ExpressableState.swift`,
   `OrderedRegistrations.swift`, `State.swift`, `StateListener.swift`, and
   `StatesHolder.swift`, with Foundation-only direct imports.
-- Physical UIKitUltra backend source directories stay explicit: `Sources/Core`,
+- Physical Ultra backend source directories stay explicit: `Sources/Core`,
   `Sources/QtRuntime`, `Sources/QtRuntimeBridge`, `Sources/Qt`,
   `Sources/WinRuntime`, `Sources/WinRuntimeBridge`, and `Sources/Win`.
   GTK native-foundation source/bridge/generator ownership lives in sibling
-  `UltraGTK`; UIKitUltra retains its public Linux façade under `Sources/Kit/**`.
+  `UltraGTK`; Ultra retains its public Linux façade under `Sources/Kit/**`.
   Windows native build/canary orchestration is package-owned under `Tools/Win/**`.
   Legacy UIKitUltra-owned `Sources/WinUI/**` and old GTK ownership roots are
   absent from the active tree; SwiftPM module identity is `Ultra*`.
-- The public `Ultra` target lives under `Sources/Kit/**`. `Kit` is intentionally only a concise physical directory name; package/repository identity remains `UIKitUltra`, while consumer Swift code imports `Ultra`.
-- CocoaPods distribution is no longer supported by UIKitUltra. The repository's
+- The public `Ultra` target lives under `Sources/Kit/**`. `Kit` is intentionally only a concise physical directory name; package/repository identity remains `Ultra`, while consumer Swift code imports `Ultra`.
+- CocoaPods distribution is no longer supported by Ultra. The repository's
   legacy `UIKit-Plus.podspec` was removed and public installation guidance now
   uses Swift Package Manager only. The release that first ships this removal
   must include an explicit migration note: CocoaPods installation is no longer
@@ -97,8 +98,8 @@ macOS UText synchronizes native line-mode flags immediately and preserves the
 native `preferredMaxLayoutWidth` default. Multiline layout is resolved by the
 caller's constraint graph and native AppKit intrinsic sizing. When a multiline
 text field must wrap within a constrained horizontal space, the caller can use
-UIKitUltra's existing public compression-resistance modifier to allow horizontal
-compression instead of changing measurement properties during layout. UIKitUltra
+Ultra's existing public compression-resistance modifier to allow horizontal
+compression instead of changing measurement properties during layout. Ultra
 does not infer a width from a superview, persist provisional geometry, or run a
 parallel measurement lifecycle. Text, font, alignment, line-break, and
 line-count mutations invalidate intrinsic size, while `.lines(1)` restores
@@ -131,7 +132,7 @@ native single-line flags. [PA1][PA3][RT1][FC5]
 
 ## macOS Menu Ownership Facts
 
-- UIKitUltra-created macOS menus use private `_NSMenu: NSMenu` storage that
+- Ultra-created macOS menus use private `_NSMenu: NSMenu` storage that
   retains declarative `MenuItem` wrappers for the lifetime of the native menu. [RT7][PA1][PA3]
 - This keeps closure-based actions and key equivalents functional when AppKit
   retains only `NSMenu`. [RT7][PA1][PA3]
@@ -144,8 +145,8 @@ native single-line flags. [PA1][PA3][RT1][FC5]
 - macOS 26+ uses the native AppKit `UGlassEffectView: NSGlassEffectView` view.
 - iOS/iPadOS/tvOS 26+ use native UIKit effect objects, with Glass effects hosted by the existing `UVisualEffectView`.
 - The generic corner-configuration modifier assigns native `UIView.cornerConfiguration` and preserves declarative view identity.
-- UIKitUltra has no synthetic UIKit Glass view or wrapper effect.
-- Native `UIVisualEffectView` installation may copy supplied effects. UIKitUltra validates the installed native type and public configuration rather than supplied-object identity.
+- Ultra has no synthetic UIKit Glass view or wrapper effect.
+- Native `UIVisualEffectView` installation may copy supplied effects. Ultra validates the installed native type and public configuration rather than supplied-object identity.
 - `UIKitPlus-iPhone-26-2` (iPhone 17 Pro-equivalent) and `UIKitPlus-iPad-26-2` (iPad Pro 11-inch-equivalent) iOS 26.2 runtime probes passed; native diagnostics observed copied effect identities while configured public values survived installation.
 - The focused tvOS 26.2 Glass runtime probe passed. The complete tvOS package build remains blocked by unrelated pre-existing unavailable UIKit APIs and is not claimed tvOS-clean.
 - Catalyst follows the iOS source branch, but current macabi validation was not performed successfully because the compiler failed before loading UIKit.
@@ -158,7 +159,7 @@ native single-line flags. [PA1][PA3][RT1][FC5]
 3. State engine is reference-based (`State`, `InnerState`) with synchronous listener dispatch.
 4. Constraint system uses deferred pre-constraint queues plus activation on superview availability.
 5. Platform abstraction is explicit and compile-time scoped. GUI backends use real native toolkit objects; TUI owns its retained terminal object/render runtime because no native terminal widget hierarchy exists. GTK/Qt/Win/Android/TUI topology, owned bridge/runtime policy, dependency isolation, native-markup posture, universal-superset semantics, backend escape modules, and support gates are owned by `architecture/NATIVE_BACKENDS.md`.
-6. Android production uses owned JNIKit + shared low-level Droid runtime + Android Views with modern Material-first controls; Compose and external Java interop are not UIKitUltra runtime dependencies.
+6. Android production uses owned JNIKit + shared low-level Droid runtime + Android Views with modern Material-first controls; Compose and external Java interop are not Ultra runtime dependencies.
 7. Backend-specific direct APIs are opt-in through explicit modules and `.gtk/.qt/.win/.android/.tui` escapes; ordinary `import Ultra` remains the clean universal DSL.
 8. Substantial backend implementation may proceed in isolated linked worktrees after the shared architecture gate; shared/common contract authority stays with the primary line.
 
