@@ -4,9 +4,24 @@ import Foundation
 import UltraCore
 import UltraGTK
 
-private final class GTKDesiredText: @unchecked Sendable {
+private typealias GTKStringPublicationCompletion = @Sendable () -> Void
+
+private final class GTKStringPublicationToken: Sendable {
+    private let completion: GTKStringPublicationCompletion?
+
+    init(completion: GTKStringPublicationCompletion?) {
+        self.completion = completion
+    }
+
+    deinit {
+        completion?()
+    }
+}
+
+private final class GTKDesiredString: @unchecked Sendable {
     private let lock = NSLock()
     private var value: String
+    private var nextPublicationCompletion: GTKStringPublicationCompletion?
 
     init(_ value: String) {
         self.value = value
@@ -15,6 +30,27 @@ private final class GTKDesiredText: @unchecked Sendable {
     func set(_ value: String) {
         lock.lock()
         self.value = value
+        lock.unlock()
+    }
+
+    func setAndMakePublicationToken(_ value: String) -> GTKStringPublicationToken {
+        lock.lock()
+        self.value = value
+        let completion = nextPublicationCompletion
+        nextPublicationCompletion = nil
+        lock.unlock()
+        return GTKStringPublicationToken(completion: completion)
+    }
+
+    func observeNextPublicationCompletion(
+        _ completion: @escaping GTKStringPublicationCompletion
+    ) {
+        lock.lock()
+        precondition(
+            nextPublicationCompletion == nil,
+            "GTK publication completion observer already installed"
+        )
+        nextPublicationCompletion = completion
         lock.unlock()
     }
 
@@ -229,12 +265,36 @@ extension UView: _GTKRuntimeAttachable {
 @MainActor
 open class UButton: GTKButton {
     private let actionStorage = GTKButtonActionStorage()
+    private let desiredTitle = GTKDesiredString("")
+    private let stateBindingHolder = TempStatesHolder()
     private var attachedRuntime: GTKMainActorRuntime?
     private var signalConnection: GTKSignalConnection?
+    private var titleBindings: [LinuxGTKFluentPropertyBinding<GTKStringPublicationToken>] = []
 
     public override init(_ label: String) {
         super.init(label)
+        desiredTitle.set(label)
         actionStorage.attach(self)
+    }
+
+    public init(_ state: State<String>) {
+        super.init(state.wrappedValue)
+        desiredTitle.set(state.wrappedValue)
+        actionStorage.attach(self)
+        installTitleBinding(state)
+    }
+
+    @discardableResult
+    public func title(_ value: String) -> Self {
+        desiredTitle.set(value)
+        label = value
+        return self
+    }
+
+    @discardableResult
+    public func title(_ state: State<String>) -> Self {
+        installTitleBinding(state)
+        return self
     }
 
     @discardableResult
@@ -249,7 +309,41 @@ open class UButton: GTKButton {
         return self
     }
 
+    private func installTitleBinding(_ state: State<String>) {
+        let current = state.wrappedValue
+        desiredTitle.set(current)
+        label = current
+
+        let desiredTitle = self.desiredTitle
+        let binding = LinuxGTKFluentPropertyBinding<GTKStringPublicationToken> { [weak self, desiredTitle] _ in
+            self?.label = desiredTitle.snapshot
+        }
+        titleBindings.append(binding)
+
+        state.listen { _, newValue in
+            let publication = desiredTitle.setAndMakePublicationToken(newValue)
+            binding.publish(publication)
+        }
+        .hold(in: stateBindingHolder)
+
+        if let attachedRuntime {
+            binding.attach(to: attachedRuntime)
+            applyDesiredTitle()
+        }
+    }
+
+    private func applyDesiredTitle() {
+        label = desiredTitle.snapshot
+    }
+
+    package func _observeNextGTKTitlePublicationCompletionForTesting(
+        _ completion: @escaping @Sendable () -> Void
+    ) {
+        desiredTitle.observeNextPublicationCompletion(completion)
+    }
+
     deinit {
+        titleBindings.forEach { $0.invalidate() }
         signalConnection?.disconnect()
         signalConnection = nil
         actionStorage.clear()
@@ -259,10 +353,10 @@ open class UButton: GTKButton {
 
 @MainActor
 open class UText: GTKLabel {
-    private let desiredText = GTKDesiredText("")
+    private let desiredText = GTKDesiredString("")
     private let stateBindingHolder = TempStatesHolder()
     private var attachedRuntime: GTKMainActorRuntime?
-    private var textBinding: LinuxGTKFluentPropertyBinding<String>?
+    private var textBindings: [LinuxGTKFluentPropertyBinding<GTKStringPublicationToken>] = []
 
     public override init(_ text: String) {
         super.init(text)
@@ -272,25 +366,57 @@ open class UText: GTKLabel {
     public init(_ state: State<String>) {
         super.init(state.wrappedValue)
         desiredText.set(state.wrappedValue)
+        installTextBinding(state)
+    }
+
+    @discardableResult
+    public func text(_ value: String) -> Self {
+        desiredText.set(value)
+        text = value
+        return self
+    }
+
+    @discardableResult
+    public func text(_ state: State<String>) -> Self {
+        installTextBinding(state)
+        return self
+    }
+
+    private func installTextBinding(_ state: State<String>) {
+        let current = state.wrappedValue
+        desiredText.set(current)
+        text = current
 
         let desiredText = self.desiredText
-        let binding = LinuxGTKFluentPropertyBinding<String> { [weak self] value in
-            self?.text = value
+        let binding = LinuxGTKFluentPropertyBinding<GTKStringPublicationToken> { [weak self, desiredText] _ in
+            self?.text = desiredText.snapshot
         }
-        textBinding = binding
+        textBindings.append(binding)
+
         state.listen { _, newValue in
-            desiredText.set(newValue)
-            binding.publish(newValue)
+            let publication = desiredText.setAndMakePublicationToken(newValue)
+            binding.publish(publication)
         }
         .hold(in: stateBindingHolder)
+
+        if let attachedRuntime {
+            binding.attach(to: attachedRuntime)
+            applyDesiredText()
+        }
     }
 
     private func applyDesiredText() {
         text = desiredText.snapshot
     }
 
+    package func _observeNextGTKTextPublicationCompletionForTesting(
+        _ completion: @escaping @Sendable () -> Void
+    ) {
+        desiredText.observeNextPublicationCompletion(completion)
+    }
+
     deinit {
-        textBinding?.invalidate()
+        textBindings.forEach { $0.invalidate() }
         attachedRuntime = nil
     }
 }
@@ -488,12 +614,12 @@ extension UText: _GTKRuntimeAttachable {
             return
         }
         attachedRuntime = runtime
-        textBinding?.attach(to: runtime)
+        textBindings.forEach { $0.attach(to: runtime) }
         applyDesiredText()
     }
 
     package func _detachGTKRuntime() {
-        textBinding?.detach()
+        textBindings.forEach { $0.detach() }
         attachedRuntime = nil
     }
 }
@@ -506,6 +632,8 @@ extension UButton: _GTKRuntimeAttachable {
             return
         }
         attachedRuntime = runtime
+        titleBindings.forEach { $0.attach(to: runtime) }
+        applyDesiredTitle()
         let actionStorage = actionStorage
         guard let signalConnection = GTKSignalConnection.connectClicked(
             to: self,
@@ -524,6 +652,7 @@ extension UButton: _GTKRuntimeAttachable {
         let signalConnection = self.signalConnection
         self.signalConnection = nil
         signalConnection?.disconnect()
+        titleBindings.forEach { $0.detach() }
         attachedRuntime = nil
     }
 }

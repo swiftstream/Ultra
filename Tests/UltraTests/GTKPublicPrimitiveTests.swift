@@ -1,5 +1,6 @@
 #if ULTRA_GTK_TESTS
 
+import Dispatch
 import Foundation
 import UltraCGTK
 import UltraGTK
@@ -17,6 +18,103 @@ private func runPublicGTKApp(
         )
         _ = application.onActivate(body)
         return application.run()
+    }
+}
+
+private final class GTKTestCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storage = 0
+
+    var value: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return storage
+    }
+
+    func increment() {
+        lock.lock()
+        storage += 1
+        lock.unlock()
+    }
+}
+
+private final class GTKBackgroundStringStateMutation: @unchecked Sendable {
+    private let state: State<String>
+    private let runtime: GTKMainActorRuntime
+    private let completion = DispatchSemaphore(value: 0)
+    private let lock = NSLock()
+    private var processEntryThreadObservation: Bool?
+
+    init(state: State<String>, runtime: GTKMainActorRuntime) {
+        self.state = state
+        self.runtime = runtime
+    }
+
+    func start(value: String) {
+        Thread.detachNewThread { [self] in
+            lock.lock()
+            processEntryThreadObservation = runtime.isProcessEntryThread
+            lock.unlock()
+
+            state.wrappedValue = value
+            completion.signal()
+        }
+    }
+
+    func waitForCompletion() -> Bool {
+        completion.wait(timeout: .now() + 5) == .success
+    }
+
+    var usedNonProcessEntryThread: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return processEntryThreadObservation == false
+    }
+}
+
+@MainActor
+private func enqueueBackgroundStateMutation(
+    _ state: State<String>,
+    value: String,
+    runtime: GTKMainActorRuntime,
+    file: StaticString = #filePath,
+    line: UInt = #line
+) {
+    let mutation = GTKBackgroundStringStateMutation(state: state, runtime: runtime)
+    mutation.start(value: value)
+    XCTAssertTrue(
+        mutation.waitForCompletion(),
+        "Background State mutation did not complete while MainActor was occupied",
+        file: file,
+        line: line
+    )
+    XCTAssertTrue(
+        mutation.usedNonProcessEntryThread,
+        "Expected State publication from the non-process-entry runtime.submit branch",
+        file: file,
+        line: line
+    )
+}
+
+@MainActor
+private func afterNextTextPublicationCompletion(
+    _ label: UText,
+    runtime: GTKMainActorRuntime,
+    _ body: @escaping @MainActor @Sendable () -> Void
+) {
+    label._observeNextGTKTextPublicationCompletionForTesting {
+        runtime.submit(body)
+    }
+}
+
+@MainActor
+private func afterNextTitlePublicationCompletion(
+    _ button: UButton,
+    runtime: GTKMainActorRuntime,
+    _ body: @escaping @MainActor @Sendable () -> Void
+) {
+    button._observeNextGTKTitlePublicationCompletionForTesting {
+        runtime.submit(body)
     }
 }
 
@@ -62,22 +160,288 @@ final class GTKPublicPrimitiveTests: XCTestCase {
         }
     }
 
-    func testTextStateInitialFutureBackgroundAndDetach() {
-        let state = State(wrappedValue: "initial")
+    func testTextFluentStateLifecycleAndExactIdentity() {
+        let first = State(wrappedValue: "first")
+        let second = State(wrappedValue: "second")
         let status = runPublicGTKApp { application in
-            let label = UText(state)
-            let window = Window { label }
-            let nativeWindow = application.makeWindow()
-            window._installGTKHierarchy(into: nativeWindow, runtime: application.runtime)
-            XCTAssertEqual(label.text, "initial")
-            state.wrappedValue = "future"
-            XCTAssertEqual(label.text, "future")
-            window._teardownGTKHierarchy()
-            state.wrappedValue = "detached"
-            XCTAssertEqual(label.text, "future")
+            let label = UText(first)
+            let before = nativeIdentity(label)
+
+            XCTAssertEqual(label.text, "first")
+            XCTAssertTrue(label.text("scalar") === label)
+            XCTAssertEqual(label.text, "scalar")
+            XCTAssertTrue(label.text(second) === label)
+            XCTAssertEqual(label.text, "second")
+
+            label._attachGTKRuntime(application.runtime)
+            XCTAssertEqual(nativeIdentity(label), before)
+
+            first.wrappedValue = "first-live"
+            XCTAssertEqual(label.text, "first-live")
+
+            label._detachGTKRuntime()
+            second.wrappedValue = "second-detached"
+            XCTAssertEqual(label.text, "first-live")
+
+            label._attachGTKRuntime(application.runtime)
+            XCTAssertEqual(label.text, "second-detached")
+            XCTAssertEqual(nativeIdentity(label), before)
+
+            label._detachGTKRuntime()
             application.quit()
         }
         XCTAssertEqual(status, 0)
+    }
+
+    func testButtonStateFluentLifecycleActionAndExactIdentity() {
+        let first = State(wrappedValue: "first")
+        let second = State(wrappedValue: "second")
+        let actionCount = GTKTestCounter()
+
+        let status = runPublicGTKApp { application in
+            let button = UButton(first)
+            let before = nativeIdentity(button)
+
+            XCTAssertEqual(button.label, "first")
+            XCTAssertTrue(button.title("scalar") === button)
+            XCTAssertEqual(button.label, "scalar")
+            XCTAssertTrue(button.title(second) === button)
+            XCTAssertEqual(button.label, "second")
+            _ = button.onAction { actionCount.increment() }
+
+            button._attachGTKRuntime(application.runtime)
+            XCTAssertEqual(nativeIdentity(button), before)
+            emitClicked(button)
+            XCTAssertEqual(actionCount.value, 1)
+
+            first.wrappedValue = "first-live"
+            XCTAssertEqual(button.label, "first-live")
+
+            button._detachGTKRuntime()
+            second.wrappedValue = "second-detached"
+            XCTAssertEqual(button.label, "first-live")
+
+            button._attachGTKRuntime(application.runtime)
+            XCTAssertEqual(button.label, "second-detached")
+            XCTAssertEqual(nativeIdentity(button), before)
+            emitClicked(button)
+            XCTAssertEqual(actionCount.value, 2)
+
+            button._detachGTKRuntime()
+            application.quit()
+        }
+        XCTAssertEqual(status, 0)
+    }
+
+    func testTextQueuedBeforeDetachCannotMutateUntilReattach() {
+        let state = State(wrappedValue: "initial")
+        let completionObserved = GTKTestCounter()
+        let status = runPublicGTKApp { application in
+            let label = UText(state)
+            let before = nativeIdentity(label)
+            label._attachGTKRuntime(application.runtime)
+
+            afterNextTextPublicationCompletion(
+                label,
+                runtime: application.runtime
+            ) {
+                XCTAssertEqual(label.text, "initial")
+                label._attachGTKRuntime(application.runtime)
+                XCTAssertEqual(label.text, "queued-detached")
+                XCTAssertEqual(nativeIdentity(label), before)
+                label._detachGTKRuntime()
+                completionObserved.increment()
+                application.quit()
+            }
+
+            enqueueBackgroundStateMutation(
+                state,
+                value: "queued-detached",
+                runtime: application.runtime
+            )
+            label._detachGTKRuntime()
+            XCTAssertEqual(label.text, "initial")
+        }
+        XCTAssertEqual(status, 0)
+        XCTAssertEqual(completionObserved.value, 1)
+    }
+
+    func testButtonQueuedBeforeDetachCannotMutateUntilReattach() {
+        let state = State(wrappedValue: "initial")
+        let completionObserved = GTKTestCounter()
+        let status = runPublicGTKApp { application in
+            let button = UButton(state)
+            let before = nativeIdentity(button)
+            button._attachGTKRuntime(application.runtime)
+
+            afterNextTitlePublicationCompletion(
+                button,
+                runtime: application.runtime
+            ) {
+                XCTAssertEqual(button.label, "initial")
+                button._attachGTKRuntime(application.runtime)
+                XCTAssertEqual(button.label, "queued-detached")
+                XCTAssertEqual(nativeIdentity(button), before)
+                button._detachGTKRuntime()
+                completionObserved.increment()
+                application.quit()
+            }
+
+            enqueueBackgroundStateMutation(
+                state,
+                value: "queued-detached",
+                runtime: application.runtime
+            )
+            button._detachGTKRuntime()
+            XCTAssertEqual(button.label, "initial")
+        }
+        XCTAssertEqual(status, 0)
+        XCTAssertEqual(completionObserved.value, 1)
+    }
+
+    func testTextOlderQueuedStateCannotOverwriteNewerScalar() {
+        let state = State(wrappedValue: "initial")
+        let completionObserved = GTKTestCounter()
+        let status = runPublicGTKApp { application in
+            let label = UText(state)
+            label._attachGTKRuntime(application.runtime)
+
+            afterNextTextPublicationCompletion(
+                label,
+                runtime: application.runtime
+            ) {
+                XCTAssertEqual(label.text, "scalar-B")
+                label._detachGTKRuntime()
+                completionObserved.increment()
+                application.quit()
+            }
+
+            enqueueBackgroundStateMutation(
+                state,
+                value: "queued-A",
+                runtime: application.runtime
+            )
+            _ = label.text("scalar-B")
+            XCTAssertEqual(label.text, "scalar-B")
+        }
+        XCTAssertEqual(status, 0)
+        XCTAssertEqual(completionObserved.value, 1)
+    }
+
+    func testButtonOlderQueuedStateCannotOverwriteNewerScalar() {
+        let state = State(wrappedValue: "initial")
+        let completionObserved = GTKTestCounter()
+        let status = runPublicGTKApp { application in
+            let button = UButton(state)
+            button._attachGTKRuntime(application.runtime)
+
+            afterNextTitlePublicationCompletion(
+                button,
+                runtime: application.runtime
+            ) {
+                XCTAssertEqual(button.label, "scalar-B")
+                button._detachGTKRuntime()
+                completionObserved.increment()
+                application.quit()
+            }
+
+            enqueueBackgroundStateMutation(
+                state,
+                value: "queued-A",
+                runtime: application.runtime
+            )
+            _ = button.title("scalar-B")
+            XCTAssertEqual(button.label, "scalar-B")
+        }
+        XCTAssertEqual(status, 0)
+        XCTAssertEqual(completionObserved.value, 1)
+    }
+
+    func testTextOlderQueuedStateCannotOverwriteLaterStateCurrentValue() {
+        let first = State(wrappedValue: "first")
+        let second = State(wrappedValue: "state-B")
+        let completionObserved = GTKTestCounter()
+        let status = runPublicGTKApp { application in
+            let label = UText(first)
+            label._attachGTKRuntime(application.runtime)
+
+            afterNextTextPublicationCompletion(
+                label,
+                runtime: application.runtime
+            ) {
+                XCTAssertEqual(label.text, "state-B")
+
+                first.wrappedValue = "later-C"
+                XCTAssertEqual(label.text, "later-C")
+
+                label._detachGTKRuntime()
+                second.wrappedValue = "detached-D"
+                XCTAssertEqual(label.text, "later-C")
+                label._attachGTKRuntime(application.runtime)
+                XCTAssertEqual(label.text, "detached-D")
+
+                label._detachGTKRuntime()
+                completionObserved.increment()
+                application.quit()
+            }
+
+            enqueueBackgroundStateMutation(
+                first,
+                value: "queued-A",
+                runtime: application.runtime
+            )
+            _ = label.text(second)
+            XCTAssertEqual(label.text, "state-B")
+        }
+        XCTAssertEqual(status, 0)
+        XCTAssertEqual(completionObserved.value, 1)
+    }
+
+    func testButtonOlderQueuedStateCannotOverwriteLaterStateCurrentValue() {
+        let first = State(wrappedValue: "first")
+        let second = State(wrappedValue: "state-B")
+        let actionCount = GTKTestCounter()
+        let completionObserved = GTKTestCounter()
+
+        let status = runPublicGTKApp { application in
+            let button = UButton(first)
+            _ = button.onAction { actionCount.increment() }
+            button._attachGTKRuntime(application.runtime)
+
+            afterNextTitlePublicationCompletion(
+                button,
+                runtime: application.runtime
+            ) {
+                XCTAssertEqual(button.label, "state-B")
+
+                first.wrappedValue = "later-C"
+                XCTAssertEqual(button.label, "later-C")
+                emitClicked(button)
+                XCTAssertEqual(actionCount.value, 1)
+
+                button._detachGTKRuntime()
+                second.wrappedValue = "detached-D"
+                XCTAssertEqual(button.label, "later-C")
+                button._attachGTKRuntime(application.runtime)
+                XCTAssertEqual(button.label, "detached-D")
+                emitClicked(button)
+                XCTAssertEqual(actionCount.value, 2)
+
+                button._detachGTKRuntime()
+                completionObserved.increment()
+                application.quit()
+            }
+
+            enqueueBackgroundStateMutation(
+                first,
+                value: "queued-A",
+                runtime: application.runtime
+            )
+            _ = button.title(second)
+            XCTAssertEqual(button.label, "state-B")
+        }
+        XCTAssertEqual(status, 0)
+        XCTAssertEqual(completionObserved.value, 1)
     }
 
     func testStackConcreteStateAdditiveConfigurationAndIdentity() {
