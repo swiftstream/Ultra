@@ -256,15 +256,15 @@ open class UView: GTKFreeView, DeclarativeProtocol {
                 preconditionFailure("Ultra GTK view child is not a GTKView")
             }
             super.append(view)
-            if let attachedRuntime,
-               let attachable = view as? _GTKRuntimeAttachable {
-                attachable._attachGTKRuntime(attachedRuntime)
-            }
         }
     }
 
     public override func _didAppendChild(_ child: GTKView) {
         _layoutNotifyHierarchyChanged()
+        if let attachedRuntime,
+           let attachable = child as? _GTKRuntimeAttachable {
+            attachable._attachGTKRuntime(attachedRuntime)
+        }
     }
 
     public override func _willRemoveChild(_ child: GTKView) {
@@ -275,6 +275,10 @@ open class UView: GTKFreeView, DeclarativeProtocol {
     public override func _didRemoveChild(_ child: GTKView) {
         (child as? UView)?._layoutNotifyHierarchyChanged()
         _layoutNotifyHierarchyChanged()
+        if attachedRuntime != nil,
+           let attachable = child as? _GTKRuntimeAttachable {
+            attachable._detachGTKRuntime()
+        }
     }
 
     deinit {
