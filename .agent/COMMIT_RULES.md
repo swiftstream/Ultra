@@ -146,6 +146,9 @@ Rules:
 - An optional semantic scope may use `:`, for example `Window: ...` or `State: ...`, when it improves clarity.
 - Wrap Swift/API/type/symbol names in backticks, for example `UList`, `NSTableView`, `Window`, or `State`.
 - Do not prefix subjects with `Ultra:` merely to repeat the repository name.
+- Name the concrete semantic change, capability, API, fix, document, or migration. Never use a release/version umbrella, milestone, frontier, phase, integration status, campaign name, or coordinator status as a substitute for what changed.
+- Do not put release or dependency version numbers in ordinary Ultra commit subjects. Keep exact versions in the diff, tag/release metadata, and transient evidence. For example, prefer `📦 Update UltraGTK dependency` over a subject containing the concrete prerelease number.
+- Do not put internal planning/execution identifiers or task names in subjects: `P05`, `Phase 4`, `R1`, `Task 06`, `Correction 01`, audit/gate names, artifact lineage labels, and similar coordinator-only terminology are forbidden unless the identifier is itself a real public API/domain name or externally meaningful standard.
 - Do not use generic Conventional Commit prefixes such as `feat:`, `fix:`, or `chore:` by default.
 - Do not append contributor-integration suffixes such as `(#54 by ...)` to ordinary maintainer-local commits. Such historical forms, if present, belong to contributor integration context rather than normal local work.
 - Never add coding-agent, model, or tool attribution to source headers or commit messages merely because assisted tooling participated in the work.
