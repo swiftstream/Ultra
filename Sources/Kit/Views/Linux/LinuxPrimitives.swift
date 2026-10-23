@@ -61,6 +61,20 @@ private final class GTKDesiredString: @unchecked Sendable {
     }
 }
 
+private typealias GTKStackPublicationCompletion = @Sendable () -> Void
+
+private final class GTKStackPublicationToken: Sendable {
+    private let completion: GTKStackPublicationCompletion?
+
+    init(completion: GTKStackPublicationCompletion?) {
+        self.completion = completion
+    }
+
+    deinit {
+        completion?()
+    }
+}
+
 private final class GTKStackDesiredConfiguration: @unchecked Sendable {
     struct Snapshot: Sendable {
         let spacing: Int32
@@ -72,6 +86,7 @@ private final class GTKStackDesiredConfiguration: @unchecked Sendable {
     private var spacing: Int32 = 0
     private var margin: Int32 = 0
     private var centered = false
+    private var nextPublicationCompletion: GTKStackPublicationCompletion?
 
     func setSpacing(_ value: Int32) {
         lock.lock()
@@ -85,9 +100,39 @@ private final class GTKStackDesiredConfiguration: @unchecked Sendable {
         lock.unlock()
     }
 
+    func setSpacingAndMakePublicationToken(_ value: Int32) -> GTKStackPublicationToken {
+        lock.lock()
+        spacing = value
+        let completion = nextPublicationCompletion
+        nextPublicationCompletion = nil
+        lock.unlock()
+        return GTKStackPublicationToken(completion: completion)
+    }
+
+    func setMarginAndMakePublicationToken(_ value: Int32) -> GTKStackPublicationToken {
+        lock.lock()
+        margin = value
+        let completion = nextPublicationCompletion
+        nextPublicationCompletion = nil
+        lock.unlock()
+        return GTKStackPublicationToken(completion: completion)
+    }
+
     func setCentered() {
         lock.lock()
         centered = true
+        lock.unlock()
+    }
+
+    func observeNextPublicationCompletion(
+        _ completion: @escaping GTKStackPublicationCompletion
+    ) {
+        lock.lock()
+        precondition(
+            nextPublicationCompletion == nil,
+            "GTK stack publication completion observer already installed"
+        )
+        nextPublicationCompletion = completion
         lock.unlock()
     }
 
@@ -428,8 +473,8 @@ open class UStackView: GTKBox {
     private let desiredConfiguration = GTKStackDesiredConfiguration()
     private let stateBindingHolder = TempStatesHolder()
     private var attachedRuntime: GTKMainActorRuntime?
-    private var spacingBindings: [LinuxGTKFluentPropertyBinding<Int32>] = []
-    private var marginBindings: [LinuxGTKFluentPropertyBinding<Int32>] = []
+    private var spacingBindings: [LinuxGTKFluentPropertyBinding<GTKStackPublicationToken>] = []
+    private var marginBindings: [LinuxGTKFluentPropertyBinding<GTKStackPublicationToken>] = []
 
     package init(_ orientation: GTKBoxOrientation) {
         super.init(orientation: orientation)
@@ -457,14 +502,14 @@ open class UStackView: GTKBox {
         let converted = gtkNonNegativeInt32(state.wrappedValue)
         desiredConfiguration.setSpacing(converted)
         let configuration = desiredConfiguration
-        let binding = LinuxGTKFluentPropertyBinding<Int32> { [weak self] value in
-            self?.superSpacing(value)
+        let binding = LinuxGTKFluentPropertyBinding<GTKStackPublicationToken> { [weak self] _ in
+            self?.applyDesiredSpacingFromSnapshot()
         }
         spacingBindings.append(binding)
         state.listen { _, newValue in
             let converted = gtkNonNegativeInt32(newValue)
-            configuration.setSpacing(converted)
-            binding.publish(converted)
+            let publication = configuration.setSpacingAndMakePublicationToken(converted)
+            binding.publish(publication)
         }
         .hold(in: stateBindingHolder)
         if let attachedRuntime {
@@ -487,14 +532,14 @@ open class UStackView: GTKBox {
         let converted = gtkNonNegativeInt32(state.wrappedValue)
         desiredConfiguration.setMargin(converted)
         let configuration = desiredConfiguration
-        let binding = LinuxGTKFluentPropertyBinding<Int32> { [weak self] value in
-            self?.superMargin(value)
+        let binding = LinuxGTKFluentPropertyBinding<GTKStackPublicationToken> { [weak self] _ in
+            self?.applyDesiredMarginFromSnapshot()
         }
         marginBindings.append(binding)
         state.listen { _, newValue in
             let converted = gtkNonNegativeInt32(newValue)
-            configuration.setMargin(converted)
-            binding.publish(converted)
+            let publication = configuration.setMarginAndMakePublicationToken(converted)
+            binding.publish(publication)
         }
         .hold(in: stateBindingHolder)
         if let attachedRuntime {
@@ -540,12 +585,20 @@ open class UStackView: GTKBox {
         }
     }
 
-    private func superSpacing(_ value: Int32) {
-        super.spacing = value
+    private func applyDesiredSpacingFromSnapshot() {
+        let snapshot = desiredConfiguration.snapshot
+        super.spacing = snapshot.spacing
     }
 
-    private func superMargin(_ value: Int32) {
-        GTKLayout.setAllSidesMargin(value, on: self)
+    private func applyDesiredMarginFromSnapshot() {
+        let snapshot = desiredConfiguration.snapshot
+        GTKLayout.setAllSidesMargin(snapshot.margin, on: self)
+    }
+
+    package func _observeNextGTKStackPublicationCompletionForTesting(
+        _ completion: @escaping @Sendable () -> Void
+    ) {
+        desiredConfiguration.observeNextPublicationCompletion(completion)
     }
 
     deinit {
