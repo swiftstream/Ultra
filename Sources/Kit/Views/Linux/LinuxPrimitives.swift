@@ -572,12 +572,23 @@ open class UStackView: GTKBox {
                 preconditionFailure("Ultra GTK stack child is not a GTKView")
             }
             append(view)
-            if let attachable = view as? _GTKRuntimeAttachable,
-               let attachedRuntime {
-                attachable._attachGTKRuntime(attachedRuntime)
-            }
-            (view as? UView)?._layoutNotifyHierarchyChanged()
         }
+    }
+
+    public override func _didAppendChild(_ child: GTKView) {
+        if let attachable = child as? _GTKRuntimeAttachable,
+           let attachedRuntime {
+            attachable._attachGTKRuntime(attachedRuntime)
+        }
+        (child as? UView)?._layoutNotifyHierarchyChanged()
+    }
+
+    public override func _didRemoveChild(_ child: GTKView) {
+        if attachedRuntime != nil,
+           let attachable = child as? _GTKRuntimeAttachable {
+            attachable._detachGTKRuntime()
+        }
+        (child as? UView)?._layoutNotifyHierarchyChanged()
     }
 
     private func applyDesiredConfiguration() {
