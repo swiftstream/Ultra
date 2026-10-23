@@ -4,6 +4,20 @@ import Foundation
 import UltraCore
 import UltraGTK
 
+private typealias GTKWindowPublicationCompletion = @Sendable () -> Void
+
+private final class GTKWindowPublicationToken: Sendable {
+    private let completion: GTKWindowPublicationCompletion?
+
+    init(completion: GTKWindowPublicationCompletion?) {
+        self.completion = completion
+    }
+
+    deinit {
+        completion?()
+    }
+}
+
 @MainActor
 public final class Window: AppBuilderContent {
     public var appBuilderContent: AppBuilderItem { .windows([self]) }
@@ -36,13 +50,13 @@ public final class Window: AppBuilderContent {
     public func title(_ state: UState<String>) -> Self {
         desiredConfiguration.setTitle(state.wrappedValue)
         let configuration = desiredConfiguration
-        let binding = LinuxGTKFluentPropertyBinding<String> { [weak self] value in
-            self?.applyTitleIfInstalled(value)
+        let binding = LinuxGTKFluentPropertyBinding<GTKWindowPublicationToken> { [weak self] _ in
+            self?.applyDesiredTitleFromSnapshot()
         }
         retain(binding)
         state.listen { _, newValue in
-            configuration.setTitle(newValue)
-            binding.publish(newValue)
+            let publication = configuration.setTitleAndMakePublicationToken(newValue)
+            binding.publish(publication)
         }
         .hold(in: stateBindingHolder)
         if let runtime {
@@ -63,14 +77,17 @@ public final class Window: AppBuilderContent {
         let converted = gtkPositiveInt32(state.wrappedValue)
         desiredConfiguration.setSize(width: converted, height: converted)
         let configuration = desiredConfiguration
-        let binding = LinuxGTKFluentPropertyBinding<(Int32, Int32)> { [weak self] pair in
-            self?.applySizeIfInstalled(width: pair.0, height: pair.1)
+        let binding = LinuxGTKFluentPropertyBinding<GTKWindowPublicationToken> { [weak self] _ in
+            self?.applyDesiredSizeFromSnapshot()
         }
         retain(binding)
         state.listen { _, newValue in
             let converted = gtkPositiveInt32(newValue)
-            configuration.setSize(width: converted, height: converted)
-            binding.publish((converted, converted))
+            let publication = configuration.setSizeAndMakePublicationToken(
+                width: converted,
+                height: converted
+            )
+            binding.publish(publication)
         }
         .hold(in: stateBindingHolder)
         if let runtime {
@@ -94,26 +111,26 @@ public final class Window: AppBuilderContent {
         desiredConfiguration.setSize(width: convertedWidth, height: convertedHeight)
 
         let widthConfiguration = desiredConfiguration
-        let widthBinding = LinuxGTKFluentPropertyBinding<(Int32, Int32)> { [weak self] pair in
-            self?.applySizeIfInstalled(width: pair.0, height: pair.1)
+        let widthBinding = LinuxGTKFluentPropertyBinding<GTKWindowPublicationToken> { [weak self] _ in
+            self?.applyDesiredSizeFromSnapshot()
         }
         retain(widthBinding)
         width.listen { _, newValue in
             let converted = gtkPositiveInt32(newValue)
-            widthConfiguration.setWidth(converted)
-            bindingPublish(widthBinding, configuration: widthConfiguration)
+            let publication = widthConfiguration.setWidthAndMakePublicationToken(converted)
+            widthBinding.publish(publication)
         }
         .hold(in: stateBindingHolder)
 
         let heightConfiguration = desiredConfiguration
-        let heightBinding = LinuxGTKFluentPropertyBinding<(Int32, Int32)> { [weak self] pair in
-            self?.applySizeIfInstalled(width: pair.0, height: pair.1)
+        let heightBinding = LinuxGTKFluentPropertyBinding<GTKWindowPublicationToken> { [weak self] _ in
+            self?.applyDesiredSizeFromSnapshot()
         }
         retain(heightBinding)
         height.listen { _, newValue in
             let converted = gtkPositiveInt32(newValue)
-            heightConfiguration.setHeight(converted)
-            bindingPublish(heightBinding, configuration: heightConfiguration)
+            let publication = heightConfiguration.setHeightAndMakePublicationToken(converted)
+            heightBinding.publish(publication)
         }
         .hold(in: stateBindingHolder)
 
@@ -173,6 +190,12 @@ public final class Window: AppBuilderContent {
         (rootView as? _GTKRuntimeAttachable)?._attachGTKRuntime(runtime)
     }
 
+    package func _observeNextGTKConfigurationPublicationCompletionForTesting(
+        _ completion: @escaping @Sendable () -> Void
+    ) {
+        desiredConfiguration.observeNextPublicationCompletion(completion)
+    }
+
     package func _teardownGTKHierarchy() {
         guard hasInstalledGTKHierarchy else { return }
         if let rootView = retainedRoot as? _GTKRuntimeAttachable {
@@ -207,6 +230,20 @@ public final class Window: AppBuilderContent {
         }
     }
 
+    private func applyDesiredTitleFromSnapshot() {
+        let snapshot = desiredConfiguration.snapshot
+        if let title = snapshot.title {
+            applyTitleIfInstalled(title)
+        }
+    }
+
+    private func applyDesiredSizeFromSnapshot() {
+        let snapshot = desiredConfiguration.snapshot
+        if let width = snapshot.width, let height = snapshot.height {
+            applySizeIfInstalled(width: width, height: height)
+        }
+    }
+
     private func applyTitleIfInstalled(_ title: String) {
         guard let nativeWindow, runtime != nil else { return }
         nativeWindow.title = title
@@ -235,6 +272,7 @@ private final class GTKWindowDesiredConfiguration: @unchecked Sendable {
     private var title: String?
     private var width: Int32?
     private var height: Int32?
+    private var nextPublicationCompletion: GTKWindowPublicationCompletion?
 
     var snapshot: Snapshot {
         lock.lock()
@@ -266,14 +304,64 @@ private final class GTKWindowDesiredConfiguration: @unchecked Sendable {
         height = value
         lock.unlock()
     }
-}
 
-private func bindingPublish(
-    _ binding: LinuxGTKFluentPropertyBinding<(Int32, Int32)>,
-    configuration: GTKWindowDesiredConfiguration
-) {
-    let snapshot = configuration.snapshot
-    binding.publish((snapshot.width ?? 0, snapshot.height ?? 0))
+    func setTitleAndMakePublicationToken(
+        _ value: String
+    ) -> GTKWindowPublicationToken {
+        lock.lock()
+        title = value
+        let completion = nextPublicationCompletion
+        nextPublicationCompletion = nil
+        lock.unlock()
+        return GTKWindowPublicationToken(completion: completion)
+    }
+
+    func setSizeAndMakePublicationToken(
+        width: Int32,
+        height: Int32
+    ) -> GTKWindowPublicationToken {
+        lock.lock()
+        self.width = width
+        self.height = height
+        let completion = nextPublicationCompletion
+        nextPublicationCompletion = nil
+        lock.unlock()
+        return GTKWindowPublicationToken(completion: completion)
+    }
+
+    func setWidthAndMakePublicationToken(
+        _ value: Int32
+    ) -> GTKWindowPublicationToken {
+        lock.lock()
+        width = value
+        let completion = nextPublicationCompletion
+        nextPublicationCompletion = nil
+        lock.unlock()
+        return GTKWindowPublicationToken(completion: completion)
+    }
+
+    func setHeightAndMakePublicationToken(
+        _ value: Int32
+    ) -> GTKWindowPublicationToken {
+        lock.lock()
+        height = value
+        let completion = nextPublicationCompletion
+        nextPublicationCompletion = nil
+        lock.unlock()
+        return GTKWindowPublicationToken(completion: completion)
+    }
+
+    func observeNextPublicationCompletion(
+        _ completion: @escaping GTKWindowPublicationCompletion
+    ) {
+        lock.lock()
+        precondition(
+            nextPublicationCompletion == nil,
+            "GTK Window publication completion observer already installed"
+        )
+        nextPublicationCompletion = completion
+        lock.unlock()
+    }
 }
 
 #endif
