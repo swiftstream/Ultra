@@ -472,6 +472,154 @@ open class UText: GTKLabel {
 
 public typealias ULabel = UText
 
+/// A first-class Linux/GTK text-input field with bidirectional `State<String>` text.
+///
+/// `UTextField` is one authoritative native `GtkEntry`. Declarative product text and
+/// reactive text binding are Ultra semantics layered on that single native object; the
+/// `text` property inherited from `GTKEntry` stays the direct native boundary and is
+/// neither hidden nor overridden.
+@MainActor
+open class UTextField: GTKEntry {
+    private let desiredText = GTKDesiredString("")
+    private let stateBindingHolder = TempStatesHolder()
+    private var attachedRuntime: GTKMainActorRuntime?
+    private var signalConnection: GTKSignalConnection?
+    private var textBindings: [LinuxGTKFluentPropertyBinding<GTKStringPublicationToken>] = []
+    private var boundStates: [State<String>] = []
+    private var programmaticWriteDepth = 0
+
+    /// Creates an empty text field backed by one authoritative native `GtkEntry`.
+    ///
+    /// The field carries no text and installs no listener. Apply either `text` overload
+    /// with a `String` or a `State<String>` to configure product text.
+    public override init() {
+        super.init()
+    }
+
+    /// Creates a text field whose product text starts as `text`.
+    ///
+    /// The initial value is applied through the same product-owned write as the scalar
+    /// `text` overload, so it installs no listener and publishes nothing to any `State`.
+    ///
+    /// - Parameter text: The initial scalar product text. Must not contain `U+0000`.
+    public init(_ text: String) {
+        super.init()
+        applyDesiredText(text)
+    }
+
+    /// Creates a text field whose text is bidirectionally bound to `state`.
+    ///
+    /// Equivalent to default construction followed by the `State<String>` `text`
+    /// overload: the current value is applied immediately and the binding then lives for
+    /// the lifetime of the field.
+    ///
+    /// - Parameter state: The text to bind. Its current value must not contain `U+0000`.
+    public init(_ state: State<String>) {
+        super.init()
+        installTextBinding(state)
+    }
+
+    /// Sets the scalar product text on this same native entry.
+    ///
+    /// The write is explicit and synchronous, so it also applies while the field is
+    /// detached from a runtime. It updates the declarative desired text, then writes
+    /// native text only when the current native text differs. Repeated same-value calls
+    /// perform no native work, install no listener, and never publish back into a bound
+    /// `State<String>`, because the GTK `changed` feedback of a product-owned write is
+    /// suppressed.
+    ///
+    /// - Parameter value: The text to apply. Must not contain `U+0000`.
+    /// - Returns: The same field.
+    @discardableResult
+    public func text(_ value: String) -> Self {
+        applyDesiredText(value)
+        return self
+    }
+
+    /// Binds `state` and the product text to track each other for the field's lifetime.
+    ///
+    /// The binding is bidirectional and the current value is applied immediately.
+    /// Afterwards a `state` mutation updates native text while the field is
+    /// runtime-attached, and a genuine native text change assigns every bound
+    /// `State<String>` whose value differs from the observed native text.
+    ///
+    /// Repeated calls are additive: each call installs one more state listener and one
+    /// more publication binding, and any bound state may drive the native text. A
+    /// product-owned write never fans its own GTK `changed` feedback into a peer state.
+    /// Listeners and bindings are retained by this field and live until it is
+    /// deallocated.
+    ///
+    /// - Parameter state: The text to bind. Its value must not contain `U+0000`.
+    /// - Returns: The same field.
+    @discardableResult
+    public func text(_ state: State<String>) -> Self {
+        installTextBinding(state)
+        return self
+    }
+
+    private func applyDesiredText(_ value: String) {
+        desiredText.set(value)
+        writeNativeTextIfChanged(value)
+    }
+
+    private func writeNativeTextFromDesiredSnapshot() {
+        writeNativeTextIfChanged(desiredText.snapshot)
+    }
+
+    private func writeNativeTextIfChanged(_ value: String) {
+        guard text != value else { return }
+        programmaticWriteDepth += 1
+        defer { programmaticWriteDepth -= 1 }
+        text = value
+    }
+
+    private func publishNativeTextToStates() {
+        guard programmaticWriteDepth == 0 else { return }
+        let native = text
+        desiredText.set(native)
+        let states = boundStates
+        for state in states where state.wrappedValue != native {
+            state.wrappedValue = native
+        }
+    }
+
+    private func installTextBinding(_ state: State<String>) {
+        applyDesiredText(state.wrappedValue)
+
+        let desiredText = self.desiredText
+        let binding = LinuxGTKFluentPropertyBinding<GTKStringPublicationToken> { [weak self, desiredText] _ in
+            guard let self else { return }
+            self.writeNativeTextIfChanged(desiredText.snapshot)
+        }
+        textBindings.append(binding)
+        boundStates.append(state)
+
+        state.listen { _, newValue in
+            let publication = desiredText.setAndMakePublicationToken(newValue)
+            binding.publish(publication)
+        }
+        .hold(in: stateBindingHolder)
+
+        if let attachedRuntime {
+            binding.attach(to: attachedRuntime)
+            writeNativeTextFromDesiredSnapshot()
+        }
+    }
+
+    package func _observeNextGTKTextFieldPublicationCompletionForTesting(
+        _ completion: @escaping @Sendable () -> Void
+    ) {
+        desiredText.observeNextPublicationCompletion(completion)
+    }
+
+    deinit {
+        textBindings.forEach { $0.invalidate() }
+        signalConnection?.disconnect()
+        signalConnection = nil
+        attachedRuntime = nil
+    }
+}
+
 @MainActor
 open class UStackView: GTKBox {
     private let desiredConfiguration = GTKStackDesiredConfiguration()
@@ -721,6 +869,40 @@ extension UButton: _GTKRuntimeAttachable {
         self.signalConnection = nil
         signalConnection?.disconnect()
         titleBindings.forEach { $0.detach() }
+        attachedRuntime = nil
+    }
+}
+
+@MainActor
+extension UTextField: _GTKRuntimeAttachable {
+    package func _attachGTKRuntime(_ runtime: GTKMainActorRuntime) {
+        if let attachedRuntime {
+            precondition(attachedRuntime === runtime, "GTK text field attached to a different runtime")
+            return
+        }
+        attachedRuntime = runtime
+        textBindings.forEach { $0.attach(to: runtime) }
+        writeNativeTextFromDesiredSnapshot()
+        guard let signalConnection = GTKSignalConnection.connectChanged(
+            to: self,
+            runtime: runtime,
+            callback: { [weak self] in
+                self?.publishNativeTextToStates()
+            }
+        ) else {
+            textBindings.forEach { $0.detach() }
+            attachedRuntime = nil
+            preconditionFailure("Failed to connect GTK text field signal")
+        }
+        self.signalConnection = signalConnection
+    }
+
+    package func _detachGTKRuntime() {
+        guard attachedRuntime != nil else { return }
+        let signalConnection = self.signalConnection
+        self.signalConnection = nil
+        signalConnection?.disconnect()
+        textBindings.forEach { $0.detach() }
         attachedRuntime = nil
     }
 }
