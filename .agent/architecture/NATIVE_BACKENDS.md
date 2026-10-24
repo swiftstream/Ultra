@@ -28,7 +28,9 @@ Active source uses the final `Ultra` brand and `Ultra` / `Ultra*` Swift identiti
 
 ### NB2: One Authoritative Backend Object Model
 
-For GUI backends, the real host-native object/hierarchy is authoritative. Do not introduce a competing renderer, shadow widget tree, UIKit emulator, cross-toolkit layout solver, or fake list virtualization when the host owns those facilities.
+For GUI backends, the real host-native widget/object hierarchy is authoritative for application widgets, native layout, focus, input routing, accessibility, and window hierarchy. Do not introduce a competing widget hierarchy, UIKit emulator, cross-toolkit layout solver, fake list virtualization, or required shared software compositor that replaces backend-native rendering when the host owns those facilities.
+
+A retained backend-neutral visual/compositing scene graph is allowed inside one authoritative native host when it is strictly visual-only. Such a scene may own portable graphics model, animation, timing, and presentation semantics, but it must not own or impersonate application widgets, native layout, focus, input routing, accessibility, or window hierarchy. Backend GSK/QPainter/Composition/Canvas render nodes remain renderer implementation details rather than portable widgets. This narrow visual-scene allowance does not authorize a shadow widget tree or a universal GUI backend.
 
 TUI is different because terminals have no native widget hierarchy: Ultra's retained `TUI*` tree/render/focus/input runtime is the authoritative TUI backend, not a shadow of another toolkit. [NB18]
 
