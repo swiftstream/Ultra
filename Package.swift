@@ -109,7 +109,7 @@ if isLocalDevelopment {
     package.dependencies.append(
         .package(
             url: "https://github.com/swiftstream/UltraGTK.git",
-            exact: "3.0.0-alpha.9"
+            exact: "3.0.0-alpha.10"
         )
     )
 }
