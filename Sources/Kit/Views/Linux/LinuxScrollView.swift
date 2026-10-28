@@ -4,6 +4,12 @@ import Foundation
 import UltraCore
 import UltraGTK
 
+/// Internal axis discriminator for the `UScrollView` native-change seam.
+internal enum _GTKScrollDirection {
+    case horizontal
+    case vertical
+}
+
 /// A first-class Linux/GTK scroll container backed by one authoritative native
 /// `GtkScrolledWindow`.
 ///
@@ -150,6 +156,19 @@ open class UScrollView: GTKScrolledWindow, DeclarativeProtocol {
         return self
     }
 
+    /// Internal seam: called before the base publishes a native scroll change, and once per axis at
+    /// runtime attach before the observation connections exist.
+    ///
+    /// The base performs no native mutation and always allows publication, so `UScrollView` behavior is
+    /// byte-for-byte unchanged. A subclass that confines one axis may normalize that axis' native value
+    /// and deny publication for the callback it is handling.
+    ///
+    /// - Parameter axis: The adjustment axis whose native value changed, or which is being normalized.
+    /// - Returns: `true` when the base may publish the effective scroll position.
+    internal func _prepareNativeScrollChange(for axis: _GTKScrollDirection) -> Bool {
+        true
+    }
+
     private func _installDocument(from item: BodyBuilderItemable) {
         let roots = item.bodyBuilderItem._flatten()
         precondition(
@@ -234,13 +253,18 @@ extension UScrollView: _GTKRuntimeAttachable {
             precondition(attachedRuntime === runtime, "GTK scroll view attached to a different runtime")
             return
         }
+        _ = _prepareNativeScrollChange(for: .horizontal)
+        _ = _prepareNativeScrollChange(for: .vertical)
         attachedRuntime = runtime
 
         guard let horizontalPositionConnection = GTKSignalConnection.connectValueChanged(
             to: horizontalAdjustment,
             runtime: runtime,
             callback: { [weak self] in
-                self?.publishEffectiveScrollPosition()
+                guard let self else { return }
+                if self._prepareNativeScrollChange(for: .horizontal) {
+                    self.publishEffectiveScrollPosition()
+                }
             }
         ) else {
             attachedRuntime = nil
@@ -252,7 +276,10 @@ extension UScrollView: _GTKRuntimeAttachable {
             to: verticalAdjustment,
             runtime: runtime,
             callback: { [weak self] in
-                self?.publishEffectiveScrollPosition()
+                guard let self else { return }
+                if self._prepareNativeScrollChange(for: .vertical) {
+                    self.publishEffectiveScrollPosition()
+                }
             }
         ) else {
             let horizontalPositionConnection = self.horizontalPositionConnection
