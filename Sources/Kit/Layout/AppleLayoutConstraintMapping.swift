@@ -113,6 +113,7 @@ internal extension _LayoutAttribute {
         case .centerXWithinMargins: self = .centerXWithinMargins
         case .centerYWithinMargins: self = .centerYWithinMargins
 #endif
+        case .firstBaseline, .lastBaseline: preconditionFailure("Unsupported NSLayoutConstraint.Attribute: \(appleAttribute)")
         @unknown default: preconditionFailure("Unsupported NSLayoutConstraint.Attribute: \(appleAttribute)")
         }
     }
