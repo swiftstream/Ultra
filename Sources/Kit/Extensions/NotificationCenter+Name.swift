@@ -19,7 +19,7 @@ struct AddedViewWithTag: CustomNotification {
     }
 }
 
-extension Notification.Name: RawRepresentable {}
+extension Notification.Name: @retroactive RawRepresentable {}
 extension NotificationCenter {
     public struct NotificationType {
         /// EXAMPLE:

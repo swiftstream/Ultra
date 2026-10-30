@@ -9,7 +9,7 @@
 #if !os(macOS)
 import UIKit
 
-extension UIDeviceOrientation: CustomStringConvertible {
+extension UIDeviceOrientation: @retroactive CustomStringConvertible {
     public var description: String {
         switch self {
         case .landscapeLeft: return "landscapeLeft"
