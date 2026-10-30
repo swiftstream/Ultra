@@ -320,11 +320,11 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
     @available(iOS 13.0, *)
     public func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         NSLog("options.urlContexts: \(options.urlContexts)")
-        NSLog("options.sourceApplication: \(options.sourceApplication)")
-        NSLog("options.handoffUserActivityType: \(options.handoffUserActivityType)")
+        NSLog("options.sourceApplication: \(String(describing: options.sourceApplication))")
+        NSLog("options.handoffUserActivityType: \(String(describing: options.handoffUserActivityType))")
         NSLog("options.userActivities: \(options.userActivities)")
-        NSLog("options.notificationResponse: \(options.notificationResponse)")
-        NSLog("options.shortcutItem: \(options.shortcutItem)")
+        NSLog("options.notificationResponse: \(String(describing: options.notificationResponse))")
+        NSLog("options.shortcutItem: \(String(describing: options.shortcutItem))")
         let config = UISceneConfiguration(name: nil, sessionRole: UISceneSession.Role.windowApplication)
         config.delegateClass = Ultra._SceneDelegate.self
         config.sceneClass = Ultra._Scene.self
