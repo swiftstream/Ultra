@@ -90,15 +90,15 @@ open class App: NSApplication, NSApplicationDelegate {
                 guard let key = event.charactersIgnoringModifiers else { return super.sendEvent(event) }
                 switch key {
                 case "x":
-                    if NSApp.sendAction(Selector("cut:"), to:nil, from:self) { return }
+                    if NSApp.sendAction(#selector(NSText.cut(_:)), to:nil, from:self) { return }
                 case "c":
-                    if NSApp.sendAction(Selector("copy:"), to:nil, from:self) { return }
+                    if NSApp.sendAction(#selector(NSText.copy(_:)), to:nil, from:self) { return }
                 case "v":
-                    if NSApp.sendAction(Selector("paste:"), to:nil, from:self) { return }
+                    if NSApp.sendAction(#selector(NSText.paste(_:)), to:nil, from:self) { return }
                 case "z":
                     if NSApp.sendAction(Selector("undo:"), to:nil, from:self) { return }
                 case "a":
-                    if NSApp.sendAction(Selector("selectAll:"), to:nil, from:self) { return }
+                    if NSApp.sendAction(#selector(NSText.selectAll(_:)), to:nil, from:self) { return }
                 default:
                     break
               }
