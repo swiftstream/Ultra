@@ -770,7 +770,7 @@ fileprivate class _InnerDelegate: NSObject, NSTextFieldDelegate, NSTextDelegate 
     
     func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
         switch commandSelector {
-        case "noop:": // any unsupported combination
+        case NSSelectorFromString("noop:"): // any unsupported combination
             guard let event = NSApp.currentEvent else {
                 return false
             }
