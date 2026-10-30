@@ -42,6 +42,7 @@ private func assertColor(
     )
 }
 
+@MainActor
 final class DynamicColorOwnerAdoptionTests: XCTestCase {
 
     func testMacOSDynamicColorThemeListenerIsOwnedAndCancelsOnTeardown() throws {

@@ -6,6 +6,17 @@ import UIKit
 #endif
 
 public class Properties<V> {
+    #if os(macOS)
+    @MainActor
+    init() {
+        _tint = State(wrappedValue: .clear)
+        _background = State(wrappedValue: .clear)
+        _borderColor = State(wrappedValue: .clear)
+        _shadowColor = State(wrappedValue: .clear)
+        _color = State(wrappedValue: .clear)
+        _textColor = State(wrappedValue: .clear)
+    }
+    #endif
     var tag: Int = -1
     
     @State var alpha: CGFloat = 1
@@ -20,22 +31,46 @@ public class Properties<V> {
     @State var userInteraction: Bool = false
     var userInteractionState: State<Bool> { _userInteraction }
     
+    #if os(macOS)
+    @State var tint: UColor
+    #else
     @State var tint: UColor = .clear
+    #endif
     var tintState: State<UColor> { _tint }
     
+    #if os(macOS)
+    @State var background: UColor
+    #else
     @State var background: UColor = .clear
+    #endif
     var backgroundState: State<UColor> { _background }
     
+    #if os(macOS)
+    @State var borderColor: UColor
+    #else
     @State var borderColor: UColor = .clear
+    #endif
     var borderColorState: State<UColor> { _borderColor }
     
+    #if os(macOS)
+    @State var shadowColor: UColor
+    #else
     @State var shadowColor: UColor = .clear
+    #endif
     var shadowColorState: State<UColor> { _shadowColor }
     
+    #if os(macOS)
+    @State var color: UColor
+    #else
     @State var color: UColor = .clear
+    #endif
     var colorState: State<UColor> { _color }
     
+    #if os(macOS)
+    @State var textColor: UColor
+    #else
     @State var textColor: UColor = .clear
+    #endif
     var textColorState: State<UColor> { _textColor }
     
     #if !os(macOS)

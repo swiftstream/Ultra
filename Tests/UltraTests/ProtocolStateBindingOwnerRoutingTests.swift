@@ -11,6 +11,7 @@ import UIKit
 private typealias ProbePlatformColor = UIColor
 #endif
 
+@MainActor
 private func assertPlatformColor(
     _ actual: ProbePlatformColor?,
     equals expected: UColor,
