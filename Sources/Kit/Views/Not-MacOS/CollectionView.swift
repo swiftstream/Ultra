@@ -36,7 +36,7 @@ open class UCollectionView: UICollectionView, AnyDeclarativeProtocol, Declarativ
     var scrollPosition: State<CGPoint>?
     
     public static var defaultLayout: UICollectionViewFlowLayout {
-        return CollectionViewFlowLayout().itemSize(50).minimumInteritemSpacing(5).minimumLineSpacing(5)
+        return UCollectionViewFlowLayout().itemSize(50).minimumInteritemSpacing(5).minimumLineSpacing(5)
     }
     
     public convenience init (_ layout: UICollectionViewLayout) {
@@ -44,7 +44,7 @@ open class UCollectionView: UICollectionView, AnyDeclarativeProtocol, Declarativ
     }
     
     public convenience init () {
-        self.init(frame: .zero, collectionViewLayout: CollectionView.defaultLayout)
+        self.init(frame: .zero, collectionViewLayout: UCollectionView.defaultLayout)
     }
     
     public override init(frame: CGRect, collectionViewLayout layout: UICollectionViewLayout) {
@@ -197,7 +197,7 @@ open class UCollectionView: UICollectionView, AnyDeclarativeProtocol, Declarativ
     }
 }
 
-extension CollectionView: UIScrollViewDelegate {
+extension UCollectionView: UIScrollViewDelegate {
     @discardableResult
     public func contentOffset(_ position: CGPoint, animated: Bool = true) -> Self {
         setContentOffset(position, animated: animated)

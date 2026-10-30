@@ -218,7 +218,7 @@ open class UTableView: UITableView, AnyDeclarativeProtocol, DeclarativeProtocolI
     }
 }
 
-extension TableView: UIScrollViewDelegate {
+extension UTableView: UIScrollViewDelegate {
     @discardableResult
     public func contentOffset(_ position: CGPoint, animated: Bool = true) -> Self {
         setContentOffset(position, animated: animated)

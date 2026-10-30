@@ -90,7 +90,7 @@ open class UInputView: UIInputView, AnyDeclarativeProtocol, DeclarativeProtocolI
         movedToSuperview()
     }
     
-    private var _intrinsicContentSize: CGSize = .init(width: UIView.noIntrinsicMetric, height: InputView.defaultKeyboardHeight) {
+    private var _intrinsicContentSize: CGSize = .init(width: UIView.noIntrinsicMetric, height: UInputView.defaultKeyboardHeight) {
         didSet {
             invalidateIntrinsicContentSize()
         }
@@ -132,7 +132,7 @@ open class UInputView: UIInputView, AnyDeclarativeProtocol, DeclarativeProtocolI
 
 // MARK: Convenience Initializers
 
-extension InputView {
+extension UInputView {
     public convenience init (_ innerView: UIView) {
         self.init()
         body { innerView }
@@ -150,8 +150,8 @@ extension InputView {
     }
     
     @MainActor
-    public static func subviews(@BodyBuilder block: BodyBuilder.SingleView) -> InputView {
-        InputView(block: block)
+    public static func subviews(@BodyBuilder block: BodyBuilder.SingleView) -> UInputView {
+        UInputView(block: block)
     }
 }
 #endif

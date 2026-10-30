@@ -10,7 +10,7 @@ public typealias HUD = UHUD
 
 @MainActor
 open class UHUD: UView {
-    override public var declarativeView: HUD { return self }
+    override public var declarativeView: UHUD { return self }
     
     var imageHeight: CGFloat = 50
     #if os(macOS)

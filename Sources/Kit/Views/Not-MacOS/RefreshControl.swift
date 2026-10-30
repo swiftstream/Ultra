@@ -100,7 +100,7 @@ open class URefreshControl: UIRefreshControl {
     
     // MARK: Self pointer
     
-    public func itself(_ itself: inout RefreshControl?) -> Self {
+    public func itself(_ itself: inout URefreshControl?) -> Self {
         itself = self
         return self
     }

@@ -50,7 +50,7 @@ private struct AlignmentAxis<A: Alignment> {
 /// over the horizontal and vertical alignment of the cells.
 /// You can use it to align the cells like words in a left- or right-aligned text
 /// and you can specify how the cells are vertically aligned in their row.
-open class CollectionViewAlignedFlowLayout: CollectionViewFlowLayout {
+open class CollectionViewAlignedFlowLayout: UCollectionViewFlowLayout {
     
     // MARK: - 🔶 Properties
     

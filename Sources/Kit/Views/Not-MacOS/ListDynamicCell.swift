@@ -2,7 +2,7 @@
 #if !os(macOS)
 import UIKit
 
-class UListDynamicCell: TableViewCell {
+class UListDynamicCell: UTableViewCell {
     func setRootView(_ rootView: UStackView) {
         contentView.subviews.forEach { $0.removeFromSuperview() }
         rootView.translatesAutoresizingMaskIntoConstraints = false

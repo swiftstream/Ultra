@@ -125,7 +125,7 @@ open class UPickerView: UIPickerView, AnyDeclarativeProtocol, DeclarativeProtoco
     }
 }
 
-extension PickerView: UIPickerViewDelegate {
+extension UPickerView: UIPickerViewDelegate {
     public func pickerView(_ pickerView: UIPickerView, didSelectRow row: Int, inComponent component: Int) {
         _changed(row, component)
     }

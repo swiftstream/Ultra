@@ -74,8 +74,8 @@ open class USegmentedControl: UISegmentedControl, AnyDeclarativeProtocol, Declar
     }
     
     @discardableResult
-    public static func items(_ items: SegmentControlable...) -> SegmentedControl {
-        SegmentedControl(items)
+    public static func items(_ items: SegmentControlable...) -> USegmentedControl {
+        USegmentedControl(items)
     }
     
     open override func layoutSubviews() {

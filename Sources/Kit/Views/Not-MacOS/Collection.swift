@@ -55,7 +55,7 @@ public class UCollection: UView, UICollectionViewDataSource {
     }
     
     @MainActor
-    public init (_ layout: UICollectionViewLayout = CollectionView.defaultLayout, @BodyBuilder block: BodyBuilder.SingleView) {
+    public init (_ layout: UICollectionViewLayout = UCollectionView.defaultLayout, @BodyBuilder block: BodyBuilder.SingleView) {
         self.layout = layout
         super.init(frame: .zero)
         process(block())
@@ -113,7 +113,7 @@ public class UCollection: UView, UICollectionViewDataSource {
         }
     }
     
-    lazy var collectionView = CollectionView(layout)
+    lazy var collectionView = UCollectionView(layout)
         .register(UCollectionDynamicCell.self)
         .edgesToSuperview()
         .dataSource(self)

@@ -7,8 +7,8 @@ import UltraCore
 public typealias ControlView = UControlView
 
 open class UControlView: UIControl, AnyDeclarativeProtocol, DeclarativeProtocolInternal {
-    public var declarativeView: ControlView { self }
-    public lazy var properties = Properties<ControlView>()
+    public var declarativeView: UControlView { self }
+    public lazy var properties = Properties<UControlView>()
     lazy var _properties = PropertiesInternal()
     
     @Ultra.State public var height: CGFloat = 0
