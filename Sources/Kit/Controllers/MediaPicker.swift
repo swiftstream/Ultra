@@ -217,7 +217,7 @@ extension MediaPicker: UIImagePickerControllerDelegate {
     public func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey : Any]) {
         infoHandler(info)
         if let mediaType = info[.mediaType] as? String,
-           ["movie", "video"].contains { mediaType.contains($0) },
+           ["movie", "video"].contains(where: { mediaType.contains($0) }),
            let videoURL = info[UIImagePickerController.InfoKey.mediaURL] as? URL {
             videoHandler(videoURL)
         }
