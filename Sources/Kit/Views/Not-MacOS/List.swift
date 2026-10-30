@@ -60,9 +60,9 @@ public class UList: UView, UITableViewDataSource {
     func process(_ item: BodyBuilderItemable, sectionIndex: Int = 0) {
         let item = item.bodyBuilderItem
         switch item {
-        case .single(let view):
+        case .single(_):
             items.append(.init(item))
-        case .multiple(let views):
+        case .multiple(_):
             items.append(.init(item))
         case .forEach(let fr):
             let direction = fr.axis ?? .vertical
