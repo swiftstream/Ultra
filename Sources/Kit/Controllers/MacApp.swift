@@ -84,7 +84,7 @@ open class App: NSApplication, NSApplicationDelegate {
             if event.modifierFlags.contains(.command)  && NSEvent.ModifierFlags.deviceIndependentFlagsMask.contains(.command) {
                 if event.modifierFlags.contains(.shift) && NSEvent.ModifierFlags.deviceIndependentFlagsMask.contains(.shift) {
                     if event.charactersIgnoringModifiers == "Z" {
-                        if NSApp.sendAction(Selector("redo:"), to:nil, from:self) { return }
+                        if NSApp.sendAction(NSSelectorFromString("redo:"), to:nil, from:self) { return }
                     }
                 }
                 guard let key = event.charactersIgnoringModifiers else { return super.sendEvent(event) }
@@ -96,7 +96,7 @@ open class App: NSApplication, NSApplicationDelegate {
                 case "v":
                     if NSApp.sendAction(#selector(NSText.paste(_:)), to:nil, from:self) { return }
                 case "z":
-                    if NSApp.sendAction(Selector("undo:"), to:nil, from:self) { return }
+                    if NSApp.sendAction(NSSelectorFromString("undo:"), to:nil, from:self) { return }
                 case "a":
                     if NSApp.sendAction(#selector(NSText.selectAll(_:)), to:nil, from:self) { return }
                 default:
