@@ -3,9 +3,9 @@
 import UIKit
 
 class TextViewDelegate: NSObject, UITextViewDelegate {
-    let textView: TextView
+    let textView: UTextView
     
-    init (_ textView: TextView) {
+    init (_ textView: UTextView) {
         self.textView = textView
     }
     
