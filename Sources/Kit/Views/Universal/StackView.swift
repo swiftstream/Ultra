@@ -273,7 +273,7 @@ extension Array where Element == BodyBuilderItemable {
     #if os(macOS)
     @MainActor
     fileprivate func flatten(_ orientation: NSUserInterfaceLayoutOrientation) -> BaseView {
-        let stackView = StackView().orientation(orientation)
+        let stackView = UStackView().orientation(orientation)
         forEach { stackView.add(item: $0) }
         return stackView
     }
