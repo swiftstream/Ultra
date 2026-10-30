@@ -118,7 +118,7 @@ open class UButton: UIButton, AnyDeclarativeProtocol, DeclarativeProtocolInterna
     func _setup() {
         translatesAutoresizingMaskIntoConstraints = false
         if #available(iOS 17.0, *) {
-            registerForTraitChanges([UITraitUserInterfaceStyle.self]) { [weak self] (self: Self?, previousTraitCollection) in
+            registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: Self?, previousTraitCollection) in
                 guard let self else { return }
                 self.properties.traitCollectionDidChangeHandlers.values.forEach { $0(self.traitCollection) }
             }

@@ -121,7 +121,7 @@ open class UImage: UIImageView, AnyDeclarativeProtocol, DeclarativeProtocolInter
         translatesAutoresizingMaskIntoConstraints = false
         clipsToBounds = true
         if #available(iOS 17.0, *) {
-            registerForTraitChanges([UITraitUserInterfaceStyle.self]) { [weak self] (self: Self?, previousTraitCollection) in
+            registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: Self?, previousTraitCollection) in
                 guard let self else { return }
                 self.properties.traitCollectionDidChangeHandlers.values.forEach { $0(self.traitCollection) }
             }
