@@ -207,13 +207,13 @@ open class UView: BaseView, UIViewable, AnyDeclarativeProtocol, DeclarativeProto
             scrollLastDeltaPoint = scrollBeganPoint ?? .zero
             _touchPanHandler?(.began, .zero, .zero)
         case .changed:
-            if let scrollBeganPoint = scrollBeganPoint {
+            if let _ = scrollBeganPoint {
                 scrollLastDeltaPoint.x += event.scrollingDeltaX
                 scrollLastDeltaPoint.y += event.scrollingDeltaY
                 _touchPanHandler?(.changed, scrollLastDeltaPoint, .init(x: event.deltaX, y: event.deltaY))
             }
         case .ended:
-            if let scrollBeganPoint = scrollBeganPoint {
+            if let _ = scrollBeganPoint {
                 scrollLastDeltaPoint.x += event.scrollingDeltaX
                 scrollLastDeltaPoint.y += event.scrollingDeltaY
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.01) { [weak self] in
@@ -224,7 +224,7 @@ open class UView: BaseView, UIViewable, AnyDeclarativeProtocol, DeclarativeProto
                 }
             }
         case .cancelled:
-            if let scrollBeganPoint = scrollBeganPoint {
+            if let _ = scrollBeganPoint {
                 _touchPanHandler?(.cancelled, .zero, .zero)
                 self.scrollBeganPoint = nil
             }
@@ -233,7 +233,7 @@ open class UView: BaseView, UIViewable, AnyDeclarativeProtocol, DeclarativeProto
         case .stationary:
             break
         default:
-            if let scrollBeganPoint = scrollBeganPoint {
+            if let _ = scrollBeganPoint {
                 print(event)
                 scrollLastDeltaPoint.x += event.scrollingDeltaX
                 scrollLastDeltaPoint.y += event.scrollingDeltaY

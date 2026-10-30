@@ -713,7 +713,7 @@ open class UTextField: NSTextField, AnyDeclarativeProtocol, DeclarativeProtocolI
     
     public func `return`() {
         _innerDelegate.action()
-        _innerDelegate.newLineHandler?()
+        _ = _innerDelegate.newLineHandler?()
     }
 }
 

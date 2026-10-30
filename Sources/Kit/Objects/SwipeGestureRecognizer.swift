@@ -87,22 +87,22 @@ public class USwipeGestureRecognizer: NSGestureRecognizer {
     
     func happenedLeft() {
         guard direction == .left, let action = action else { return }
-        target?.perform(action, with: self)
+        _ = target?.perform(action, with: self)
     }
     
     func happenedRight() {
         guard direction == .right, let action = action else { return }
-        target?.perform(action, with: self)
+        _ = target?.perform(action, with: self)
     }
     
     func happenedUp() {
         guard direction == .up, let action = action else { return }
-        target?.perform(action, with: self)
+        _ = target?.perform(action, with: self)
     }
     
     func happenedDown() {
         guard direction == .down, let action = action else { return }
-        target?.perform(action, with: self)
+        _ = target?.perform(action, with: self)
     }
     
     public override func touchesEnded(with event: NSEvent) {
