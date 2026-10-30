@@ -537,7 +537,7 @@ final class StateRuntimeTests: XCTestCase {
 
             weakOwner = owner
 
-            host?.subviews {
+            _ = host?.subviews {
                 owner!
             }
 
