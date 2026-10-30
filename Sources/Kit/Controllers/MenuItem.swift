@@ -59,12 +59,12 @@ public class MenuItem {
     }
     
     public init (@MenuBuilder content: @escaping MenuBuilder.Block) {
-        submenu(content: content)
+        _ = submenu(content: content)
     }
     
     public func submenu(@MenuBuilder content: @escaping MenuBuilder.Block) -> Self {
         let menu = Menu()
-        menu.title(item.title)
+        _ = menu.title(item.title)
         item.submenu = menu.menu
         menu.parseMenuBuilder(content().menuBuilderContent)
         return self

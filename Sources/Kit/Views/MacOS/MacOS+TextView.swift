@@ -56,11 +56,11 @@ open class UTextView: NSScrollView,
     // MARK: - Editing Callbacks
 
     public typealias SimpleHandler = () -> Void
-    public typealias SimpleHandlerText = (TextView) -> Void
+    public typealias SimpleHandlerText = (UTextView) -> Void
     public typealias BoolHandler = () -> Bool
-    public typealias BoolHandlerText = (TextView) -> Bool
+    public typealias BoolHandlerText = (UTextView) -> Bool
     public typealias BoolHandlerTextRangeString =
-        (TextView, NSRange, String) -> Bool
+        (UTextView, NSRange, String) -> Bool
     public typealias BoolHandlerRangeString =
         (NSRange, String) -> Bool
 

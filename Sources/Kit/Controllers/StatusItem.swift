@@ -84,9 +84,9 @@ public class StatusItem: AppBuilderContent {
     }
     
     public func title(_ state: UState<String>) -> Self {
-        title(state.wrappedValue)
+        _ = title(state.wrappedValue)
         state.listen { [weak self] in
-            self?.title($0)
+            _ = self?.title($0)
         }
         .hold(in: stateBindingHolder)
         return self
@@ -98,9 +98,9 @@ public class StatusItem: AppBuilderContent {
     }
     
     public func attributedTitle(_ state: UState<NSAttributedString>) -> Self {
-        self.attributedTitle(state.wrappedValue)
+        _ = self.attributedTitle(state.wrappedValue)
         state.listen { [weak self] in
-            self?.attributedTitle($0)
+            _ = self?.attributedTitle($0)
         }
         .hold(in: stateBindingHolder)
         return self
@@ -112,9 +112,9 @@ public class StatusItem: AppBuilderContent {
     }
     
     public func image(_ state: UState<NSImage?>) -> Self {
-        image(state.wrappedValue)
+        _ = image(state.wrappedValue)
         state.listen { [weak self] in
-            self?.image($0)
+            _ = self?.image($0)
         }
         .hold(in: stateBindingHolder)
         return self
@@ -126,9 +126,9 @@ public class StatusItem: AppBuilderContent {
     }
     
     public func alternateImage(_ state: UState<NSImage?>) -> Self {
-        alternateImage(state.wrappedValue)
+        _ = alternateImage(state.wrappedValue)
         state.listen { [weak self] in
-            self?.alternateImage($0)
+            _ = self?.alternateImage($0)
         }
         .hold(in: stateBindingHolder)
         return self
@@ -140,9 +140,9 @@ public class StatusItem: AppBuilderContent {
     }
     
     public func enabled(_ state: UState<Bool>) -> Self {
-        self.enabled(state.wrappedValue)
+        _ = self.enabled(state.wrappedValue)
         state.listen { [weak self] in
-            self?.enabled($0)
+            _ = self?.enabled($0)
         }
         .hold(in: stateBindingHolder)
         return self
@@ -154,9 +154,9 @@ public class StatusItem: AppBuilderContent {
     }
     
     public func visible(_ state: UState<Bool>) -> Self {
-        self.visible(state.wrappedValue)
+        _ = self.visible(state.wrappedValue)
         state.listen { [weak self] in
-            self?.visible($0)
+            _ = self?.visible($0)
         }
         .hold(in: stateBindingHolder)
         return self
@@ -173,9 +173,9 @@ public class StatusItem: AppBuilderContent {
     }
     
     public func toolTip(_ state: UState<String>) -> Self {
-        toolTip(state.wrappedValue)
+        _ = toolTip(state.wrappedValue)
         state.listen { [weak self] in
-            self?.toolTip($0)
+            _ = self?.toolTip($0)
         }
         .hold(in: stateBindingHolder)
         return self

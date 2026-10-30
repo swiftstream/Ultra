@@ -201,12 +201,10 @@ extension NavigationController {
 // MARK: - Pop
 
 extension NavigationController {
-    @discardableResult
     public func popViewController() {
         popViewController(animated: true)
     }
 
-    @discardableResult
     @MainActor
     public func popViewController(animated: Bool) {
         guard let currentVC = viewControllers.popLast() else {

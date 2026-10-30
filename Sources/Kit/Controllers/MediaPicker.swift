@@ -10,7 +10,7 @@ import Foundation
 import UIKit
 
 @MainActor
-private var _picker: ImagePicker?
+private var _picker: MediaPicker?
 
 @available(*, deprecated, renamed: "MediaPicker")
 public typealias VideoPicker = MediaPicker
@@ -213,7 +213,7 @@ open class MediaPicker: NSObject {
     }
 }
 
-extension ImagePicker: UIImagePickerControllerDelegate {
+extension MediaPicker: UIImagePickerControllerDelegate {
     public func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey : Any]) {
         infoHandler(info)
         if let mediaType = info[.mediaType] as? String,
@@ -235,6 +235,6 @@ extension ImagePicker: UIImagePickerControllerDelegate {
     }
 }
 
-extension ImagePicker: UINavigationControllerDelegate {}
+extension MediaPicker: UINavigationControllerDelegate {}
 #endif
 #endif
