@@ -11,9 +11,9 @@ import AppKit
 
 extension NSView {
     func bringSubviewToFront(_ view: NSView) {
-            var theView = view
+            let theView = Unmanaged.passUnretained(view).toOpaque()
             self.sortSubviews({ viewA, viewB, rawPointer in
-                let view = rawPointer?.load(as: NSView.self)
+                let view = rawPointer.map { Unmanaged<NSView>.fromOpaque($0).takeUnretainedValue() }
                 switch view {
                 case viewA:
                     return .orderedDescending
@@ -22,7 +22,7 @@ extension NSView {
                 default:
                     return .orderedSame
                 }
-            }, context: &theView)
+            }, context: theView)
     }
 }
 #endif
