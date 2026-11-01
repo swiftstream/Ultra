@@ -14,9 +14,11 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
     public static override var shared: BaseApp { super.shared as! BaseApp }
     public static var mainScene: MainScene { shared.mainScene }
     
+    #if os(iOS)
     @UState public var deviceOrientation = UIDevice.current.orientation
     @UState public var deviceBatteryLevel = UIDevice.current.batteryLevel
     @UState public var deviceBatteryState = UIDevice.current.batteryState
+    #endif
     @UState public var deviceProximityState = UIDevice.current.proximityState
     
     @UState public var pushAuthorizationStatus: PushNotificationsAuthorizationStatus = .notDetermined
@@ -38,7 +40,9 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
     var scenes: [_AnyScene] = []
     
     @AppBuilder open var body: AppBuilderContent { _AppContent(appBuilderContent: .none) }
+    #if os(iOS)
     var shortcuts: [Shortcut] = []
+    #endif
     
     private func parseAppBuilderItem(_ item: AppBuilderItem) {
         switch item {
@@ -48,14 +52,17 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
             mainScene = scene
         case .scene(let scene):
             scenes.append(scene)
+        #if os(iOS)
         case .shortcuts(let v):
             shortcuts.append(contentsOf: v.shortcuts)
             _setShourtcuts()
+        #endif
         case .items(let items): items.forEach { parseAppBuilderItem($0) }
         case .none: break
         }
     }
     
+    #if os(iOS)
     private func _setShourtcuts() {
         shortcutItems?.append(contentsOf: shortcuts.map { shortcut in
             shortcut._update = {
@@ -76,13 +83,16 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
             return shortcut.item
         })
     }
+    #endif
     
     // MARK: - UIApplicationDelegate
     
     public var window: UIWindow?
     
     public func application(_ application: UIApplication, willFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey : Any]? = nil) -> Bool {
+        #if os(iOS)
         shortcutItems = []
+        #endif
         parseAppBuilderItem(body.appBuilderContent)
         mainScene.initialize()
         if lifecycle?._willFinishLaunchingWithOptions?(launchOptions ?? [:]) == false {
@@ -93,6 +103,7 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
 
     public func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         UIApplication.shared.registerForRemoteNotifications()
+        #if os(iOS)
         NotificationCenter.default.addObserver(forName: UIDevice.orientationDidChangeNotification, object: nil, queue: .main) { _ in
             self.deviceOrientation = UIDevice.current.orientation
         }
@@ -102,6 +113,7 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
         NotificationCenter.default.addObserver(forName: UIDevice.batteryStateDidChangeNotification, object: nil, queue: .main) { _ in
             self.deviceBatteryState = UIDevice.current.batteryState
         }
+        #endif
         NotificationCenter.default.addObserver(forName: UIDevice.proximityStateDidChangeNotification, object: nil, queue: .main) { _ in
             self.deviceProximityState = UIDevice.current.proximityState
         }
@@ -139,9 +151,11 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
         lifecycle?._openURLWithOptions?(url, options) ?? true
     }
     
+    #if os(iOS)
     public func application(_ app: UIApplication, open url: URL, sourceApplication: String?, annotation: Any) -> Bool {
         lifecycle?._openURLSourceAppAnnotation?(url, sourceApplication, annotation) ?? true
     }
+    #endif
     
     public func applicationDidReceiveMemoryWarning(_ application: UIApplication) {
         lifecycle?._didReceiveMemoryWarning?()
@@ -155,6 +169,7 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
         lifecycle?._significantTimeChange?()
     }
     
+    #if os(iOS)
     public func application(_ application: UIApplication, willChangeStatusBarOrientation newStatusBarOrientation: UIInterfaceOrientation, duration: TimeInterval) {
         lifecycle?._willChangeStatusBarOrientation?(newStatusBarOrientation, duration)
     }
@@ -174,6 +189,7 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
     public func application(_ application: UIApplication, didRegister notificationSettings: UIUserNotificationSettings) {
         lifecycle?._didRegisterNotificationSettings?(notificationSettings)
     }
+    #endif
     
     public func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         pushNotificationToken = deviceToken.reduce("") { $0 + .init(format: "%02X", $1) }
@@ -190,6 +206,7 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
         lifecycle?._didReceiveRemoteNotification?(userInfo)
     }
     
+    #if os(iOS)
     public func application(_ application: UIApplication, didReceive notification: UILocalNotification) {
         lifecycle?._didReceiveNotification?(notification)
     }
@@ -209,6 +226,7 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
     public func application(_ application: UIApplication, handleActionWithIdentifier identifier: String?, forRemoteNotification userInfo: [AnyHashable : Any], completionHandler: @escaping () -> Void) {
         lifecycle?._handleRemoteAction?(identifier, userInfo, completionHandler)
     }
+    #endif
     
     public func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable : Any], fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
         lifecycle?._didReceiveRemoteNotificationWithCompletion?(userInfo, completionHandler)
@@ -219,11 +237,13 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
         lifecycle?._performFetch?(completionHandler)
     }
     
+    #if os(iOS)
     public func application(_ application: UIApplication, performActionFor shortcutItem: UIApplicationShortcutItem, completionHandler: @escaping (Bool) -> Void) {
         lifecycle?._performActionForShortcutItem?(shortcutItem, completionHandler)
         guard let shortcut = shortcuts.first(where: { $0.item.type == shortcutItem.type }) else { return }
         shortcut.action?(completionHandler)
     }
+    #endif
     
     public func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String, completionHandler: @escaping () -> Void) {
         lifecycle?._handleEventsForBackgroundURLSession?(identifier, completionHandler)
@@ -245,9 +265,11 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
         lifecycle?._protectedDataDidBecomeAvailable?()
     }
     
+    #if os(iOS)
     public func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
         lifecycle?._supportedInterfaceOrientations?(window) ?? .allButUpsideDown
     }
+    #endif
     
     public func application(_ application: UIApplication, shouldAllowExtensionPointIdentifier extensionPointIdentifier: UIApplication.ExtensionPointIdentifier) -> Bool {
         lifecycle?._shouldAllowExtensionPointIdentifier?(extensionPointIdentifier) ?? true
@@ -298,7 +320,7 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
     }
     
     private func refreshPushStates() {
-        if #available(iOS 10.0, *) {
+        if #available(iOS 10.0, tvOS 10.0, *) {
             UNUserNotificationCenter.current().getNotificationSettings { settings in
                 let status = settings.authorizationStatus.status
                 DispatchQueue.main.async {
@@ -306,7 +328,9 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
                 }
             }
         } else {
+            #if os(iOS)
             self.pushAuthorizationStatus = UIApplication.shared.currentUserNotificationSettings?.types.isEmpty == false ? .authorized : .notDetermined
+            #endif
         }
     }
     
@@ -323,8 +347,12 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
         NSLog("options.sourceApplication: \(String(describing: options.sourceApplication))")
         NSLog("options.handoffUserActivityType: \(String(describing: options.handoffUserActivityType))")
         NSLog("options.userActivities: \(options.userActivities)")
+        #if os(iOS)
         NSLog("options.notificationResponse: \(String(describing: options.notificationResponse))")
+        #endif
+        #if os(iOS)
         NSLog("options.shortcutItem: \(String(describing: options.shortcutItem))")
+        #endif
         let config = UISceneConfiguration(name: nil, sessionRole: UISceneSession.Role.windowApplication)
         config.delegateClass = Ultra._SceneDelegate.self
         config.sceneClass = Ultra._Scene.self
@@ -351,7 +379,7 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
     }
     
     public static func requestPushNotificationsAuthorization(_ options: [PushNotificationOption]) {
-        if #available(iOS 10.0, *) {
+        if #available(iOS 10.0, tvOS 10.0, *) {
             UNUserNotificationCenter.current().requestAuthorization(options: options.unOption) { granted,_ in
                 guard granted else {
                     BaseApp.shared.refreshPushStates()
@@ -360,8 +388,10 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
                 DispatchQueue.main.async(execute: UIApplication.shared.registerForRemoteNotifications)
             }
         } else {
+            #if os(iOS)
             UIApplication.shared.registerUserNotificationSettings(options.oldSettings)
             UIApplication.shared.registerForRemoteNotifications()
+            #endif
         }
     }
     

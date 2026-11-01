@@ -56,7 +56,7 @@ open class UToggle: UISwitch, AnyDeclarativeProtocol, DeclarativeProtocolInterna
     func setup() {
         translatesAutoresizingMaskIntoConstraints = false
         addTarget(self, action: #selector(changed), for: .valueChanged)
-        if #available(iOS 17.0, *) {
+        if #available(iOS 17.0, tvOS 17.0, *) {
             registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: Self?, previousTraitCollection) in
                 guard let self else { return }
                 self.properties.traitCollectionDidChangeHandlers.values.forEach { $0(self.traitCollection) }

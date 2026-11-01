@@ -23,32 +23,42 @@ public protocol LifecycleBuilderProtocol: AnyObject, AppBuilderContent {
     func willEnterForeground(_ handler: @escaping () -> Void) -> Self
     func openURL(_ handler: @escaping (_ url: URL) -> Bool) -> Self
     func openURL(_ handler: @escaping (_ url: URL, _ options: [UIApplication.OpenURLOptionsKey : Any]) -> Bool) -> Self
+    #if os(iOS)
     func openURL(_ handler: @escaping (_ url: URL, _ sourceApplication: String?, _ annotation: Any) -> Bool) -> Self
+    #endif
     func didReceiveMemoryWarning(_ handler: @escaping () -> Void) -> Self
     func willTerminate(_ handler: @escaping () -> Void) -> Self
     func significantTimeChange(_ handler: @escaping () -> Void) -> Self
+    #if os(iOS)
     func willChangeStatusBarOrientation(_ handler: @escaping (_ newOrientation: UIInterfaceOrientation, _ duration: TimeInterval) -> Void) -> Self
     func didChangeStatusBarOrientation(_ handler: @escaping (_ oldOrientation: UIInterfaceOrientation) -> Void) -> Self
     func willChangeStatusBarFrame(_ handler: @escaping (_ newFrame: CGRect) -> Void) -> Self
     func didChangeStatusBarFrame(_ handler: @escaping (_ oldFrame: CGRect) -> Void) -> Self
     func didRegisterNotificationSettings(_ handler: @escaping (_ notificationSettings: UIUserNotificationSettings) -> Void) -> Self
+    #endif
     func didRegisterForRemoteNotificationsWithDeviceToken(_ handler: @escaping (_ deviceToken: Data) -> Void) -> Self
     func didFailToRegisterForRemoteNotifications(_ handler: @escaping (_ error: Error) -> Void) -> Self
     func didReceiveRemoteNotification(_ handler: @escaping (_ userInfo: [AnyHashable : Any]) -> Void) -> Self
+    #if os(iOS)
     func didReceiveNotification(_ handler: @escaping (_ notification: UILocalNotification) -> Void) -> Self
     func handleLocalActionWithResponseInfo(_ handler: @escaping (_ identifier: String?, _ notification: UILocalNotification, _ responseInfo: [AnyHashable : Any], _ completionHandler: @escaping () -> Void) -> Void) -> Self
     func handleLocalAction(_ handler: @escaping (_ identifier: String?, _ notification: UILocalNotification, _ completionHandler: @escaping () -> Void) -> Void) -> Self
     func handleRemoteActionWithResponseInfo(_ handler: @escaping (_ identifier: String?, _ remoteNotification: [AnyHashable : Any], _ responseInfo: [AnyHashable : Any], _ completionHandler: @escaping () -> Void) -> Void) -> Self
     func handleRemoteAction(_ handler: @escaping (_ identifier: String?, _ remoteNotification: [AnyHashable : Any], _ completionHandler: @escaping () -> Void) -> Void) -> Self
+    #endif
     func didReceiveRemoteNotification(_ handler: @escaping (_ userInfo: [AnyHashable : Any], _ completionHandler: (UIBackgroundFetchResult) -> Void) -> Void) -> Self
     func performFetch(_ handler: @escaping (_ completionHandler: @escaping (UIBackgroundFetchResult) -> Void) -> Void) -> Self
+    #if os(iOS)
     func performActionForShortcutItem(_ handler: @escaping (_ shortcutItem: UIApplicationShortcutItem, _ completionHandler: @escaping (Bool) -> Void) -> Void) -> Self
+    #endif
     func handleEventsForBackgroundURLSession(_ handler: @escaping (_ identifier: String, _ completionHandler: @escaping () -> Void) -> Void) -> Self
     func handleWatchKitExtensionRequest(_ handler: @escaping (_ userInfo: [AnyHashable : Any], _ reply: @escaping ([AnyHashable : Any]?) -> Void) -> Void) -> Self
     func shouldRequestHealthAuthorization(_ handler: @escaping () -> Void) -> Self
     func protectedDataWillBecomeUnavailable(_ handler: @escaping () -> Void) -> Self
     func protectedDataDidBecomeAvailable(_ handler: @escaping () -> Void) -> Self
+    #if os(iOS)
     func supportedInterfaceOrientations(_ handler: @escaping (_ window: UIWindow?) -> UIInterfaceOrientationMask) -> Self
+    #endif
     func shouldAllowExtensionPointIdentifier(_ handler: @escaping (_ extensionPointIdentifier: UIApplication.ExtensionPointIdentifier) -> Bool) -> Self
     func viewControllerWithRestorationIdentifierPath(_ handler: @escaping (_ identifierComponents: [String], _ coder: NSCoder) -> UIViewController?) -> Self
     func shouldSaveSecureApplicationState(_ handler: @escaping (_ coder: NSCoder) -> Bool) -> Self
@@ -74,32 +84,42 @@ protocol _LifecycleBuilderProtocol: LifecycleBuilderProtocol {
     var _didEnterBackground: (() -> Void)? { get set }
     var _willEnterForeground: (() -> Void)? { get set }
     var _openURLWithOptions: ((URL, [UIApplication.OpenURLOptionsKey : Any]) -> Bool)? { get set }
+    #if os(iOS)
     var _openURLSourceAppAnnotation: ((URL, String?, Any) -> Bool)? { get set }
+    #endif
     var _didReceiveMemoryWarning: (() -> Void)? { get set }
     var _willTerminate: (() -> Void)? { get set }
     var _significantTimeChange: (() -> Void)? { get set }
+    #if os(iOS)
     var _willChangeStatusBarOrientation: ((UIInterfaceOrientation, TimeInterval) -> Void)? { get set }
     var _didChangeStatusBarOrientation: ((UIInterfaceOrientation) -> Void)? { get set }
     var _willChangeStatusBarFrame: ((CGRect) -> Void)? { get set }
     var _didChangeStatusBarFrame: ((CGRect) -> Void)? { get set }
     var _didRegisterNotificationSettings: ((UIUserNotificationSettings) -> Void)? { get set }
+    #endif
     var _didRegisterForRemoteNotificationsWithDeviceToken: ((Data) -> Void)? { get set }
     var _didFailToRegisterForRemoteNotifications: ((Error) -> Void)? { get set }
     var _didReceiveRemoteNotification: (([AnyHashable : Any]) -> Void)? { get set }
+    #if os(iOS)
     var _didReceiveNotification: ((UILocalNotification) -> Void)? { get set }
     var _handleLocalActionWithResponseInfo: ((String?, UILocalNotification, [AnyHashable : Any], @escaping () -> Void) -> Void)? { get set }
     var _handleLocalAction: ((String?, UILocalNotification, @escaping () -> Void) -> Void)? { get set }
     var _handleRemoteActionWithResponseInfo: ((String?, [AnyHashable : Any], [AnyHashable : Any], @escaping () -> Void) -> Void)? { get set }
     var _handleRemoteAction: ((String?, [AnyHashable : Any], @escaping () -> Void) -> Void)? { get set }
+    #endif
     var _didReceiveRemoteNotificationWithCompletion: (([AnyHashable : Any], @escaping (UIBackgroundFetchResult) -> Void) -> Void)? { get set }
     var _performFetch: ((@escaping (UIBackgroundFetchResult) -> Void) -> Void)? { get set }
+    #if os(iOS)
     var _performActionForShortcutItem: ((UIApplicationShortcutItem, @escaping (Bool) -> Void) -> Void)? { get set }
+    #endif
     var _handleEventsForBackgroundURLSession: ((String, @escaping () -> Void) -> Void)? { get set }
     var _handleWatchKitExtensionRequest: (([AnyHashable : Any], @escaping ([AnyHashable : Any]?) -> Void) -> Void)? { get set }
     var _shouldRequestHealthAuthorization: (() -> Void)? { get set }
     var _protectedDataWillBecomeUnavailable: (() -> Void)? { get set }
     var _protectedDataDidBecomeAvailable: (() -> Void)? { get set }
+    #if os(iOS)
     var _supportedInterfaceOrientations: ((UIWindow?) -> UIInterfaceOrientationMask)? { get set }
+    #endif
     var _shouldAllowExtensionPointIdentifier: ((UIApplication.ExtensionPointIdentifier) -> Bool)? { get set }
     var _viewControllerWithRestorationIdentifierPath: (([String], NSCoder) -> UIViewController?)? { get set }
     var _shouldSaveSecureApplicationState: ((NSCoder) -> Bool)? { get set }
@@ -178,12 +198,14 @@ class LifecycleBuilder: _LifecycleBuilderProtocol {
         return self
     }
     
+    #if os(iOS)
     var _openURLSourceAppAnnotation: ((URL, String?, Any) -> Bool)?
     
     func openURL(_ handler: @escaping (_ url: URL, _ sourceApplication: String?, _ annotation: Any) -> Bool) -> Self {
         _openURLSourceAppAnnotation = handler
         return self
     }
+    #endif
 
     var _didReceiveMemoryWarning: (() -> Void)?
         
@@ -206,6 +228,7 @@ class LifecycleBuilder: _LifecycleBuilderProtocol {
         return self
     }
     
+    #if os(iOS)
     var _willChangeStatusBarOrientation: ((UIInterfaceOrientation, TimeInterval) -> Void)?
         
     public func willChangeStatusBarOrientation(_ handler: @escaping (_ newOrientation: UIInterfaceOrientation, _ duration: TimeInterval) -> Void) -> Self {
@@ -240,6 +263,7 @@ class LifecycleBuilder: _LifecycleBuilderProtocol {
         _didRegisterNotificationSettings = handler
         return self
     }
+    #endif
 
     var _didRegisterForRemoteNotificationsWithDeviceToken: ((Data) -> Void)?
         
@@ -262,6 +286,7 @@ class LifecycleBuilder: _LifecycleBuilderProtocol {
         return self
     }
 
+    #if os(iOS)
     var _didReceiveNotification: ((UILocalNotification) -> Void)?
         
     public func didReceiveNotification(_ handler: @escaping (_ notification: UILocalNotification) -> Void) -> Self {
@@ -296,6 +321,7 @@ class LifecycleBuilder: _LifecycleBuilderProtocol {
         _handleRemoteAction = handler
         return self
     }
+    #endif
     
     var _didReceiveRemoteNotificationWithCompletion: (([AnyHashable : Any], @escaping (UIBackgroundFetchResult) -> Void) -> Void)?
         
@@ -311,12 +337,14 @@ class LifecycleBuilder: _LifecycleBuilderProtocol {
         return self
     }
 
+    #if os(iOS)
     var _performActionForShortcutItem: ((UIApplicationShortcutItem, @escaping (Bool) -> Void) -> Void)?
         
     public func performActionForShortcutItem(_ handler: @escaping (_ shortcutItem: UIApplicationShortcutItem, _ completionHandler: @escaping (Bool) -> Void) -> Void) -> Self {
         _performActionForShortcutItem = handler
         return self
     }
+    #endif
 
     var _handleEventsForBackgroundURLSession: ((String, @escaping () -> Void) -> Void)?
         
@@ -361,12 +389,14 @@ class LifecycleBuilder: _LifecycleBuilderProtocol {
         return self
     }
     
+    #if os(iOS)
     var _supportedInterfaceOrientations: ((UIWindow?) -> UIInterfaceOrientationMask)?
         
     public func supportedInterfaceOrientations(_ handler: @escaping (_ window: UIWindow?) -> UIInterfaceOrientationMask) -> Self {
         _supportedInterfaceOrientations = handler
         return self
     }
+    #endif
 
     var _shouldAllowExtensionPointIdentifier: ((UIApplication.ExtensionPointIdentifier) -> Bool)?
         

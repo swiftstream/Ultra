@@ -24,11 +24,13 @@ class _SceneDelegate: UIResponder, UIWindowSceneDelegate {
         BaseApp.shared.mainScene._windowRetriever = { [weak self] in
             self?.window ?? UIWindow()
         }
+        #if os(iOS)
         if let shortcutItem = connectionOptions.shortcutItem {
             BaseApp.shared.shortcuts
                 .first { $0.item.type == shortcutItem.type }?
                 .action? { _ in }
         }
+        #endif
         BaseApp.shared.mainScene._onConnect?(window)
     }
 
@@ -61,11 +63,13 @@ class _SceneDelegate: UIResponder, UIWindowSceneDelegate {
         // to restore the scene back to its current state.
     }
     
+    #if os(iOS)
     func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem, completionHandler: @escaping (Bool) -> Void) {
         BaseApp.shared.shortcuts
             .first { $0.item.type == shortcutItem.type }?
             .action?(completionHandler)
     }
+    #endif
 }
 #endif
 #endif

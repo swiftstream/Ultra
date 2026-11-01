@@ -16,7 +16,7 @@ public enum PushNotificationOption {
     // iOS13+
     case announcement
     
-    @available(iOS 10.0, *)
+    @available(iOS 10.0, tvOS 10.0, *)
     var unOption: UNAuthorizationOptions? {
         switch self {
         case .badge: return .badge
@@ -39,13 +39,16 @@ public enum PushNotificationOption {
             }
             return nil
         case .announcement:
+            #if os(iOS)
             if #available(iOS 13.0, *) {
                 return .announcement
             }
+            #endif
             return nil
         }
     }
     
+    #if os(iOS)
     var oldType: UIUserNotificationType? {
         switch self {
         case .badge: return .badge
@@ -58,17 +61,20 @@ public enum PushNotificationOption {
         case .announcement: return nil
         }
     }
+    #endif
 }
 
 extension Array where Element == PushNotificationOption {
-    @available(iOS 10.0, *)
+    @available(iOS 10.0, tvOS 10.0, *)
     var unOption: UNAuthorizationOptions {
         .init(compactMap { $0.unOption })
     }
     
+    #if os(iOS)
     var oldSettings: UIUserNotificationSettings {
         .init(types: .init(compactMap { $0.oldType }), categories: nil)
     }
+    #endif
 }
 #endif
 #endif

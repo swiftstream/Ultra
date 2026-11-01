@@ -6,7 +6,7 @@
 //  Created by Mihael Isaev on 11.09.2020.
 //
 
-#if !os(macOS)
+#if os(iOS)
 import UIKit
 
 extension BaseApp {

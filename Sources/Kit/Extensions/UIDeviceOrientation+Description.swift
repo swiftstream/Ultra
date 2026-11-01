@@ -6,7 +6,7 @@
 //  Created by Mihael Isaev on 09.09.2020.
 //
 
-#if !os(macOS)
+#if os(iOS)
 import UIKit
 
 extension UIDeviceOrientation: @retroactive CustomStringConvertible {

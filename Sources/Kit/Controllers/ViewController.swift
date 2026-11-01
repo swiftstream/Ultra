@@ -539,7 +539,9 @@ open class ViewController: BaseViewController {
     
     open override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
+        #if os(iOS)
         setNeedsStatusBarAppearanceUpdate()
+        #endif
     }
     
     @State public var isLandscape = false

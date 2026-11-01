@@ -19,7 +19,9 @@ public enum AppBuilderItem {
     case lifecycle(LifecycleBuilderProtocol)
     case mainScene(BaseApp.MainScene)
     case scene(BaseApp.Scene)
+    #if os(iOS)
     case shortcuts(BaseApp.Shortcuts)
+    #endif
     case items([AppBuilderItem])
 }
 

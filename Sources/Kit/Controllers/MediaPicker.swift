@@ -5,7 +5,7 @@
 //
 //  Created by Mihael Isaev on 01.11.2020.
 //
-#if !os(macOS)
+#if os(iOS)
 import Foundation
 import UIKit
 
