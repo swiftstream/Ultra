@@ -71,6 +71,7 @@ extension Array where Element == PushNotificationOption {
     }
     
     #if os(iOS)
+    @MainActor
     var oldSettings: UIUserNotificationSettings {
         .init(types: .init(compactMap { $0.oldType }), categories: nil)
     }

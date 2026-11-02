@@ -40,6 +40,7 @@ class _GestureTracker: StatesHolder {
         }
     }
     #else
+    @MainActor
     @objc func handle(_ gesture: UILongPressGestureRecognizer) {
         change?(gesture.state)
         switch gesture.state {

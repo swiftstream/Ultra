@@ -104,19 +104,40 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
     public func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         UIApplication.shared.registerForRemoteNotifications()
         #if os(iOS)
-        NotificationCenter.default.addObserver(forName: UIDevice.orientationDidChangeNotification, object: nil, queue: .main) { _ in
-            self.deviceOrientation = UIDevice.current.orientation
+        if #available(iOS 13.0, *) {
+            NotificationCenter.default.addObserver(forName: UIDevice.orientationDidChangeNotification, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated {
+                    self.deviceOrientation = UIDevice.current.orientation
+                }
+            }
+            NotificationCenter.default.addObserver(forName: UIDevice.batteryLevelDidChangeNotification, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated {
+                    self.deviceBatteryLevel = UIDevice.current.batteryLevel
+                }
+            }
+            NotificationCenter.default.addObserver(forName: UIDevice.batteryStateDidChangeNotification, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated {
+                    self.deviceBatteryState = UIDevice.current.batteryState
+                }
+            }
+            NotificationCenter.default.addObserver(forName: UIDevice.proximityStateDidChangeNotification, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated {
+                    self.deviceProximityState = UIDevice.current.proximityState
+                }
+            }
+        } else {
+            NotificationCenter.default.addObserver(self, selector: #selector(_w20DeviceOrientationDidChange(_:)), name: UIDevice.orientationDidChangeNotification, object: nil)
+            NotificationCenter.default.addObserver(self, selector: #selector(_w20DeviceBatteryLevelDidChange(_:)), name: UIDevice.batteryLevelDidChangeNotification, object: nil)
+            NotificationCenter.default.addObserver(self, selector: #selector(_w20DeviceBatteryStateDidChange(_:)), name: UIDevice.batteryStateDidChangeNotification, object: nil)
+            NotificationCenter.default.addObserver(self, selector: #selector(_w20DeviceProximityStateDidChange(_:)), name: UIDevice.proximityStateDidChangeNotification, object: nil)
         }
-        NotificationCenter.default.addObserver(forName: UIDevice.batteryLevelDidChangeNotification, object: nil, queue: .main) { _ in
-            self.deviceBatteryLevel = UIDevice.current.batteryLevel
-        }
-        NotificationCenter.default.addObserver(forName: UIDevice.batteryStateDidChangeNotification, object: nil, queue: .main) { _ in
-            self.deviceBatteryState = UIDevice.current.batteryState
+        #elseif os(tvOS)
+        NotificationCenter.default.addObserver(forName: UIDevice.proximityStateDidChangeNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                self.deviceProximityState = UIDevice.current.proximityState
+            }
         }
         #endif
-        NotificationCenter.default.addObserver(forName: UIDevice.proximityStateDidChangeNotification, object: nil, queue: .main) { _ in
-            self.deviceProximityState = UIDevice.current.proximityState
-        }
         if lifecycle?._didFinishLaunchingWithOptions?(launchOptions ?? [:]) == false {
             return false
         }
@@ -127,6 +148,28 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
         }
         return true
     }
+
+    #if os(iOS)
+    @MainActor
+    @objc private func _w20DeviceOrientationDidChange(_ notification: NSNotification) {
+        deviceOrientation = UIDevice.current.orientation
+    }
+
+    @MainActor
+    @objc private func _w20DeviceBatteryLevelDidChange(_ notification: NSNotification) {
+        deviceBatteryLevel = UIDevice.current.batteryLevel
+    }
+
+    @MainActor
+    @objc private func _w20DeviceBatteryStateDidChange(_ notification: NSNotification) {
+        deviceBatteryState = UIDevice.current.batteryState
+    }
+
+    @MainActor
+    @objc private func _w20DeviceProximityStateDidChange(_ notification: NSNotification) {
+        deviceProximityState = UIDevice.current.proximityState
+    }
+    #endif
     
     public func applicationDidBecomeActive(_ application: UIApplication) {
         lifecycle?._didBecomeActive?()
@@ -319,14 +362,18 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
         lifecycle?._didUpdateUserActivity?(userActivity)
     }
     
+    private nonisolated static func _refreshPushStatesFromUserNotifications() {
+        UNUserNotificationCenter.current().getNotificationSettings { settings in
+            let status = settings.authorizationStatus.status
+            DispatchQueue.main.async {
+                BaseApp.shared.pushAuthorizationStatus = status
+            }
+        }
+    }
+
     private func refreshPushStates() {
         if #available(iOS 10.0, tvOS 10.0, *) {
-            UNUserNotificationCenter.current().getNotificationSettings { settings in
-                let status = settings.authorizationStatus.status
-                DispatchQueue.main.async {
-                    self.pushAuthorizationStatus = status
-                }
-            }
+            Self._refreshPushStatesFromUserNotifications()
         } else {
             #if os(iOS)
             self.pushAuthorizationStatus = UIApplication.shared.currentUserNotificationSettings?.types.isEmpty == false ? .authorized : .notDetermined
@@ -382,10 +429,12 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
         if #available(iOS 10.0, tvOS 10.0, *) {
             UNUserNotificationCenter.current().requestAuthorization(options: options.unOption) { granted,_ in
                 guard granted else {
-                    BaseApp.shared.refreshPushStates()
+                    BaseApp._refreshPushStatesFromUserNotifications()
                     return
                 }
-                DispatchQueue.main.async(execute: UIApplication.shared.registerForRemoteNotifications)
+                DispatchQueue.main.async {
+                    UIApplication.shared.registerForRemoteNotifications()
+                }
             }
         } else {
             #if os(iOS)
