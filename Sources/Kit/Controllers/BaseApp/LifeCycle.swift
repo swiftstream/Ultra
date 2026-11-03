@@ -34,14 +34,18 @@ public protocol LifecycleBuilderProtocol: AnyObject, AppBuilderContent {
     func didChangeStatusBarOrientation(_ handler: @escaping (_ oldOrientation: UIInterfaceOrientation) -> Void) -> Self
     func willChangeStatusBarFrame(_ handler: @escaping (_ newFrame: CGRect) -> Void) -> Self
     func didChangeStatusBarFrame(_ handler: @escaping (_ oldFrame: CGRect) -> Void) -> Self
+    @available(iOS, deprecated: 10.0, message: "Use UserNotifications APIs instead")
     func didRegisterNotificationSettings(_ handler: @escaping (_ notificationSettings: UIUserNotificationSettings) -> Void) -> Self
     #endif
     func didRegisterForRemoteNotificationsWithDeviceToken(_ handler: @escaping (_ deviceToken: Data) -> Void) -> Self
     func didFailToRegisterForRemoteNotifications(_ handler: @escaping (_ error: Error) -> Void) -> Self
     func didReceiveRemoteNotification(_ handler: @escaping (_ userInfo: [AnyHashable : Any]) -> Void) -> Self
     #if os(iOS)
+    @available(iOS, deprecated: 10.0, message: "Use UserNotifications APIs instead")
     func didReceiveNotification(_ handler: @escaping (_ notification: UILocalNotification) -> Void) -> Self
+    @available(iOS, deprecated: 10.0, message: "Use UserNotifications APIs instead")
     func handleLocalActionWithResponseInfo(_ handler: @escaping (_ identifier: String?, _ notification: UILocalNotification, _ responseInfo: [AnyHashable : Any], _ completionHandler: @escaping () -> Void) -> Void) -> Self
+    @available(iOS, deprecated: 10.0, message: "Use UserNotifications APIs instead")
     func handleLocalAction(_ handler: @escaping (_ identifier: String?, _ notification: UILocalNotification, _ completionHandler: @escaping () -> Void) -> Void) -> Self
     func handleRemoteActionWithResponseInfo(_ handler: @escaping (_ identifier: String?, _ remoteNotification: [AnyHashable : Any], _ responseInfo: [AnyHashable : Any], _ completionHandler: @escaping () -> Void) -> Void) -> Self
     func handleRemoteAction(_ handler: @escaping (_ identifier: String?, _ remoteNotification: [AnyHashable : Any], _ completionHandler: @escaping () -> Void) -> Void) -> Self
@@ -95,14 +99,18 @@ protocol _LifecycleBuilderProtocol: LifecycleBuilderProtocol {
     var _didChangeStatusBarOrientation: ((UIInterfaceOrientation) -> Void)? { get set }
     var _willChangeStatusBarFrame: ((CGRect) -> Void)? { get set }
     var _didChangeStatusBarFrame: ((CGRect) -> Void)? { get set }
+    @available(iOS, deprecated: 10.0, message: "Use UserNotifications APIs instead")
     var _didRegisterNotificationSettings: ((UIUserNotificationSettings) -> Void)? { get set }
     #endif
     var _didRegisterForRemoteNotificationsWithDeviceToken: ((Data) -> Void)? { get set }
     var _didFailToRegisterForRemoteNotifications: ((Error) -> Void)? { get set }
     var _didReceiveRemoteNotification: (([AnyHashable : Any]) -> Void)? { get set }
     #if os(iOS)
+    @available(iOS, deprecated: 10.0, message: "Use UserNotifications APIs instead")
     var _didReceiveNotification: ((UILocalNotification) -> Void)? { get set }
+    @available(iOS, deprecated: 10.0, message: "Use UserNotifications APIs instead")
     var _handleLocalActionWithResponseInfo: ((String?, UILocalNotification, [AnyHashable : Any], @escaping () -> Void) -> Void)? { get set }
+    @available(iOS, deprecated: 10.0, message: "Use UserNotifications APIs instead")
     var _handleLocalAction: ((String?, UILocalNotification, @escaping () -> Void) -> Void)? { get set }
     var _handleRemoteActionWithResponseInfo: ((String?, [AnyHashable : Any], [AnyHashable : Any], @escaping () -> Void) -> Void)? { get set }
     var _handleRemoteAction: ((String?, [AnyHashable : Any], @escaping () -> Void) -> Void)? { get set }
@@ -257,8 +265,10 @@ class LifecycleBuilder: _LifecycleBuilderProtocol {
         return self
     }
 
+    @available(iOS, deprecated: 10.0, message: "Use UserNotifications APIs instead")
     var _didRegisterNotificationSettings: ((UIUserNotificationSettings) -> Void)?
         
+    @available(iOS, deprecated: 10.0, message: "Use UserNotifications APIs instead")
     public func didRegisterNotificationSettings(_ handler: @escaping (_ notificationSettings: UIUserNotificationSettings) -> Void) -> Self {
         _didRegisterNotificationSettings = handler
         return self
@@ -287,22 +297,28 @@ class LifecycleBuilder: _LifecycleBuilderProtocol {
     }
 
     #if os(iOS)
+    @available(iOS, deprecated: 10.0, message: "Use UserNotifications APIs instead")
     var _didReceiveNotification: ((UILocalNotification) -> Void)?
         
+    @available(iOS, deprecated: 10.0, message: "Use UserNotifications APIs instead")
     public func didReceiveNotification(_ handler: @escaping (_ notification: UILocalNotification) -> Void) -> Self {
         _didReceiveNotification = handler
         return self
     }
     
+    @available(iOS, deprecated: 10.0, message: "Use UserNotifications APIs instead")
     var _handleLocalActionWithResponseInfo: ((String?, UILocalNotification, [AnyHashable : Any], @escaping () -> Void) -> Void)?
         
+    @available(iOS, deprecated: 10.0, message: "Use UserNotifications APIs instead")
     public func handleLocalActionWithResponseInfo(_ handler: @escaping (_ identifier: String?, _ notification: UILocalNotification, _ responseInfo: [AnyHashable : Any], _ completionHandler: @escaping () -> Void) -> Void) -> Self {
         _handleLocalActionWithResponseInfo = handler
         return self
     }
     
+    @available(iOS, deprecated: 10.0, message: "Use UserNotifications APIs instead")
     var _handleLocalAction: ((String?, UILocalNotification, @escaping () -> Void) -> Void)?
         
+    @available(iOS, deprecated: 10.0, message: "Use UserNotifications APIs instead")
     public func handleLocalAction(_ handler: @escaping (_ identifier: String?, _ notification: UILocalNotification, _ completionHandler: @escaping () -> Void) -> Void) -> Self {
         _handleLocalAction = handler
         return self

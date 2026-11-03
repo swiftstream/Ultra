@@ -229,6 +229,7 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
         lifecycle?._didChangeStatusBarFrame?(oldStatusBarFrame)
     }
     
+    @available(iOS, deprecated: 10.0, message: "Use UserNotifications APIs instead")
     public func application(_ application: UIApplication, didRegister notificationSettings: UIUserNotificationSettings) {
         lifecycle?._didRegisterNotificationSettings?(notificationSettings)
     }
@@ -250,14 +251,17 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
     }
     
     #if os(iOS)
+    @available(iOS, deprecated: 10.0, message: "Use UserNotifications APIs instead")
     public func application(_ application: UIApplication, didReceive notification: UILocalNotification) {
         lifecycle?._didReceiveNotification?(notification)
     }
     
+    @available(iOS, deprecated: 10.0, message: "Use UserNotifications APIs instead")
     public func application(_ application: UIApplication, handleActionWithIdentifier identifier: String?, for notification: UILocalNotification, withResponseInfo responseInfo: [AnyHashable : Any], completionHandler: @escaping () -> Void) {
         lifecycle?._handleLocalActionWithResponseInfo?(identifier, notification, responseInfo, completionHandler)
     }
     
+    @available(iOS, deprecated: 10.0, message: "Use UserNotifications APIs instead")
     public func application(_ application: UIApplication, handleActionWithIdentifier identifier: String?, for notification: UILocalNotification, completionHandler: @escaping () -> Void) {
         lifecycle?._handleLocalAction?(identifier, notification, completionHandler)
     }
@@ -426,21 +430,14 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
     }
     
     public static func requestPushNotificationsAuthorization(_ options: [PushNotificationOption]) {
-        if #available(iOS 10.0, tvOS 10.0, *) {
-            UNUserNotificationCenter.current().requestAuthorization(options: options.unOption) { granted,_ in
-                guard granted else {
-                    BaseApp._refreshPushStatesFromUserNotifications()
-                    return
-                }
-                DispatchQueue.main.async {
-                    UIApplication.shared.registerForRemoteNotifications()
-                }
+        UNUserNotificationCenter.current().requestAuthorization(options: options.unOption) { granted,_ in
+            guard granted else {
+                BaseApp._refreshPushStatesFromUserNotifications()
+                return
             }
-        } else {
-            #if os(iOS)
-            UIApplication.shared.registerUserNotificationSettings(options.oldSettings)
-            UIApplication.shared.registerForRemoteNotifications()
-            #endif
+            DispatchQueue.main.async {
+                UIApplication.shared.registerForRemoteNotifications()
+            }
         }
     }
     

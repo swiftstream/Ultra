@@ -48,20 +48,6 @@ public enum PushNotificationOption {
         }
     }
     
-    #if os(iOS)
-    var oldType: UIUserNotificationType? {
-        switch self {
-        case .badge: return .badge
-        case .sound: return .sound
-        case .alert: return .alert
-        case .carPlay: return nil
-        case .criticalAlert: return nil
-        case .providesAppNotificationSettings: return nil
-        case .provisional: return nil
-        case .announcement: return nil
-        }
-    }
-    #endif
 }
 
 extension Array where Element == PushNotificationOption {
@@ -70,12 +56,6 @@ extension Array where Element == PushNotificationOption {
         .init(compactMap { $0.unOption })
     }
     
-    #if os(iOS)
-    @MainActor
-    var oldSettings: UIUserNotificationSettings {
-        .init(types: .init(compactMap { $0.oldType }), categories: nil)
-    }
-    #endif
 }
 #endif
 #endif
