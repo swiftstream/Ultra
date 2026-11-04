@@ -138,6 +138,11 @@ private func _gtkTaggedHost(
 
 @MainActor
 extension UView: _LayoutConstraintHost {
+    private func _gtkSoloNativeOwner() -> UView {
+        guard _gtkNativeParent(of: self) != nil else { return self }
+        return (_layoutParentHost as? UView) ?? self
+    }
+
     var _layoutParentHost: (any _LayoutConstraintHost)? {
         guard let nativeParent = _gtkNativeParent(of: self) else {
             return nil
@@ -190,7 +195,7 @@ extension UView: _LayoutConstraintHost {
 
         switch intent.kind {
         case .solo:
-            parent = self
+            parent = _gtkSoloNativeOwner()
             switch intent.destination {
             case .noTarget:
                 source = nil
@@ -250,6 +255,7 @@ extension UView: _LayoutConstraintHost {
 
         _layoutNativeHandles[intent.replacementKey]?.remove()
         _layoutNativeHandles.removeValue(forKey: intent.replacementKey)
+        _layoutNativeOwnerTokens.removeValue(forKey: intent.replacementKey)
 
         do {
             let handle = try GTKConstraint.install(
@@ -264,6 +270,7 @@ extension UView: _LayoutConstraintHost {
                 strength: intent.strength.rawValue
             )
             _layoutNativeHandles[intent.replacementKey] = handle
+            _layoutNativeOwnerTokens[intent.replacementKey] = parent._layoutIdentityToken
             _layoutInstallStateListener(for: intent)
             _layoutLastMaterializationDiagnostic = nil
             return true
@@ -283,6 +290,7 @@ extension UView: _LayoutConstraintHost {
     func _layoutDisposeMaterialization(_ intent: _LayoutConstraintIntent) {
         _layoutStateListeners.removeValue(forKey: intent.id)?.cancel()
         _layoutNativeHandles.removeValue(forKey: intent.replacementKey)?.remove()
+        _layoutNativeOwnerTokens.removeValue(forKey: intent.replacementKey)
     }
 
     func _layoutNotifyHierarchyChanged() {
@@ -340,8 +348,24 @@ extension UView: _LayoutConstraintHost {
     private func _layoutRefreshSubtree() {
         _layoutContextDidChange()
         _layoutRetryConstraints()
+        _layoutReconcileSoloNativeOwnership()
         for child in children {
             (child as? UView)?._layoutRefreshSubtree()
+        }
+    }
+
+    private func _layoutReconcileSoloNativeOwnership() {
+        let expectedOwner = _gtkSoloNativeOwner()
+        for intent in _layoutConstraintStore.intents
+        where intent.lifecycle == .materialized && intent.kind == .solo {
+            let key = intent.replacementKey
+            let handleActive = _layoutNativeHandles[key]?.isActive ?? false
+            if handleActive,
+               _layoutNativeOwnerTokens[key] === expectedOwner._layoutIdentityToken {
+                continue
+            }
+            _layoutDisposeMaterialization(intent)
+            _ = _layoutTryMaterialize(intent, destination: _layoutResolveDestination(for: intent))
         }
     }
 

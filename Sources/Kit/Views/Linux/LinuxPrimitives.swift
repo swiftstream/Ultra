@@ -205,6 +205,7 @@ open class UView: GTKFreeView, DeclarativeProtocol {
     internal lazy var _layoutConstraintStore = _LayoutConstraintStore(host: self)
     internal var _layoutTag = 0
     nonisolated(unsafe) internal var _layoutNativeHandles: [_LayoutConstraintReplacementKey: GTKConstraintHandle] = [:]
+    nonisolated(unsafe) internal var _layoutNativeOwnerTokens: [_LayoutConstraintReplacementKey: _LayoutObjectIdentityToken] = [:]
     nonisolated(unsafe) internal var _layoutStateListeners: [UUID: StateListener] = [:]
     internal var _layoutLastMaterializationDiagnostic: _GTKLayoutMaterializationDiagnostic?
 
@@ -285,6 +286,7 @@ open class UView: GTKFreeView, DeclarativeProtocol {
         _layoutStateListeners.values.forEach { $0.cancel() }
         _layoutStateListeners.removeAll()
         _layoutNativeHandles.removeAll()
+        _layoutNativeOwnerTokens.removeAll()
         attachedRuntime = nil
     }
 }
