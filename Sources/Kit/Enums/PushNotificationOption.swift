@@ -41,7 +41,9 @@ public enum PushNotificationOption {
         case .announcement:
             #if os(iOS)
             if #available(iOS 13.0, *) {
-                return .announcement
+                if #unavailable(iOS 15.0) {
+                    return .announcement
+                }
             }
             #endif
             return nil
