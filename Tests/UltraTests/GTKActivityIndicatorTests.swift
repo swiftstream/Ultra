@@ -1163,7 +1163,7 @@ final class GTKActivityIndicatorTests: XCTestCase {
             (
                 "Package.swift",
                 activityIndicatorLaneRoot.appendingPathComponent("Package.swift"),
-                "ab596c610167aaa07ae98b1b64917f7c85246ea77032e08d8f3c4d7787ce00ba"
+                "77c5028c0682da5dcabd5aa9d36cee0ea16fc31cdbaad3a5aeea1e0d4bd65845"
             ),
             (
                 "Apple ActivityIndicator.swift",
