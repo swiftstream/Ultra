@@ -8,6 +8,9 @@ public typealias ULabel = UText
 /// aka `UILabel`
 open class UText: UILabel, AnyDeclarativeProtocol, DeclarativeProtocolInternal {
     public var declarativeView: UText { self }
+#if os(iOS)
+    private var usesUltraScalableTypography = false
+#endif
     public lazy var properties = Properties<UText>()
     lazy var _properties = PropertiesInternal()
     
@@ -80,7 +83,9 @@ open class UText: UILabel, AnyDeclarativeProtocol, DeclarativeProtocolInternal {
     
     func _setup() {
         translatesAutoresizingMaskIntoConstraints = false
+#if os(tvOS)
         clipsToBounds = true
+#endif
         if #available(iOS 17.0, tvOS 17.0, *) {
             registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: Self?, previousTraitCollection) in
                 guard let self else { return }
@@ -120,6 +125,12 @@ extension UText: Refreshable {
 
 extension UText: _Fontable {
     func _setFont(_ v: UIFont?) {
+#if os(iOS)
+        if usesUltraScalableTypography {
+            adjustsFontForContentSizeCategory = false
+            usesUltraScalableTypography = false
+        }
+#endif
         font = v
     }
 }
@@ -190,5 +201,61 @@ extension UText: _TextScaleable {
         minimumScaleFactor = v
     }
 }
+
+#if os(iOS)
+private extension UFontTextStyle {
+    var uiKitTextStyle: UIFont.TextStyle {
+        switch self {
+        case .largeTitle: .largeTitle
+        case .title1: .title1
+        case .title2: .title2
+        case .title3: .title3
+        case .headline: .headline
+        case .subheadline: .subheadline
+        case .body: .body
+        case .callout: .callout
+        case .footnote: .footnote
+        case .caption1: .caption1
+        case .caption2: .caption2
+        }
+    }
+}
+
+@MainActor
+extension UText {
+    /// Applies a semantic text role using UIKit's preferred font for this label's current traits.
+    /// The label remains the same object. On iOS this opts into native Dynamic Type scaling; repeated calls replace the current semantic style.
+    ///
+    /// - Parameter style: The semantic text role to apply.
+    @discardableResult
+    public func font(_ style: UFontTextStyle) -> Self {
+        let attributedText = self.attributedText.map { NSAttributedString(attributedString: $0) }
+        font = UIFont.preferredFont(
+            forTextStyle: style.uiKitTextStyle,
+            compatibleWith: traitCollection
+        )
+        if let attributedText {
+            self.attributedText = attributedText
+        }
+        usesUltraScalableTypography = true
+        adjustsFontForContentSizeCategory = true
+        return self
+    }
+
+    /// Immediately applies the State's current semantic style through the scalar setter and returns this same UText.
+    /// Future assignments update it one-way using UIKit's native Dynamic Type scaling. The listener weakly captures this UText; repeated calls add listeners retained by its existing state-binding holder, which owns their teardown. The source State is never updated from the label.
+    ///
+    /// - Parameter style: The source of semantic text styles.
+    @discardableResult
+    public func font(_ style: State<UFontTextStyle>) -> Self {
+        font(style.wrappedValue)
+        style.listen { [weak self] in
+            self?.font($0)
+        }
+        .hold(in: _properties.stateBindingHolder)
+        return self
+    }
+}
+#endif
 #endif
 #endif

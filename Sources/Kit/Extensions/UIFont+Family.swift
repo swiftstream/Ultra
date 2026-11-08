@@ -11,6 +11,23 @@ import AppKit
 import UIKit
 #endif
 
+#if os(macOS) || os(iOS)
+/// A semantic text role resolved using the native typography conventions of the current Apple platform.
+public enum UFontTextStyle: Sendable {
+    case largeTitle
+    case title1
+    case title2
+    case title3
+    case headline
+    case subheadline
+    case body
+    case callout
+    case footnote
+    case caption1
+    case caption2
+}
+#endif
+
 extension UFont {
     public convenience init? (_ identifier: FontIdentifier, size: CGFloat) {
         self.init(name: identifier.fontName, size: size)
