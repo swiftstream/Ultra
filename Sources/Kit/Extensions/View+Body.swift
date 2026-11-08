@@ -10,6 +10,14 @@ protocol StackWrapperView: AnyObject {
     var _stack: _StackView { get }
 }
 
+fileprivate final class _RenderedForEachSpanLedger {
+    var spans: [[BaseView]] = []
+}
+
+fileprivate final class _RenderedForEachContainer: UView {
+    let spanLedger = _RenderedForEachSpanLedger()
+}
+
 extension BaseView {
     @discardableResult
     @MainActor
@@ -33,26 +41,7 @@ extension BaseView {
         case .multiple(let views):
             add(views: views, at: index)
         case .forEach(let fr):
-            let subview = UView().edgesToSuperview()
-            let binding = RenderedForEachBinding(fr)
-            subview.retainRenderedForEachBinding(binding)
-
-            fr.allItems().forEach {
-                subview.addItem($0)
-            }
-
-            add(views: [subview], at: index)
-
-            fr.subscribeToChanges({}, { [weak subview, weak binding] deletions, insertions, _ in
-                guard let subview = subview, let fr = binding?.forEach else { return }
-
-                subview.subviews.removeFromSuperview(at: deletions)
-
-                insertions.forEach {
-                    subview.addItem(fr.items(at: $0), at: $0)
-                }
-            }) {}
-
+            add(views: [_makeRenderedForEachContainer(fr)], at: index)
             break
         case .nested(let items):
             items.forEach { addItem($0, at: index) }
@@ -71,6 +60,56 @@ extension BaseView {
         nextViews.forEach { $0.removeFromSuperview() }
         addSubview(views)
         nextViews.forEach { self.addSubview($0) }
+    }
+
+    fileprivate func _materializeDirectViews(_ item: BodyBuilderItem) -> [BaseView] {
+        switch item {
+        case .single(let view):
+            return [view]
+        case .multiple(let views):
+            return views
+        case .nested(let items):
+            return items.flatMap { _materializeDirectViews($0.bodyBuilderItem) }
+        case .forEach(let fr):
+            return [_makeRenderedForEachContainer(fr)]
+        case .none:
+            return []
+        }
+    }
+
+    fileprivate func _makeRenderedForEachContainer(_ forEach: AnyForEach) -> _RenderedForEachContainer {
+        let container = _RenderedForEachContainer().edgesToSuperview()
+        let ledger = container.spanLedger
+        let binding = RenderedForEachBinding(forEach)
+        container.retainRenderedForEachBinding(binding)
+
+        for item in forEach.allItems() {
+            let span = container._materializeDirectViews(item.bodyBuilderItem)
+            container.add(views: span, at: nil)
+            ledger.spans.append(span)
+        }
+
+        forEach.subscribeToChanges({}, { [weak container, weak binding] deletions, insertions, _ in
+            guard let container = container, let forEach = binding?.forEach else { return }
+
+            let ledger = container.spanLedger
+
+            for logicalIndex in deletions.sorted(by: >) where ledger.spans.indices.contains(logicalIndex) {
+                let span = ledger.spans[logicalIndex]
+                span.forEach { $0.removeFromSuperview() }
+                ledger.spans.remove(at: logicalIndex)
+            }
+
+            for logicalIndex in insertions.sorted() where logicalIndex <= ledger.spans.count {
+                let span = container._materializeDirectViews(forEach.items(at: logicalIndex).bodyBuilderItem)
+                let offset = ledger.spans.prefix(logicalIndex).reduce(0) { $0 + $1.count }
+
+                container.add(views: span, at: offset)
+                ledger.spans.insert(span, at: logicalIndex)
+            }
+        }) {}
+
+        return container
     }
 }
 #endif

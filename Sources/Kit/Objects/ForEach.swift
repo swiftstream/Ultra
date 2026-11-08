@@ -40,6 +40,45 @@ public extension AnyForEach {
     var spacing: CGFloat? { nil }
 }
 
+struct _ForEachStructuralDelta {
+    let deletions: [Int]
+    let insertions: [Int]
+    let modifications: [Int]
+
+    var isEmpty: Bool {
+        deletions.isEmpty && insertions.isEmpty && modifications.isEmpty
+    }
+}
+
+struct _ForEachCollectionPresentationSnapshot {
+    let count: Int
+    private let renderer: (Int) -> BodyBuilder.Result
+
+    init(count: Int, renderer: @escaping (Int) -> BodyBuilder.Result) {
+        self.count = count
+        self.renderer = renderer
+    }
+
+    func item(at index: Int) -> BodyBuilder.Result {
+        renderer(index)
+    }
+}
+
+struct _ForEachCollectionEvent {
+    let deletions: [Int]
+    let insertions: [Int]
+    let modifications: [Int]
+    let presentationSnapshot: _ForEachCollectionPresentationSnapshot
+}
+
+protocol _ForEachCollectionPresentationSource: AnyObject {
+    func _collectionInitialPresentationSnapshot() -> _ForEachCollectionPresentationSnapshot
+
+    func _subscribeToCollectionPresentationChanges(
+        _ deliver: @escaping (_ForEachCollectionEvent) -> Void
+    )
+}
+
 public typealias UForEach = ForEach
 public class ForEach<Item>: StatesHolder where Item: Hashable {
     public typealias BuildViewHandler = (Int, Item) -> BodyBuilder.Result
@@ -154,21 +193,203 @@ extension ForEach: AnyForEach {
         items.beginTrigger(begin).hold(in: self)
 
         items.listen { old, new in
-            let diff = old.difference(new)
-            let deletions = diff.removed.compactMap { $0.index }
-            let insertions = diff.inserted.compactMap { $0.index }
-            let modifications = diff.modified.compactMap { $0.index }
+            let delta = ForEach._structuralDelta(from: old, to: new)
 
-            guard deletions.count > 0 ||
-                  insertions.count > 0 ||
-                  modifications.count > 0 else {
-                return
-            }
+            guard !delta.isEmpty else { return }
 
-            handler(deletions, insertions, modifications)
+            handler(delta.deletions, delta.insertions, delta.modifications)
         }.hold(in: self)
 
         items.endTrigger(end).hold(in: self)
+    }
+}
+
+// MARK: - Structural delta computation
+
+private enum _ForEachReorderPairKind {
+    case unchangedCommon
+    case sameIDModified
+}
+
+private struct _ForEachReorderPair {
+    let oldIndex: Int
+    let newIndex: Int
+    let kind: _ForEachReorderPairKind
+}
+
+extension ForEach {
+    static func _structuralDelta(from old: [Item], to new: [Item]) -> _ForEachStructuralDelta {
+        let diff = old.difference(new)
+        let baselineDeletions = diff.removed.compactMap { $0.index }
+        let baselineInsertions = diff.inserted.compactMap { $0.index }
+        let baselineModifications = diff.modified.compactMap { $0.index }
+
+        var oldUsed = [Bool](repeating: false, count: old.count)
+        var newUsed = [Bool](repeating: false, count: new.count)
+        var pairs: [_ForEachReorderPair] = []
+
+        for oldIndex in old.indices {
+            let oldValue = old[oldIndex]
+
+            for newIndex in new.indices where !newUsed[newIndex] {
+                guard AnyHashable(oldValue) == AnyHashable(new[newIndex]) else { continue }
+                oldUsed[oldIndex] = true
+                newUsed[newIndex] = true
+                pairs.append(.init(oldIndex: oldIndex, newIndex: newIndex, kind: .unchangedCommon))
+                break
+            }
+        }
+
+        for newIndex in new.indices where !newUsed[newIndex] {
+            guard let newIdentable = new[newIndex] as? AnyIdentable else { continue }
+            let target = newIdentable.identValue()
+
+            for oldIndex in old.indices where !oldUsed[oldIndex] {
+                guard let oldIdentable = old[oldIndex] as? AnyIdentable else { continue }
+                guard oldIdentable.identValue() == target else { continue }
+                oldUsed[oldIndex] = true
+                newUsed[newIndex] = true
+                pairs.append(.init(oldIndex: oldIndex, newIndex: newIndex, kind: .sameIDModified))
+                break
+            }
+        }
+
+        let orderedPairs = pairs.sorted { $0.oldIndex < $1.oldIndex }
+        let matchedNewIndexes = orderedPairs.map(\.newIndex)
+
+        var hasRelativeReorder = false
+        if matchedNewIndexes.count > 1 {
+            for index in 1..<matchedNewIndexes.count where matchedNewIndexes[index] < matchedNewIndexes[index - 1] {
+                hasRelativeReorder = true
+                break
+            }
+        }
+
+        guard hasRelativeReorder else {
+            return _ForEachStructuralDelta(
+                deletions: baselineDeletions,
+                insertions: baselineInsertions,
+                modifications: baselineModifications
+            )
+        }
+
+        let stableCandidates = orderedPairs.filter { $0.kind == .unchangedCommon }
+        let positions = stableCandidates.map(\.newIndex)
+
+        var suffixLen = [Int](repeating: 1, count: stableCandidates.count)
+        if !stableCandidates.isEmpty {
+            for i in stride(from: stableCandidates.count - 2, through: 0, by: -1) {
+                var best = 0
+                for j in (i + 1)..<stableCandidates.count where positions[j] > positions[i] {
+                    best = max(best, suffixLen[j])
+                }
+                suffixLen[i] = 1 + best
+            }
+        }
+        let longest = suffixLen.max() ?? 0
+
+        var selectedStable = [Bool](repeating: false, count: stableCandidates.count)
+        var previousCandidatePosition = -1
+        var previousNewIndex = -1
+        var remaining = longest
+
+        while remaining > 0 {
+            var chosen = -1
+            for i in (previousCandidatePosition + 1)..<stableCandidates.count {
+                guard positions[i] > previousNewIndex, suffixLen[i] >= remaining else { continue }
+                if chosen < 0 {
+                    chosen = i
+                } else if positions[i] < positions[chosen]
+                            || (positions[i] == positions[chosen] && stableCandidates[i].oldIndex < stableCandidates[chosen].oldIndex) {
+                    chosen = i
+                }
+            }
+            guard chosen >= 0 else { break }
+            selectedStable[chosen] = true
+            previousCandidatePosition = chosen
+            previousNewIndex = positions[chosen]
+            remaining -= 1
+        }
+
+        var replacementOldIndexes: [Int] = []
+        var replacementNewIndexes: [Int] = []
+
+        for pair in orderedPairs where pair.kind == .sameIDModified {
+            replacementOldIndexes.append(pair.oldIndex)
+            replacementNewIndexes.append(pair.newIndex)
+        }
+
+        for (position, pair) in stableCandidates.enumerated() where !selectedStable[position] {
+            replacementOldIndexes.append(pair.oldIndex)
+            replacementNewIndexes.append(pair.newIndex)
+        }
+
+        var deletions = Set(baselineDeletions)
+        var insertions = Set(baselineInsertions)
+        var modifications = Set(baselineModifications)
+
+        for oldIndex in replacementOldIndexes {
+            deletions.insert(oldIndex)
+        }
+        for newIndex in replacementNewIndexes {
+            insertions.insert(newIndex)
+            modifications.remove(newIndex)
+        }
+
+        return _ForEachStructuralDelta(
+            deletions: deletions.sorted(),
+            insertions: insertions.sorted(),
+            modifications: modifications.sorted()
+        )
+    }
+
+    static func _presentationSnapshot(
+        eventItems: [Item],
+        provider: @escaping BuildViewHandler
+    ) -> _ForEachCollectionPresentationSnapshot {
+        _ForEachCollectionPresentationSnapshot(count: eventItems.count) { index in
+            guard index >= 0, index < eventItems.count else { return [] }
+            return provider(index, eventItems[index])
+        }
+    }
+}
+
+// MARK: - Built-in collection presentation capability
+
+extension ForEach: _ForEachCollectionPresentationSource {
+    func _collectionInitialPresentationSnapshot() -> _ForEachCollectionPresentationSnapshot {
+        ForEach._presentationSnapshot(eventItems: items.wrappedValue, provider: block)
+    }
+
+    func _subscribeToCollectionPresentationChanges(_ deliver: @escaping (_ForEachCollectionEvent) -> Void) {
+        let provider = block
+        var pendingEvent: _ForEachCollectionEvent?
+
+        items.beginTrigger {
+            pendingEvent = nil
+        }.hold(in: self)
+
+        items.listen { old, new in
+            let delta = ForEach._structuralDelta(from: old, to: new)
+
+            guard !delta.isEmpty else { return }
+
+            pendingEvent = _ForEachCollectionEvent(
+                deletions: delta.deletions,
+                insertions: delta.insertions,
+                modifications: delta.modifications,
+                presentationSnapshot: ForEach._presentationSnapshot(eventItems: new, provider: provider)
+            )
+        }.hold(in: self)
+
+        items.endTrigger {
+            let event = pendingEvent
+            pendingEvent = nil
+
+            guard let event else { return }
+
+            deliver(event)
+        }.hold(in: self)
     }
 }
 

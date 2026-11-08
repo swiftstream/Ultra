@@ -5,11 +5,32 @@ import UIKit
 class UCollectionSection {
     var item: BodyBuilderItem
     let axis: NSLayoutConstraint.Axis
+    var activePresentationSnapshot: _ForEachCollectionPresentationSnapshot?
     
     init (_ item: BodyBuilderItem, axis: NSLayoutConstraint.Axis? = nil) {
         self.item = item
         self.axis = axis ?? .vertical
     }
+}
+
+struct _CollectionBatchEvent {
+    let section: Int
+    let deletions: [Int]
+    let insertions: [Int]
+    let modifications: [Int]
+    let presentationSnapshot: _ForEachCollectionPresentationSnapshot
+}
+
+struct _LegacyCollectionDeltaEvent {
+    let section: Int
+    let deletions: [Int]
+    let insertions: [Int]
+    let modifications: [Int]
+}
+
+enum _CollectionQueuedEvent {
+    case enhanced(_CollectionBatchEvent)
+    case legacy(_LegacyCollectionDeltaEvent)
 }
 
 public class UCollection: UView, UICollectionViewDataSource {
@@ -21,30 +42,39 @@ public class UCollection: UView, UICollectionViewDataSource {
     
     var scrollPosition: State<CGPoint>?
     
-    class SectionChanges {
-        let section: Int
-        var deletions: Set<Int> = []
-        var insertions: Set<Int> = []
-        var modifications: Set<Int> = []
-        
-        init (section: Int) {
-            self.section = section
-        }
-    }
-    
-    var changesPool: [SectionChanges] = []
+    var changesPool: [_CollectionQueuedEvent] = []
     var isChanging = false
     
-    func applyChanges(_ changes: SectionChanges) {
+    func applyChanges(_ queuedEvent: _CollectionQueuedEvent) {
         if isChanging {
-            changesPool.append(changes)
+            changesPool.append(queuedEvent)
             return
         }
         isChanging = true
+
+        let section: Int
+        let deletions: [Int]
+        let insertions: [Int]
+        let modifications: [Int]
+
+        switch queuedEvent {
+        case .enhanced(let event):
+            section = event.section
+            deletions = event.deletions
+            insertions = event.insertions
+            modifications = event.modifications
+            items[section].activePresentationSnapshot = event.presentationSnapshot
+        case .legacy(let event):
+            section = event.section
+            deletions = event.deletions
+            insertions = event.insertions
+            modifications = event.modifications
+        }
+
         collectionView.performBatchUpdates({
-            collectionView.deleteItems(at: changes.deletions.map { IndexPath(row: $0, section: changes.section)})
-            collectionView.insertItems(at: changes.insertions.map { IndexPath(row: $0, section: changes.section) })
-            collectionView.reloadItems(at: changes.modifications.map { IndexPath(row: $0, section: changes.section) })
+            collectionView.deleteItems(at: deletions.map { IndexPath(row: $0, section: section)})
+            collectionView.insertItems(at: insertions.map { IndexPath(row: $0, section: section) })
+            collectionView.reloadItems(at: modifications.map { IndexPath(row: $0, section: section) })
         }) { [weak self] _ in
             guard let self = self else { return }
             self.isChanging = false
@@ -92,17 +122,47 @@ public class UCollection: UView, UICollectionViewDataSource {
             }
             let collectionSection = UCollectionSection(item, axis: direction)
             items.append(collectionSection)
-            let changes = SectionChanges(section: sectionIndex)
-            fr.subscribeToChanges({
-                changes.deletions.removeAll()
-                changes.insertions.removeAll()
-                changes.modifications.removeAll()
-            }, { d, i, m in
-                d.forEach { changes.deletions.insert($0) }
-                i.forEach { changes.insertions.insert($0) }
-                m.forEach { changes.modifications.insert($0) }
-            }) { [weak self] in
-                self?.applyChanges(changes)
+
+            if let source = fr as? _ForEachCollectionPresentationSource {
+                collectionSection.activePresentationSnapshot = source._collectionInitialPresentationSnapshot()
+
+                source._subscribeToCollectionPresentationChanges { [weak self] event in
+                    guard let self = self else { return }
+                    self.applyChanges(.enhanced(
+                        _CollectionBatchEvent(
+                            section: sectionIndex,
+                            deletions: event.deletions,
+                            insertions: event.insertions,
+                            modifications: event.modifications,
+                            presentationSnapshot: event.presentationSnapshot
+                        )
+                    ))
+                }
+            } else {
+                var deletions: [Int] = []
+                var insertions: [Int] = []
+                var modifications: [Int] = []
+
+                fr.subscribeToChanges({
+                    deletions = []
+                    insertions = []
+                    modifications = []
+                }, { d, i, m in
+                    deletions.append(contentsOf: d)
+                    insertions.append(contentsOf: i)
+                    modifications.append(contentsOf: m)
+                }) { [weak self] in
+                    guard let self = self else { return }
+                    guard !deletions.isEmpty || !insertions.isEmpty || !modifications.isEmpty else { return }
+                    self.applyChanges(.legacy(
+                        _LegacyCollectionDeltaEvent(
+                            section: sectionIndex,
+                            deletions: deletions,
+                            insertions: insertions,
+                            modifications: modifications
+                        )
+                    ))
+                }
             }
         case .nested(let items):
             for (i, v) in items.enumerated() {
@@ -156,6 +216,9 @@ public class UCollection: UView, UICollectionViewDataSource {
         case .multiple(let views):
             return views.count
         case .forEach(let fr):
+            if let snapshot = items[section].activePresentationSnapshot {
+                return snapshot.count
+            }
             return fr.count
         case .nested, .none:
             return 0
@@ -171,7 +234,13 @@ public class UCollection: UView, UICollectionViewDataSource {
         case .multiple(let views):
             cell.setRootView(UStackView(views).axis(section.axis))
         case .forEach(let fr):
-            let item = fr.items(at: indexPath.row).bodyBuilderItem
+            let result: BodyBuilder.Result
+            if let snapshot = section.activePresentationSnapshot {
+                result = snapshot.item(at: indexPath.row)
+            } else {
+                result = fr.items(at: indexPath.row)
+            }
+            let item = result.bodyBuilderItem
             switch item {
             case .single(let view):
                 cell.setRootView(UStackView(view).axis(section.axis))
