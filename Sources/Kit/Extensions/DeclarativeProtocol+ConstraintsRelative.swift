@@ -31,6 +31,76 @@ extension DeclarativeProtocol {
         }
         return self
     }
+
+    // MARK: - Baselines
+
+    @discardableResult
+    public func firstBaseline(
+        to view: PreConstraintViewable,
+        _ state: State<CGFloat>,
+        relation: NSLayoutConstraint.Relation = .equal,
+        multiplier: CGFloat = 1,
+        priority: UILayoutPriority = .defaultHigh
+    ) -> Self {
+        _createRelative(
+            value: state,
+            relation: relation,
+            multiplier: multiplier,
+            priority: priority,
+            attribute1: .firstBaseline,
+            attribute2: .firstBaseline,
+            toSafe: false,
+            destinationView: view
+        )
+    }
+
+    @discardableResult
+    public func firstBaseline(
+        to view: PreConstraintViewable,
+        _ value: ConstraintValue = CGFloat(0)
+    ) -> Self {
+        firstBaseline(
+            to: view,
+            State<CGFloat>(wrappedValue: value.constraintValue.value),
+            relation: value.constraintValue.relation,
+            multiplier: value.constraintValue.multiplier,
+            priority: value.constraintValue.priority
+        )
+    }
+
+    @discardableResult
+    public func lastBaseline(
+        to view: PreConstraintViewable,
+        _ state: State<CGFloat>,
+        relation: NSLayoutConstraint.Relation = .equal,
+        multiplier: CGFloat = 1,
+        priority: UILayoutPriority = .defaultHigh
+    ) -> Self {
+        _createRelative(
+            value: state,
+            relation: relation,
+            multiplier: multiplier,
+            priority: priority,
+            attribute1: .lastBaseline,
+            attribute2: .lastBaseline,
+            toSafe: false,
+            destinationView: view
+        )
+    }
+
+    @discardableResult
+    public func lastBaseline(
+        to view: PreConstraintViewable,
+        _ value: ConstraintValue = CGFloat(0)
+    ) -> Self {
+        lastBaseline(
+            to: view,
+            State<CGFloat>(wrappedValue: value.constraintValue.value),
+            relation: value.constraintValue.relation,
+            multiplier: value.constraintValue.multiplier,
+            priority: value.constraintValue.priority
+        )
+    }
     
     // MARK: - top
     
@@ -582,12 +652,21 @@ extension DeclarativeProtocol {
         guard let destinationView = preConstraintView.unwrapWithSuperview(superview) else {
             guard let tag = preConstraintView.tag else { return }
             pc.intent.markPendingTarget()
-            NotificationCenter.default.addObserver(for: AddedViewWithTag(tag)) {
+            if !_self._properties.notAppliedPreConstraintsRelative.contains(where: { $0 === pc }) {
+                _self._properties.notAppliedPreConstraintsRelative.append(pc)
+            }
+            NotificationCenter.default.addObserver(for: AddedViewWithTag(tag)) { [weak self, weak pc] in
+                guard let self, let pc else { return }
                 self.activateRelative(pc)
             }
             return
         }
         guard let _destinationView = destinationView as? DeclarativeProtocolInternal else { return }
+        if _self._properties.appliedPreConstraintsRelative.contains(where: {
+            $0 === pc && $0.constraint?.isActive == true
+        }) {
+            return
+        }
         // Deactivate duplicate constraints and remove them from array
         _self._properties.appliedPreConstraintsRelative.removeAll {
             let shouldRemove = $0 != pc
@@ -823,6 +902,12 @@ extension DeclarativeProtocol {
                                                             attribute: pc.attribute2 ?? .notAnAttribute,
                                                             multiplier: pc.multiplier,
                                                             constant: pc.value.wrappedValue)
+        }
+        switch pc.attribute1 {
+        case .firstBaseline, .lastBaseline:
+            constraint?.priority = .init(rawValue: pc.priority.rawValue)
+        default:
+            break
         }
         // Store constraint into pre constraint
         pc.constraint = constraint

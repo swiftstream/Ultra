@@ -23,6 +23,8 @@ internal enum _LayoutAttribute: Hashable {
     case centerXWithinMargins
     case centerY
     case centerYWithinMargins
+    case firstBaseline
+    case lastBaseline
     case width
     case height
     case notAnAttribute

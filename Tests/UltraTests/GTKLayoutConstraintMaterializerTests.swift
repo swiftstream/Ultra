@@ -597,6 +597,42 @@ final class GTKLayoutConstraintMaterializerTests: XCTestCase {
         XCTAssertEqual(child._layoutLastMaterializationDiagnostic, .unsupportedRegion(.safeContent))
     }
 
+    func testBaselineAttributesFailClosedWithoutNativeHandles() async {
+        initializeGTK()
+
+        let parent = UView()
+        let destination = UView()
+        let source = UView()
+        parent.body {
+            destination
+            source
+        }
+
+        for attribute in [_LayoutAttribute.firstBaseline, .lastBaseline] {
+            let sourceIntent = emitRelativeIntent(
+                from: source,
+                to: destination,
+                targetAttribute: attribute,
+                sourceAttribute: attribute
+            )
+            XCTAssertEqual(sourceIntent.lifecycle, .pendingContext)
+            XCTAssertEqual(source._layoutLastMaterializationDiagnostic, .unsupportedAttribute(attribute))
+            XCTAssertTrue(source._layoutNativeHandles.isEmpty)
+            XCTAssertEqual(parent.constraintCount, 0)
+
+            let destinationIntent = emitRelativeIntent(
+                from: source,
+                to: destination,
+                targetAttribute: .leading,
+                sourceAttribute: attribute
+            )
+            XCTAssertEqual(destinationIntent.lifecycle, .pendingContext)
+            XCTAssertEqual(source._layoutLastMaterializationDiagnostic, .unsupportedAttribute(attribute))
+            XCTAssertTrue(source._layoutNativeHandles.isEmpty)
+            XCTAssertEqual(parent.constraintCount, 0)
+        }
+    }
+
     func testCorrection02SignedMarginFoldsThroughPortableStoreAndGTKMaterializer() async {
         initializeGTK()
 

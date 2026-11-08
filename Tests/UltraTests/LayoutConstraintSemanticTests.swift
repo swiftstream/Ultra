@@ -12,15 +12,16 @@ final class LayoutConstraintSemanticTests: XCTestCase {
         XCTAssertNotEqual(_LayoutRegion.bounds, .safeContent)
     }
 
-    func testNeutralAttributesKeepDirectionalPhysicalAndMarginDistinctions() {
+    func testNeutralAttributesKeepDirectionalPhysicalMarginAndBaselineDistinctions() {
         let attributes: [_LayoutAttribute] = [
             .top, .topMargin, .bottom, .bottomMargin,
             .leading, .leadingMargin, .left, .leftMargin,
             .trailing, .trailingMargin, .right, .rightMargin,
             .centerX, .centerXWithinMargins, .centerY, .centerYWithinMargins,
+            .firstBaseline, .lastBaseline,
             .width, .height, .notAnAttribute
         ]
-        XCTAssertEqual(attributes.count, 19)
+        XCTAssertEqual(attributes.count, 21)
         for leftIndex in attributes.indices {
             for rightIndex in attributes.indices where leftIndex < rightIndex {
                 XCTAssertNotEqual(attributes[leftIndex], attributes[rightIndex])
@@ -267,6 +268,14 @@ final class LayoutConstraintSemanticTests: XCTestCase {
         XCTAssertNotEqual(key(.relative), key(.relative, sourceAttribute: .left))
         XCTAssertNotEqual(key(.relative), key(.relative, relation: .lessThanOrEqual))
         XCTAssertNotEqual(key(.relative), key(.relative, source: otherSource))
+        XCTAssertNotEqual(
+            key(.relative, sourceAttribute: .firstBaseline, destinationAttribute: .firstBaseline),
+            key(.relative, sourceAttribute: .lastBaseline, destinationAttribute: .lastBaseline)
+        )
+        XCTAssertNotEqual(
+            key(.relative, sourceAttribute: .firstBaseline, destinationAttribute: .firstBaseline),
+            key(.relative, sourceAttribute: .centerY, destinationAttribute: .centerY)
+        )
     }
 
     func testIntentLifecycleTransitionsAdvanceMaterializationGeneration() {
@@ -313,6 +322,10 @@ final class LayoutConstraintSemanticTests: XCTestCase {
         XCTAssertEqual(_LayoutRelation.greaterThanOrEqual.appleRelation, .greaterThanOrEqual)
         XCTAssertEqual(_LayoutAttribute(appleAttribute: .top), .top)
         XCTAssertEqual(_LayoutAttribute(appleAttribute: .centerX), .centerX)
+        XCTAssertEqual(_LayoutAttribute.firstBaseline.appleAttribute, .firstBaseline)
+        XCTAssertEqual(_LayoutAttribute.lastBaseline.appleAttribute, .lastBaseline)
+        XCTAssertEqual(_LayoutAttribute(appleAttribute: .firstBaseline), .firstBaseline)
+        XCTAssertEqual(_LayoutAttribute(appleAttribute: .lastBaseline), .lastBaseline)
         XCTAssertEqual(_LayoutAttribute(appleAttribute: .width), .width)
         XCTAssertEqual(_LayoutAttribute.notAnAttribute.appleAttribute, .notAnAttribute)
 

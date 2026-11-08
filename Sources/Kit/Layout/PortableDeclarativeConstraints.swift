@@ -602,6 +602,72 @@ public extension DeclarativeProtocol {
         )
     }
 
+    // MARK: - Relative baselines
+
+    @discardableResult
+    func firstBaseline(
+        to view: PreConstraintViewable,
+        _ state: State<CGFloat>,
+        multiplier: CGFloat = 1
+    ) -> Self {
+        _emitPortableStateConstraint(
+            kind: .relative,
+            sourceAttribute: .firstBaseline,
+            destination: _portableTargetIdentity(view),
+            destinationAttribute: .firstBaseline,
+            region: .bounds,
+            multiplier: multiplier,
+            state: state
+        )
+    }
+
+    @discardableResult
+    func firstBaseline(
+        to view: PreConstraintViewable,
+        _ value: ConstraintValue = CGFloat(0)
+    ) -> Self {
+        _emitPortableConstraint(
+            kind: .relative,
+            sourceAttribute: .firstBaseline,
+            destination: _portableTargetIdentity(view),
+            destinationAttribute: .firstBaseline,
+            region: .bounds,
+            value: value
+        )
+    }
+
+    @discardableResult
+    func lastBaseline(
+        to view: PreConstraintViewable,
+        _ state: State<CGFloat>,
+        multiplier: CGFloat = 1
+    ) -> Self {
+        _emitPortableStateConstraint(
+            kind: .relative,
+            sourceAttribute: .lastBaseline,
+            destination: _portableTargetIdentity(view),
+            destinationAttribute: .lastBaseline,
+            region: .bounds,
+            multiplier: multiplier,
+            state: state
+        )
+    }
+
+    @discardableResult
+    func lastBaseline(
+        to view: PreConstraintViewable,
+        _ value: ConstraintValue = CGFloat(0)
+    ) -> Self {
+        _emitPortableConstraint(
+            kind: .relative,
+            sourceAttribute: .lastBaseline,
+            destination: _portableTargetIdentity(view),
+            destinationAttribute: .lastBaseline,
+            region: .bounds,
+            value: value
+        )
+    }
+
     // MARK: - Relative vertical edges
 
     @discardableResult

@@ -84,6 +84,8 @@ internal extension _LayoutAttribute {
             #else
             return .centerYWithinMargins
             #endif
+        case .firstBaseline: return .firstBaseline
+        case .lastBaseline: return .lastBaseline
         case .width: return .width
         case .height: return .height
         case .notAnAttribute: return .notAnAttribute
@@ -100,6 +102,8 @@ internal extension _LayoutAttribute {
         case .right: self = .right
         case .centerX: self = .centerX
         case .centerY: self = .centerY
+        case .firstBaseline: self = .firstBaseline
+        case .lastBaseline: self = .lastBaseline
         case .width: self = .width
         case .height: self = .height
         case .notAnAttribute: self = .notAnAttribute
@@ -113,7 +117,6 @@ internal extension _LayoutAttribute {
         case .centerXWithinMargins: self = .centerXWithinMargins
         case .centerYWithinMargins: self = .centerYWithinMargins
 #endif
-        case .firstBaseline, .lastBaseline: preconditionFailure("Unsupported NSLayoutConstraint.Attribute: \(appleAttribute)")
         @unknown default: preconditionFailure("Unsupported NSLayoutConstraint.Attribute: \(appleAttribute)")
         }
     }

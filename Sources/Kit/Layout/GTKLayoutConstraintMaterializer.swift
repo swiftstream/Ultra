@@ -82,6 +82,7 @@ private func _gtkAttribute(
     case .centerXWithinMargins: return .centerXWithinMargins
     case .centerY: return .centerY
     case .centerYWithinMargins: return .centerYWithinMargins
+    case .firstBaseline, .lastBaseline: return nil
     case .width: return .width
     case .height: return .height
     case .notAnAttribute: return nil

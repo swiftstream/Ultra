@@ -69,6 +69,10 @@ final class PortableLayoutSourceCompatibilityTests: XCTestCase {
             multiplier: 1,
             safeArea: true
         )
+        _ = host.firstBaseline(to: other, topState, multiplier: 1.25)
+        _ = host.lastBaseline(to: other, topState)
+        _ = host.firstBaseline(to: other, (>=CGFloat(4) ~ 1.5) ! Float(725))
+        _ = host.lastBaseline(to: other)
         _ = host.centerXInSuperview(
             xState,
             multiplier: 1.25,
@@ -221,6 +225,61 @@ final class PortableLayoutSourceCompatibilityTests: XCTestCase {
         XCTAssertEqual(y.relation, .equal)
         XCTAssertEqual(y.multiplier, 1)
         XCTAssertEqual(y.strength.rawValue, 1000)
+    }
+
+    func testBaselineEmittersPreserveRelativeAttributesAndPayloads() async throws {
+        let stateHost = PortableLayoutSourceHost()
+        let target = PortableLayoutSourceHost()
+        let firstState = State<CGFloat>(wrappedValue: 13)
+        let lastState = State<CGFloat>(wrappedValue: 27)
+
+        XCTAssertTrue(stateHost.firstBaseline(to: target, firstState, multiplier: 1.5) === stateHost)
+        _ = stateHost.lastBaseline(to: target, lastState)
+
+        let stateIntents = stateHost._layoutConstraintStore.intents
+        XCTAssertEqual(stateIntents.count, 2)
+        XCTAssertTrue(stateIntents[0].constant === firstState)
+        XCTAssertEqual(stateIntents[0].kind, .relative)
+        XCTAssertEqual(stateIntents[0].sourceAttribute, .firstBaseline)
+        XCTAssertEqual(stateIntents[0].destinationAttribute, .firstBaseline)
+        XCTAssertEqual(stateIntents[0].destination, target._layoutTargetIdentity)
+        XCTAssertEqual(stateIntents[0].destinationRegion, .bounds)
+        XCTAssertEqual(stateIntents[0].relation, .equal)
+        XCTAssertEqual(stateIntents[0].multiplier, 1.5)
+        XCTAssertEqual(stateIntents[0].strength.rawValue, 750)
+
+        XCTAssertTrue(stateIntents[1].constant === lastState)
+        XCTAssertEqual(stateIntents[1].kind, .relative)
+        XCTAssertEqual(stateIntents[1].sourceAttribute, .lastBaseline)
+        XCTAssertEqual(stateIntents[1].destinationAttribute, .lastBaseline)
+        XCTAssertEqual(stateIntents[1].destination, target._layoutTargetIdentity)
+        XCTAssertEqual(stateIntents[1].destinationRegion, .bounds)
+        XCTAssertEqual(stateIntents[1].relation, .equal)
+        XCTAssertEqual(stateIntents[1].multiplier, 1)
+        XCTAssertEqual(stateIntents[1].strength.rawValue, 750)
+
+        let valueHost = PortableLayoutSourceHost()
+        let constrained: ConstraintValue = (>=CGFloat(8) ~ 1.25) ! Float(725)
+        _ = valueHost.firstBaseline(to: target, constrained)
+        _ = valueHost.lastBaseline(to: target)
+        let valueIntents = valueHost._layoutConstraintStore.intents
+        XCTAssertEqual(valueIntents.count, 2)
+        XCTAssertEqual(valueIntents[0].sourceAttribute, .firstBaseline)
+        XCTAssertEqual(valueIntents[0].destinationAttribute, .firstBaseline)
+        XCTAssertEqual(valueIntents[0].destination, target._layoutTargetIdentity)
+        XCTAssertEqual(valueIntents[0].relation, .greaterThanOrEqual)
+        XCTAssertEqual(valueIntents[0].multiplier, 1.25)
+        XCTAssertEqual(valueIntents[0].constant.wrappedValue, 8)
+        XCTAssertEqual(valueIntents[0].strength.rawValue, 725)
+        XCTAssertEqual(valueIntents[1].sourceAttribute, .lastBaseline)
+        XCTAssertEqual(valueIntents[1].destinationAttribute, .lastBaseline)
+        XCTAssertEqual(valueIntents[1].destination, target._layoutTargetIdentity)
+        XCTAssertEqual(valueIntents[1].relation, .equal)
+        XCTAssertEqual(valueIntents[1].multiplier, 1)
+        XCTAssertEqual(valueIntents[1].constant.wrappedValue, 0)
+        XCTAssertEqual(valueIntents[1].strength.rawValue, 1000)
+        XCTAssertEqual(valueIntents[0].destinationRegion, .bounds)
+        XCTAssertEqual(valueIntents[1].destinationRegion, .bounds)
     }
 }
 #endif
