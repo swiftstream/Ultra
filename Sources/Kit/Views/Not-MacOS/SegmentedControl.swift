@@ -5,6 +5,7 @@ import UltraCore
 
 @available(*, deprecated, renamed: "USegmentedControl")
 public typealias SegmentedControl = USegmentedControl
+public typealias USelection = USegmentedControl
 
 open class USegmentedControl: UISegmentedControl, AnyDeclarativeProtocol, DeclarativeProtocolInternal {
     public var declarativeView: USegmentedControl { self }
@@ -47,6 +48,11 @@ open class USegmentedControl: UISegmentedControl, AnyDeclarativeProtocol, Declar
             }
         }
         setup()
+    }
+
+    /// Creates a native segmented control with one title for each supplied item, in order.
+    public convenience init(_ items: [String]) {
+        self.init(items.map { $0 as SegmentControlable })
     }
     
     public convenience init(_ items: SegmentControlable...) {
@@ -102,6 +108,7 @@ open class USegmentedControl: UISegmentedControl, AnyDeclarativeProtocol, Declar
     
     var selectBinding: Ultra.State<Int>?
     
+    /// Applies the current index immediately and follows future state changes one-way. Each call adds a holder-owned listener that remains until the control is released; earlier bindings remain active. Native selection invokes the shared `changed`/`onChange` callback before writing the selected index to only the most recently supplied binding.
     @discardableResult
     public func select(_ binding: Ultra.State<Int>) -> Self {
         selectBinding = binding
@@ -133,6 +140,13 @@ open class USegmentedControl: UISegmentedControl, AnyDeclarativeProtocol, Declar
     
     @discardableResult
     public func changed(_ callback: @escaping ChangedClosure) -> Self {
+        _valueChanged = callback
+        return self
+    }
+
+    /// Replaces the same callback slot as `changed(_:)`. The callback runs for native selection before the selected index is written to the most recently supplied state binding.
+    @discardableResult
+    public func onChange(_ callback: @escaping ChangedClosure) -> Self {
         _valueChanged = callback
         return self
     }

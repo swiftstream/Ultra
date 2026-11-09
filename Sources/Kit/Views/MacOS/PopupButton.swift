@@ -41,6 +41,9 @@ open class UPopUpButton: NSPopUpButton, AnyDeclarativeProtocol, DeclarativeProto
     public lazy var properties = Properties<UPopUpButton>()
     lazy var _properties = PropertiesInternal()
 
+    private var selectionBinding: State<Int>?
+    private var selectionOnChange: ((Int) -> Void)?
+
     override open class var cellClass: AnyClass? {
         get { _UPopUpButtonInsetCell.self }
         set {}
@@ -81,6 +84,20 @@ open class UPopUpButton: NSPopUpButton, AnyDeclarativeProtocol, DeclarativeProto
     lazy var _continuousState: State<Bool> = .init(wrappedValue: isContinuous)
     lazy var _refuseFirstResponderState: State<Bool> = .init(wrappedValue: refusesFirstResponder)
     lazy var _borderedState: State<Bool> = .init(wrappedValue: isBordered)
+
+    /// Creates a native popup button with one menu item for each supplied string, in order.
+    @discardableResult
+    public init(_ items: [String]) {
+        super.init(frame: .zero, pullsDown: false)
+        _setup()
+        addItems(withTitles: items)
+    }
+
+    /// Creates a native popup button with one menu item for each supplied string, in order.
+    @discardableResult
+    public convenience init(_ items: String...) {
+        self.init(items)
+    }
     
     @discardableResult
     public init(_ v: Menu) {
@@ -235,6 +252,8 @@ open class UPopUpButton: NSPopUpButton, AnyDeclarativeProtocol, DeclarativeProto
     @objc func pushHandler() {
         actionHandler?()
         actionSelfHandler?(self)
+        selectionOnChange?(indexOfSelectedItem)
+        selectionBinding?.wrappedValue = indexOfSelectedItem
     }
     
     @discardableResult
@@ -246,6 +265,31 @@ open class UPopUpButton: NSPopUpButton, AnyDeclarativeProtocol, DeclarativeProto
     @discardableResult
     public func onAction(_ handler: @escaping (UPopUpButton) -> Void) -> Self {
         actionSelfHandler = handler
+        return self
+    }
+
+    /// Selects the item at the given index without firing the native action callback.
+    @discardableResult
+    public func select(_ index: Int) -> Self {
+        selectItem(at: index)
+        return self
+    }
+
+    /// Applies the current index immediately and follows future state changes one-way. Each call adds a holder-owned listener that remains until the popup is released; earlier bindings remain active. The most recently supplied binding alone receives native-action writeback, after the inherited action slots and the `onChange(_:)` callback.
+    @discardableResult
+    public func select(_ binding: State<Int>) -> Self {
+        selectionBinding = binding
+        binding.listen { [weak self] index in
+            self?.select(index)
+        }
+        .hold(in: stateBindingHolder)
+        return select(binding.wrappedValue)
+    }
+
+    /// Replaces the callback for native item selection. It runs after the inherited `onAction(_:)` slots and before the selected index is written to the most recently supplied state binding.
+    @discardableResult
+    public func onChange(_ handler: @escaping (Int) -> Void) -> Self {
+        selectionOnChange = handler
         return self
     }
     
@@ -285,6 +329,8 @@ open class UPopUpButton: NSPopUpButton, AnyDeclarativeProtocol, DeclarativeProto
         return self
     }
 }
+
+public typealias USelection = UPopUpButton
 
 extension UPopUpButton: _Titleable {
     var _statedTitle: AnyStringBuilder.Handler? {

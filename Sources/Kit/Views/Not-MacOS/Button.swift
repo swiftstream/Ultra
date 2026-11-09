@@ -69,6 +69,10 @@ open class UButton: UIButton, AnyDeclarativeProtocol, DeclarativeProtocolInterna
     }
     
     // MARK: Initialization
+
+    private var actionHandler: (() -> Void)?
+    private var actionSelfHandler: ((UButton) -> Void)?
+    private var hasPrimaryActionTarget = false
     
     public convenience init (_ string: AnyString...) {
         self.init(type: .custom)
@@ -117,12 +121,36 @@ open class UButton: UIButton, AnyDeclarativeProtocol, DeclarativeProtocolInterna
     
     func _setup() {
         translatesAutoresizingMaskIntoConstraints = false
+        if !hasPrimaryActionTarget {
+            addTarget(self, action: #selector(handlePrimaryAction), for: .primaryActionTriggered)
+            hasPrimaryActionTarget = true
+        }
         if #available(iOS 17.0, tvOS 17.0, *) {
             registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: Self?, previousTraitCollection) in
                 guard let self else { return }
                 self.properties.traitCollectionDidChangeHandlers.values.forEach { $0(self.traitCollection) }
             }
         }
+    }
+
+    @objc
+    private func handlePrimaryAction() {
+        actionHandler?()
+        actionSelfHandler?(self)
+    }
+
+    /// Replaces the no-argument action callback. It runs before the self-argument callback when the native primary action is triggered.
+    @discardableResult
+    public func onAction(_ handler: @escaping () -> Void) -> Self {
+        actionHandler = handler
+        return self
+    }
+
+    /// Replaces the callback that receives this button. It runs after the no-argument callback when the native primary action is triggered.
+    @discardableResult
+    public func onAction(_ handler: @escaping (UButton) -> Void) -> Self {
+        actionSelfHandler = handler
+        return self
     }
     
     open override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
