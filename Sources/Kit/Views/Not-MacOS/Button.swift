@@ -7,6 +7,64 @@ open class UButton: UIButton, AnyDeclarativeProtocol, DeclarativeProtocolInterna
     public var declarativeView: UButton { self }
     public lazy var properties = Properties<UButton>()
     lazy var _properties = PropertiesInternal()
+
+    private var legacyContentInsets = UIEdgeInsets.zero
+    private var legacyTitleInsets = UIEdgeInsets.zero
+    private var legacyImageInsets = UIEdgeInsets.zero
+
+    private var usesLegacyInsets: Bool {
+        if #available(iOS 15.0, tvOS 15.0, *) {
+            return configuration == nil
+        }
+        return true
+    }
+
+    @available(iOS, deprecated: 15.0)
+    @available(tvOS, deprecated: 15.0)
+    open override func contentRect(forBounds bounds: CGRect) -> CGRect {
+        guard usesLegacyInsets else { return super.contentRect(forBounds: bounds) }
+        return bounds.inset(by: legacyContentInsets)
+    }
+
+    @available(iOS, deprecated: 15.0)
+    @available(tvOS, deprecated: 15.0)
+    open override func titleRect(forContentRect contentRect: CGRect) -> CGRect {
+        let rect = super.titleRect(forContentRect: contentRect)
+        guard usesLegacyInsets else { return rect }
+        return rect.offsetBy(
+            dx: (legacyTitleInsets.left - legacyTitleInsets.right) / 2,
+            dy: (legacyTitleInsets.top - legacyTitleInsets.bottom) / 2
+        )
+    }
+
+    @available(iOS, deprecated: 15.0)
+    @available(tvOS, deprecated: 15.0)
+    open override func imageRect(forContentRect contentRect: CGRect) -> CGRect {
+        let rect = super.imageRect(forContentRect: contentRect)
+        guard usesLegacyInsets else { return rect }
+        return rect.offsetBy(
+            dx: (legacyImageInsets.left - legacyImageInsets.right) / 2,
+            dy: (legacyImageInsets.top - legacyImageInsets.bottom) / 2
+        )
+    }
+
+    open override var intrinsicContentSize: CGSize {
+        let size = super.intrinsicContentSize
+        guard usesLegacyInsets else { return size }
+        return CGSize(
+            width: size.width + legacyContentInsets.left + legacyContentInsets.right,
+            height: size.height + legacyContentInsets.top + legacyContentInsets.bottom
+        )
+    }
+
+    open override func sizeThatFits(_ size: CGSize) -> CGSize {
+        let fittedSize = super.sizeThatFits(size)
+        guard usesLegacyInsets else { return fittedSize }
+        return CGSize(
+            width: fittedSize.width + legacyContentInsets.left + legacyContentInsets.right,
+            height: fittedSize.height + legacyContentInsets.top + legacyContentInsets.bottom
+        )
+    }
     
     @Ultra.State public var height: CGFloat = 0
     @Ultra.State public var width: CGFloat = 0
@@ -367,34 +425,44 @@ open class UButton: UIButton, AnyDeclarativeProtocol, DeclarativeProtocolInterna
     
     // MARK: Insets
     
+    /// Replaces the content inset family in place and returns this button for fluent chaining. Repeated calls replace the prior value. When `UIButton.Configuration` is nil, the insets preserve legacy UIKit content geometry and invalidate layout and intrinsic size; a non-nil configuration keeps its native geometry and ignores these insets.
     @discardableResult
     public func contentInsets(_ insets: UIEdgeInsets) -> Self {
-        contentEdgeInsets = insets
+        legacyContentInsets = insets
+        setNeedsLayout()
+        invalidateIntrinsicContentSize()
         return self
     }
     
+    /// Replaces the content inset family with the supplied top, left, right, and bottom values in place. Each parameter defaults to zero; repeated calls replace the prior family. When `UIButton.Configuration` is nil, this preserves legacy UIKit content geometry and invalidates layout and intrinsic size; a non-nil configuration keeps its native geometry and ignores these insets.
     @discardableResult
     public func contentInsets(top: CGFloat = 0, left: CGFloat = 0, right: CGFloat = 0, bottom: CGFloat = 0) -> Self {
         contentInsets(.init(top: top, left: left, bottom: bottom, right: right))
     }
     
+    /// Replaces the title inset family in place and returns this button for fluent chaining. Repeated calls replace the prior value. When `UIButton.Configuration` is nil, the insets preserve legacy UIKit title geometry and invalidate layout; a non-nil configuration keeps its native geometry and ignores these insets.
     @discardableResult
     public func titleInsets(_ insets: UIEdgeInsets) -> Self {
-        titleEdgeInsets = insets
+        legacyTitleInsets = insets
+        setNeedsLayout()
         return self
     }
     
+    /// Replaces the title inset family with the supplied top, left, right, and bottom values in place. Each parameter defaults to zero; repeated calls replace the prior family. When `UIButton.Configuration` is nil, this preserves legacy UIKit title geometry and invalidates layout; a non-nil configuration keeps its native geometry and ignores these insets.
     @discardableResult
     public func titleInsets(top: CGFloat = 0, left: CGFloat = 0, right: CGFloat = 0, bottom: CGFloat = 0) -> Self {
         titleInsets(.init(top: top, left: left, bottom: bottom, right: right))
     }
     
+    /// Replaces the image inset family in place and returns this button for fluent chaining. Repeated calls replace the prior value. When `UIButton.Configuration` is nil, the insets preserve legacy UIKit image geometry and invalidate layout; a non-nil configuration keeps its native geometry and ignores these insets.
     @discardableResult
     public func imageInsets(_ insets: UIEdgeInsets) -> Self {
-        imageEdgeInsets = insets
+        legacyImageInsets = insets
+        setNeedsLayout()
         return self
     }
     
+    /// Replaces the image inset family with the supplied top, left, right, and bottom values in place. Each parameter defaults to zero; repeated calls replace the prior family. When `UIButton.Configuration` is nil, this preserves legacy UIKit image geometry and invalidates layout; a non-nil configuration keeps its native geometry and ignores these insets.
     @discardableResult
     public func imageInsets(top: CGFloat = 0, left: CGFloat = 0, right: CGFloat = 0, bottom: CGFloat = 0) -> Self {
         imageInsets(.init(top: top, left: left, bottom: bottom, right: right))

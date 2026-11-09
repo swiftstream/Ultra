@@ -28,7 +28,12 @@ open class UHUD: UView {
     #if os(macOS)
     lazy var activityIndicator = UActivityIndicator()
     #else
-    lazy var activityIndicator = UActivityIndicator(style: .whiteLarge)
+    lazy var activityIndicator: UActivityIndicator = {
+        if #available(iOS 13.0, tvOS 13.0, *) {
+            return UActivityIndicator(style: .large)
+        }
+        return UActivityIndicator(style: UIActivityIndicatorView.Style(rawValue: 0)!)
+    }()
     #endif
     lazy var titleLabel = UText()
         .font(v: .boldSystemFont(ofSize: 24))
