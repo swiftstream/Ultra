@@ -1119,7 +1119,7 @@ final class GTKActivityIndicatorTests: XCTestCase {
         let portableSource = try String(contentsOf: portableURL, encoding: .utf8)
         XCTAssertEqual(
             try activityIndicatorSHA256(of: portableURL),
-            "cdfbb2454fe64bf78e13f0f2a8c3d42158585712666d3637d3802bc743b0d4ee"
+            "12192f4a890cfe40a88b6a49935115ea457fbc64890be45e9cd3a89204cd1ac5"
         )
         XCTAssertTrue(activityIndicatorCodeOnlySource(portableSource)
             .contains("#if !os(macOS) && !os(iOS) && !os(tvOS)"))
@@ -1147,14 +1147,16 @@ final class GTKActivityIndicatorTests: XCTestCase {
             "trailing": 4,
             "right": 4,
             "bottom": 4,
+            "firstBaseline": 2,
+            "lastBaseline": 2,
             "centerX": 4,
             "centerY": 4,
             "center": 6,
             "equalSize": 2,
         ]
         XCTAssertEqual(portableDistribution, expectedPortableDistribution)
-        XCTAssertEqual(portableDistribution.values.reduce(0, +), 87)
-        XCTAssertEqual(portableDistribution.count, 26)
+        XCTAssertEqual(portableDistribution.values.reduce(0, +), 91)
+        XCTAssertEqual(portableDistribution.count, 28)
         // Portable members are counted from their frozen source only; none is invoked on UActivityIndicator.
 
         let externalRoot = activityIndicatorLaneRoot.deletingLastPathComponent()
@@ -1163,7 +1165,7 @@ final class GTKActivityIndicatorTests: XCTestCase {
             (
                 "Package.swift",
                 activityIndicatorLaneRoot.appendingPathComponent("Package.swift"),
-                "77c5028c0682da5dcabd5aa9d36cee0ea16fc31cdbaad3a5aeea1e0d4bd65845"
+                "c1711c8bfd35c7328ac80e138acf9472147b96e6d58a6dc096fa1a6443d12eb0"
             ),
             (
                 "Apple ActivityIndicator.swift",
@@ -1203,7 +1205,7 @@ final class GTKActivityIndicatorTests: XCTestCase {
             (
                 "PortableDeclarativeConstraints.swift",
                 portableURL,
-                "cdfbb2454fe64bf78e13f0f2a8c3d42158585712666d3637d3802bc743b0d4ee"
+                "12192f4a890cfe40a88b6a49935115ea457fbc64890be45e9cd3a89204cd1ac5"
             ),
             (
                 "StatesHolder.swift",
