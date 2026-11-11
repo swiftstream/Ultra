@@ -15,11 +15,25 @@ internal enum _GTKLayoutMaterializationDiagnostic: Equatable {
 }
 
 @MainActor
-private final class _GTKWeakUView {
-    weak var view: UView?
+internal protocol _GTKLayoutConstraintHost: _LayoutConstraintHost {
+    var _gtkLayoutView: GTKView { get }
+    var _layoutTag: Int { get }
+    var _layoutNativeHandles: [
+        _LayoutConstraintReplacementKey: GTKConstraintHandle
+    ] { get set }
+    var _layoutNativeOwnerTokens: [
+        _LayoutConstraintReplacementKey: _LayoutObjectIdentityToken
+    ] { get set }
+    var _layoutStateListeners: [UUID: StateListener] { get set }
+    var _layoutLastMaterializationDiagnostic: _GTKLayoutMaterializationDiagnostic? { get set }
+}
 
-    init(_ view: UView) {
-        self.view = view
+@MainActor
+private final class _GTKWeakLayoutHost {
+    weak var host: (any _GTKLayoutConstraintHost)?
+
+    init(_ host: any _GTKLayoutConstraintHost) {
+        self.host = host
     }
 }
 
@@ -27,22 +41,27 @@ private final class _GTKWeakUView {
 internal final class _GTKLayoutHostRegistry {
     static let shared = _GTKLayoutHostRegistry()
 
-    private var entries: [UInt: _GTKWeakUView] = [:]
+    private var entries: [UInt: _GTKWeakLayoutHost] = [:]
 
-    func register(_ host: UView) {
-        entries[_nativeKey(host)] = _GTKWeakUView(host)
+    func register(_ host: any _GTKLayoutConstraintHost) {
+        entries[_nativeKey(host._gtkLayoutView)] = _GTKWeakLayoutHost(host)
     }
 
-    func unregister(_ host: UView) {
-        entries.removeValue(forKey: _nativeKey(host))
+    func unregister(_ host: any _GTKLayoutConstraintHost) {
+        let key = _nativeKey(host._gtkLayoutView)
+        guard let registered = entries[key]?.host,
+              registered._layoutIdentityToken === host._layoutIdentityToken else {
+            return
+        }
+        entries.removeValue(forKey: key)
     }
 
-    func host(for pointer: UnsafeMutablePointer<GtkWidget>) -> UView? {
+    func host(for pointer: UnsafeMutablePointer<GtkWidget>) -> (any _GTKLayoutConstraintHost)? {
         let key = UInt(bitPattern: pointer)
         guard let entry = entries[key] else {
             return nil
         }
-        guard let host = entry.view else {
+        guard let host = entry.host else {
             entries.removeValue(forKey: key)
             return nil
         }
@@ -59,6 +78,36 @@ private func _gtkNativeParent(of view: GTKView) -> UnsafeMutablePointer<GtkWidge
     view.withNativeWidget { pointer in
         gtk_widget_get_parent(UnsafeMutablePointer<GtkWidget>(pointer))
     }
+}
+
+@MainActor
+private func _gtkLayoutChildren(of view: GTKView) -> [GTKView] {
+    if let freeView = view as? GTKFreeView {
+        return freeView.children
+    }
+    if let stack = view as? UStackView {
+        return stack.children
+    }
+    return []
+}
+
+@MainActor
+private func _gtkTaggedHost(
+    in view: GTKView,
+    tag: Int
+) -> (any _GTKLayoutConstraintHost)? {
+    if let host = view as? any _GTKLayoutConstraintHost,
+       host._layoutTag == tag {
+        return host
+    }
+
+    for child in _gtkLayoutChildren(of: view) {
+        if let result = _gtkTaggedHost(in: child, tag: tag) {
+            return result
+        }
+    }
+
+    return nil
 }
 
 @MainActor
@@ -100,52 +149,122 @@ private func _gtkRelation(
     }
 }
 
-@MainActor
-private func _gtkTaggedHost(
-    in view: GTKView,
-    tag: Int
-) -> UView? {
-    if let host = view as? UView {
-        if host.tag == tag {
-            return host
-        }
-        for child in host.children {
-            if let result = _gtkTaggedHost(in: child, tag: tag) {
-                return result
-            }
-        }
+private enum _GTKPortableConstraintStrength {
+    case normalized(Float)
+    case required
+}
+
+private func _gtkPortableConstraintStrength(
+    _ strength: Float
+) -> _GTKPortableConstraintStrength? {
+    guard !strength.isNaN, strength > 0 else {
         return nil
     }
-
-    if let stack = view as? UStackView {
-        for child in stack.children {
-            if let result = _gtkTaggedHost(in: child, tag: tag) {
-                return result
-            }
-        }
-        return nil
-    }
-
-    if let freeView = view as? GTKFreeView {
-        for child in freeView.children {
-            if let result = _gtkTaggedHost(in: child, tag: tag) {
-                return result
-            }
-        }
-    }
-
-    return nil
+    return strength < 1000 ? .normalized(strength) : .required
 }
 
 @MainActor
-extension UView: _LayoutConstraintHost {
-    private func _gtkSoloNativeOwner() -> UView {
-        guard _gtkNativeParent(of: self) != nil else { return self }
-        return (_layoutParentHost as? UView) ?? self
+private func _gtkSoloNativeOwner(
+    for host: any _GTKLayoutConstraintHost
+) -> any _GTKLayoutConstraintHost {
+    guard _gtkNativeParent(of: host._gtkLayoutView) != nil else {
+        return host
+    }
+    return (host._layoutParentHost as? any _GTKLayoutConstraintHost) ?? host
+}
+
+@MainActor
+private func _gtkResolvedTarget(
+    for intent: _LayoutConstraintIntent,
+    on host: any _GTKLayoutConstraintHost
+) -> (any _GTKLayoutConstraintHost)? {
+    switch intent.destination {
+    case .object(let identity):
+        return identity.object as? any _GTKLayoutConstraintHost
+    case .tag(let tag):
+        return host._layoutResolveTag(tag) as? any _GTKLayoutConstraintHost
+    case .parent:
+        return host._layoutParentHost as? any _GTKLayoutConstraintHost
+    case .selfTarget:
+        return host
+    case .noTarget:
+        return nil
+    }
+}
+
+@MainActor
+private func _gtkRefreshSubtree(_ host: any _GTKLayoutConstraintHost) {
+    host._layoutContextDidChange()
+    host._layoutRetryConstraints()
+    (host as? UView)?._layoutReconcileSoloNativeOwnership()
+
+    guard let freeView = host._gtkLayoutView as? GTKFreeView else {
+        return
+    }
+    for child in freeView.children {
+        guard let childHost = child as? any _GTKLayoutConstraintHost else {
+            continue
+        }
+        _gtkRefreshSubtree(childHost)
+    }
+}
+
+@MainActor
+extension UView: _GTKLayoutConstraintHost {
+    var _gtkLayoutView: GTKView { self }
+
+    func _layoutReconcileDependents(beforeRemoving target: any _GTKLayoutConstraintHost) {
+        func visit(_ host: any _GTKLayoutConstraintHost) {
+            for intent in host._layoutConstraintStore.intents
+            where intent.lifecycle == .materialized && intent.kind == .relative {
+                guard let resolved = _gtkResolvedTarget(for: intent, on: host),
+                      resolved._layoutIdentityToken === target._layoutIdentityToken
+                else {
+                    continue
+                }
+
+                host._layoutDisposeMaterialization(intent)
+                intent.markPendingTarget()
+            }
+
+            guard let freeView = host._gtkLayoutView as? GTKFreeView else {
+                return
+            }
+            for child in freeView.children {
+                guard let childHost = child as? any _GTKLayoutConstraintHost,
+                      childHost._layoutIdentityToken !== target._layoutIdentityToken else {
+                    continue
+                }
+                visit(childHost)
+            }
+        }
+
+        visit(self)
     }
 
+    func _layoutReconcileSoloNativeOwnership() {
+        let expectedOwner = _gtkSoloNativeOwner(for: self)
+        for intent in _layoutConstraintStore.intents
+        where intent.lifecycle == .materialized && intent.kind == .solo {
+            let key = intent.replacementKey
+            let handleActive = _layoutNativeHandles[key]?.isActive ?? false
+            if handleActive,
+               _layoutNativeOwnerTokens[key] === expectedOwner._layoutIdentityToken {
+                continue
+            }
+            _layoutDisposeMaterialization(intent)
+            _ = _layoutTryMaterialize(
+                intent,
+                destination: _gtkResolvedTarget(for: intent, on: self)
+            )
+        }
+    }
+}
+
+@MainActor
+extension _GTKLayoutConstraintHost {
     var _layoutParentHost: (any _LayoutConstraintHost)? {
-        guard let nativeParent = _gtkNativeParent(of: self) else {
+        guard let nativeParent = _gtkNativeParent(of: _gtkLayoutView) else {
             return nil
         }
 
@@ -162,12 +281,12 @@ extension UView: _LayoutConstraintHost {
     }
 
     func _layoutResolveTag(_ tag: Int) -> (any _LayoutConstraintHost)? {
-        var scope = _layoutParentHost as? UView
+        var scope = _layoutParentHost as? any _GTKLayoutConstraintHost
         while let current = scope {
-            if let tagged = _gtkTaggedHost(in: current, tag: tag) {
+            if let tagged = _gtkTaggedHost(in: current._gtkLayoutView, tag: tag) {
                 return tagged
             }
-            scope = current._layoutParentHost as? UView
+            scope = current._layoutParentHost as? any _GTKLayoutConstraintHost
         }
         return nil
     }
@@ -190,13 +309,19 @@ extension UView: _LayoutConstraintHost {
             return false
         }
 
-        let parent: UView
-        let source: UView?
+        let parentHost: any _GTKLayoutConstraintHost
+        let parent: GTKFreeView
+        let source: GTKView?
         let sourceAttribute: GTKConstraintAttribute
 
         switch intent.kind {
         case .solo:
-            parent = _gtkSoloNativeOwner()
+            parentHost = _gtkSoloNativeOwner(for: self)
+            guard let freeView = parentHost._gtkLayoutView as? GTKFreeView else {
+                _layoutLastMaterializationDiagnostic = .nonFreeParent
+                return false
+            }
+            parent = freeView
             switch intent.destination {
             case .noTarget:
                 source = nil
@@ -208,7 +333,7 @@ extension UView: _LayoutConstraintHost {
                     )
                     return false
                 }
-                source = self
+                source = _gtkLayoutView
                 guard let mapped = _gtkAttribute(intent.destinationAttribute) else {
                     _layoutLastMaterializationDiagnostic = .unsupportedAttribute(
                         intent.destinationAttribute
@@ -217,13 +342,13 @@ extension UView: _LayoutConstraintHost {
                 }
                 sourceAttribute = mapped
             default:
-                guard let destination = destination as? UView else {
+                guard let destination = destination as? any _GTKLayoutConstraintHost else {
                     _layoutLastMaterializationDiagnostic = .nativeConflict(
                         .sourceIsNotOwnedByParent
                     )
                     return false
                 }
-                source = destination
+                source = destination._gtkLayoutView
                 guard let mapped = _gtkAttribute(intent.destinationAttribute) else {
                     _layoutLastMaterializationDiagnostic = .unsupportedAttribute(
                         intent.destinationAttribute
@@ -234,10 +359,14 @@ extension UView: _LayoutConstraintHost {
             }
 
         case .super, .relative:
-            guard let currentParent = _layoutParentHost as? UView else {
+            guard let currentParent = _layoutParentHost as? any _GTKLayoutConstraintHost else {
                 return false
             }
-            guard let destination = destination as? UView else {
+            guard let freeView = currentParent._gtkLayoutView as? GTKFreeView else {
+                _layoutLastMaterializationDiagnostic = .nonFreeParent
+                return false
+            }
+            guard let destination = destination as? any _GTKLayoutConstraintHost else {
                 _layoutLastMaterializationDiagnostic = .nativeConflict(
                     .sourceIsNotOwnedByParent
                 )
@@ -249,9 +378,15 @@ extension UView: _LayoutConstraintHost {
                 )
                 return false
             }
-            parent = currentParent
-            source = destination
+            parentHost = currentParent
+            parent = freeView
+            source = destination._gtkLayoutView
             sourceAttribute = mapped
+        }
+
+        guard let strength = _gtkPortableConstraintStrength(intent.strength.rawValue) else {
+            _layoutLastMaterializationDiagnostic = .nativeConflict(.invalidStrength)
+            return false
         }
 
         _layoutNativeHandles[intent.replacementKey]?.remove()
@@ -259,19 +394,35 @@ extension UView: _LayoutConstraintHost {
         _layoutNativeOwnerTokens.removeValue(forKey: intent.replacementKey)
 
         do {
-            let handle = try GTKConstraint.install(
-                in: parent,
-                target: self,
-                targetAttribute: targetAttribute,
-                relation: _gtkRelation(intent.relation),
-                source: source,
-                sourceAttribute: sourceAttribute,
-                multiplier: Double(intent.multiplier),
-                constant: Double(intent.constant.wrappedValue),
-                strength: intent.strength.rawValue
-            )
+            let handle: GTKConstraintHandle
+            switch strength {
+            case .normalized(let value):
+                handle = try GTKConstraint.install(
+                    in: parent,
+                    target: _gtkLayoutView,
+                    targetAttribute: targetAttribute,
+                    relation: _gtkRelation(intent.relation),
+                    source: source,
+                    sourceAttribute: sourceAttribute,
+                    multiplier: Double(intent.multiplier),
+                    constant: Double(intent.constant.wrappedValue),
+                    strength: value
+                )
+            case .required:
+                handle = try GTKConstraint.install(
+                    in: parent,
+                    target: _gtkLayoutView,
+                    targetAttribute: targetAttribute,
+                    relation: _gtkRelation(intent.relation),
+                    source: source,
+                    sourceAttribute: sourceAttribute,
+                    multiplier: Double(intent.multiplier),
+                    constant: Double(intent.constant.wrappedValue),
+                    nativeStrength: .required
+                )
+            }
             _layoutNativeHandles[intent.replacementKey] = handle
-            _layoutNativeOwnerTokens[intent.replacementKey] = parent._layoutIdentityToken
+            _layoutNativeOwnerTokens[intent.replacementKey] = parentHost._layoutIdentityToken
             _layoutInstallStateListener(for: intent)
             _layoutLastMaterializationDiagnostic = nil
             return true
@@ -295,78 +446,11 @@ extension UView: _LayoutConstraintHost {
     }
 
     func _layoutNotifyHierarchyChanged() {
-        var current: UView? = self
+        _gtkRefreshSubtree(self)
+        var current = _layoutParentHost as? any _GTKLayoutConstraintHost
         while let host = current {
-            host._layoutRefreshSubtree()
-            current = host._layoutParentHost as? UView
-        }
-    }
-
-    func _layoutReconcileDependents(beforeRemoving target: UView) {
-        func visit(_ view: UView) {
-            for intent in view._layoutConstraintStore.intents
-            where intent.lifecycle == .materialized && intent.kind == .relative {
-                guard let resolved = view._layoutResolveDestination(for: intent),
-                      resolved._layoutIdentityToken === target._layoutIdentityToken
-                else {
-                    continue
-                }
-
-                view._layoutDisposeMaterialization(intent)
-                intent.markPendingTarget()
-            }
-
-            for child in view.children {
-                guard let child = child as? UView,
-                      child !== target
-                else {
-                    continue
-                }
-                visit(child)
-            }
-        }
-
-        visit(self)
-    }
-
-    private func _layoutResolveDestination(
-        for intent: _LayoutConstraintIntent
-    ) -> UView? {
-        switch intent.destination {
-        case .object(let identity):
-            return identity.object as? UView
-        case .tag(let tag):
-            return _layoutResolveTag(tag) as? UView
-        case .parent:
-            return _layoutParentHost as? UView
-        case .selfTarget:
-            return self
-        case .noTarget:
-            return nil
-        }
-    }
-
-    private func _layoutRefreshSubtree() {
-        _layoutContextDidChange()
-        _layoutRetryConstraints()
-        _layoutReconcileSoloNativeOwnership()
-        for child in children {
-            (child as? UView)?._layoutRefreshSubtree()
-        }
-    }
-
-    private func _layoutReconcileSoloNativeOwnership() {
-        let expectedOwner = _gtkSoloNativeOwner()
-        for intent in _layoutConstraintStore.intents
-        where intent.lifecycle == .materialized && intent.kind == .solo {
-            let key = intent.replacementKey
-            let handleActive = _layoutNativeHandles[key]?.isActive ?? false
-            if handleActive,
-               _layoutNativeOwnerTokens[key] === expectedOwner._layoutIdentityToken {
-                continue
-            }
-            _layoutDisposeMaterialization(intent)
-            _ = _layoutTryMaterialize(intent, destination: _layoutResolveDestination(for: intent))
+            _gtkRefreshSubtree(host)
+            current = host._layoutParentHost as? any _GTKLayoutConstraintHost
         }
     }
 

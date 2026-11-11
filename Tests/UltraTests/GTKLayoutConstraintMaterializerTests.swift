@@ -79,18 +79,81 @@ private func gtkLayoutTestHasAdjacentLines(
     return false
 }
 
-private func gtkLayoutTestOccurrences(
-    _ haystack: String,
-    _ needle: String
-) -> Int {
-    guard !needle.isEmpty else { return 0 }
-    var count = 0
-    var searchRange = haystack.startIndex..<haystack.endIndex
-    while let found = haystack.range(of: needle, range: searchRange) {
-        count += 1
-        searchRange = found.upperBound..<haystack.endIndex
+private func gtkLayoutTestSubstring(
+    _ source: String,
+    from startFragment: String,
+    to endFragment: String
+) -> String? {
+    guard let start = source.range(of: startFragment),
+          let end = source.range(of: endFragment, range: start.upperBound..<source.endIndex),
+          start.lowerBound < end.lowerBound else {
+        return nil
     }
-    return count
+    return String(source[start.lowerBound..<end.lowerBound])
+}
+
+private func gtkLayoutTestContainsInOrder(
+    _ source: String,
+    _ fragments: [String]
+) -> Bool {
+    var cursor = source.startIndex
+    for fragment in fragments {
+        guard let range = source.range(of: fragment, range: cursor..<source.endIndex) else {
+            return false
+        }
+        cursor = range.upperBound
+    }
+    return true
+}
+
+private func gtkLayoutTestOccurrenceCount(of fragment: String, in source: String) -> Int {
+    source.components(separatedBy: fragment).count - 1
+}
+
+@MainActor
+private func gtkLayoutNativeConstraintEndpoints(
+    in parent: UView
+) -> [(target: OpaquePointer, source: OpaquePointer?)] {
+    let manager = parent.withNativeWidget { widget in
+        gtk_widget_get_layout_manager(UnsafeMutablePointer<GtkWidget>(widget))
+    }
+    guard let manager else { return [] }
+
+    let constraintLayout = OpaquePointer(UnsafeMutableRawPointer(manager))
+    let model = gtk_constraint_layout_observe_constraints(constraintLayout)
+    defer { g_object_unref(UnsafeMutableRawPointer(model)) }
+
+    var endpoints: [(target: OpaquePointer, source: OpaquePointer?)] = []
+    let count = Int(g_list_model_get_n_items(model))
+    for index in 0..<count {
+        guard let item = g_list_model_get_item(model, UInt32(index)) else { continue }
+        defer { g_object_unref(UnsafeMutableRawPointer(item)) }
+        let constraint = OpaquePointer(UnsafeMutableRawPointer(item))
+        if let target = gtk_constraint_get_target(constraint) {
+            let source = gtk_constraint_get_source(constraint)
+            endpoints.append((target: target, source: source))
+        }
+    }
+    return endpoints
+}
+
+private func runGTKLayoutApp(
+    _ body: @escaping @MainActor (GTKApplication) -> Void
+) -> Int32 {
+    MainActor.assumeIsolated {
+        gtk_init()
+        let application = GTKApplication(
+            applicationID: "com.swiftstream.ultra.gtk.layout.image.tests",
+            nonUnique: true
+        )
+        _ = application.onActivate(body)
+        return application.run()
+    }
+}
+
+@MainActor
+private final class GTKLayoutWeakImageReference {
+    weak var value: UImage?
 }
 
 @MainActor
@@ -99,7 +162,7 @@ final class GTKLayoutConstraintMaterializerTests: XCTestCase {
         gtk_init()
     }
 
-    private func widgetPointer(_ view: UView) -> UnsafeMutablePointer<GtkWidget> {
+    private func widgetPointer(_ view: GTKView) -> UnsafeMutablePointer<GtkWidget> {
         view.withNativeWidget { pointer in
             UnsafeMutableRawPointer(pointer).assumingMemoryBound(to: GtkWidget.self)
         }
@@ -122,8 +185,8 @@ final class GTKLayoutConstraintMaterializerTests: XCTestCase {
     }
 
     private func emitRelativeIntent(
-        from target: UView,
-        to source: UView,
+        from target: any _GTKLayoutConstraintHost,
+        to source: any _GTKLayoutConstraintHost,
         targetAttribute: _LayoutAttribute,
         sourceAttribute: _LayoutAttribute,
         multiplier: CGFloat = 1,
@@ -147,7 +210,7 @@ final class GTKLayoutConstraintMaterializerTests: XCTestCase {
 
     private func handle(
         for intent: _LayoutConstraintIntent,
-        on view: UView,
+        on view: any _GTKLayoutConstraintHost,
         file: StaticString = #filePath,
         line: UInt = #line
     ) -> GTKConstraintHandle? {
@@ -160,7 +223,7 @@ final class GTKLayoutConstraintMaterializerTests: XCTestCase {
 
     private func ownerToken(
         for intent: _LayoutConstraintIntent,
-        on view: UView,
+        on view: any _GTKLayoutConstraintHost,
         file: StaticString = #filePath,
         line: UInt = #line
     ) -> _LayoutObjectIdentityToken? {
@@ -172,7 +235,7 @@ final class GTKLayoutConstraintMaterializerTests: XCTestCase {
     }
 
     private func soloIntent(
-        in view: UView,
+        in view: any _GTKLayoutConstraintHost,
         file: StaticString = #filePath,
         line: UInt = #line
     ) -> _LayoutConstraintIntent? {
@@ -707,17 +770,530 @@ final class GTKLayoutConstraintMaterializerTests: XCTestCase {
             XCTAssertEqual(view._layoutLastMaterializationDiagnostic, .nativeConflict(.invalidStrength))
         }
 
-        for strength in [Float.infinity, 1200] {
+        for (strength, expectedNativeStrength) in [
+            (Float(0.5), 1),
+            (Float(500), 500),
+            (Float(750), 750),
+        ] {
             let view = UView().width(CGFloat(20) ! strength)
             guard let intent = view._layoutConstraintStore.intents.first,
                   let handle = handle(for: intent, on: view) else {
-                return XCTFail("Expected clamped strength to materialize")
+                return XCTFail("Expected normalized portable strength to materialize")
             }
             XCTAssertEqual(intent.lifecycle, .materialized)
-            XCTAssertEqual(handle.nativeStrength, 1000)
-            XCTAssertTrue(handle.strengthWasClamped)
+            XCTAssertEqual(handle.nativeStrength, expectedNativeStrength)
+            XCTAssertEqual(handle.strengthWasClamped, strength < 1)
+        }
+
+        for strength in [Float(1000), 1200, .infinity] {
+            let view = UView().width(CGFloat(20) ! strength)
+            guard let intent = view._layoutConstraintStore.intents.first,
+                  let handle = handle(for: intent, on: view) else {
+                return XCTFail("Expected portable maximum strength to materialize")
+            }
+            XCTAssertEqual(intent.lifecycle, .materialized)
+            XCTAssertEqual(handle.nativeStrength, 1001001000)
+            XCTAssertFalse(handle.strengthWasClamped)
             XCTAssertEqual(view.constraintCount, 1)
         }
+    }
+
+    func testPortableRequiredStrengthUsesTheExactGtkPictureHostAndParentOwner() async {
+        initializeGTK()
+
+        let image = UImage()
+        let picturePointer = widgetPointer(image)
+        let pictureIdentity = UInt(bitPattern: picturePointer)
+        XCTAssertTrue(_GTKLayoutHostRegistry.shared.host(for: picturePointer) === image)
+
+        image.width(CGFloat(20) ! Float(1000))
+        guard let intent = soloIntent(in: image) else {
+            return
+        }
+        XCTAssertEqual(intent.lifecycle, .pendingContext)
+        XCTAssertTrue(image._layoutNativeHandles.isEmpty)
+        XCTAssertTrue(image._layoutNativeOwnerTokens.isEmpty)
+
+        let parent = UView()
+        XCTAssertTrue(_GTKLayoutHostRegistry.shared.host(for: widgetPointer(parent)) === parent)
+        parent.append(image)
+
+        guard let handle = handle(for: intent, on: image),
+              let owner = ownerToken(for: intent, on: image) else {
+            return
+        }
+        XCTAssertTrue(intent === image._layoutConstraintStore.intents.first)
+        XCTAssertEqual(intent.lifecycle, .materialized)
+        XCTAssertTrue(handle.isActive)
+        XCTAssertEqual(handle.nativeStrength, 1001001000)
+        XCTAssertFalse(handle.strengthWasClamped)
+        XCTAssertEqual(parent.constraintCount, 1)
+        XCTAssertTrue(owner === parent._layoutIdentityToken)
+        XCTAssertEqual(UInt(bitPattern: widgetPointer(image)), pictureIdentity)
+        XCTAssertTrue(_GTKLayoutHostRegistry.shared.host(for: picturePointer) === image)
+        let endpoints = gtkLayoutNativeConstraintEndpoints(in: parent)
+        XCTAssertEqual(endpoints.count, 1)
+        XCTAssertEqual(endpoints.first?.target, OpaquePointer(picturePointer))
+        XCTAssertNil(endpoints.first?.source)
+    }
+
+    func testUImageScalarWidthAndHeightWaitForCompatibleParentAndTargetExactPicture() async {
+        initializeGTK()
+
+        let image = UImage()
+        let picturePointer = widgetPointer(image)
+        image.width(CGFloat(31) ! Float(1000))
+        image.height(CGFloat(27) ! Float(1000))
+
+        let intents = image._layoutConstraintStore.intents
+        XCTAssertEqual(intents.count, 2)
+        XCTAssertTrue(intents.allSatisfy { $0.kind == .solo })
+        XCTAssertTrue(intents.allSatisfy { $0.lifecycle == .pendingContext })
+        XCTAssertTrue(image._layoutNativeHandles.isEmpty)
+        XCTAssertTrue(image._layoutNativeOwnerTokens.isEmpty)
+
+        let parent = UView()
+        parent.append(image)
+
+        guard let widthIntent = intents.first(where: { $0.sourceAttribute == .width }),
+              let heightIntent = intents.first(where: { $0.sourceAttribute == .height }),
+              let widthHandle = handle(for: widthIntent, on: image),
+              let heightHandle = handle(for: heightIntent, on: image),
+              let widthOwner = ownerToken(for: widthIntent, on: image),
+              let heightOwner = ownerToken(for: heightIntent, on: image) else {
+            return XCTFail("Expected both UImage scalar dimensions to materialize")
+        }
+
+        XCTAssertTrue(intents.allSatisfy { $0.lifecycle == .materialized })
+        XCTAssertTrue(widthHandle.isActive)
+        XCTAssertTrue(heightHandle.isActive)
+        XCTAssertEqual(widthHandle.nativeTargetAttribute, Int32(GTK_CONSTRAINT_ATTRIBUTE_WIDTH.rawValue))
+        XCTAssertEqual(heightHandle.nativeTargetAttribute, Int32(GTK_CONSTRAINT_ATTRIBUTE_HEIGHT.rawValue))
+        XCTAssertEqual(widthHandle.nativeSourceAttribute, GTKConstraintAttribute.none.rawValue)
+        XCTAssertEqual(heightHandle.nativeSourceAttribute, GTKConstraintAttribute.none.rawValue)
+        XCTAssertEqual(widthHandle.nativeConstant, 31)
+        XCTAssertEqual(heightHandle.nativeConstant, 27)
+        XCTAssertEqual(widthHandle.nativeStrength, 1001001000)
+        XCTAssertEqual(heightHandle.nativeStrength, 1001001000)
+        XCTAssertFalse(widthHandle.strengthWasClamped)
+        XCTAssertFalse(heightHandle.strengthWasClamped)
+        XCTAssertTrue(widthOwner === parent._layoutIdentityToken)
+        XCTAssertTrue(heightOwner === parent._layoutIdentityToken)
+        XCTAssertEqual(parent.constraintCount, 2)
+        XCTAssertEqual(UInt(bitPattern: widgetPointer(image)), UInt(bitPattern: picturePointer))
+
+        let endpoints = gtkLayoutNativeConstraintEndpoints(in: parent)
+        XCTAssertEqual(endpoints.count, 2)
+        XCTAssertTrue(endpoints.allSatisfy { $0.target == OpaquePointer(picturePointer) })
+        XCTAssertTrue(endpoints.allSatisfy { $0.source == nil })
+    }
+
+    func testUImageRelativeAndSuperviewConstraintsTargetExactPicture() async {
+        initializeGTK()
+
+        let relativeParent = UView()
+        let target = UView()
+        let image = UImage()
+        relativeParent.body {
+            target
+            image
+        }
+        image.leading(to: target, 11)
+
+        guard let relativeIntent = image._layoutConstraintStore.intents.first,
+              let relativeHandle = handle(for: relativeIntent, on: image) else {
+            return XCTFail("Expected the UImage-to-UView relative constraint")
+        }
+        XCTAssertEqual(relativeIntent.kind, .relative)
+        XCTAssertEqual(relativeIntent.lifecycle, .materialized)
+        XCTAssertTrue(relativeHandle.isActive)
+        XCTAssertEqual(relativeParent.constraintCount, 1)
+        let relativeEndpoints = gtkLayoutNativeConstraintEndpoints(in: relativeParent)
+        XCTAssertEqual(relativeEndpoints.count, 1)
+        XCTAssertEqual(relativeEndpoints[0].target, OpaquePointer(widgetPointer(image)))
+        XCTAssertEqual(relativeEndpoints[0].source, OpaquePointer(widgetPointer(target)))
+
+        let edges = UImage().edgesToSuperview(6)
+        XCTAssertEqual(edges._layoutConstraintStore.count, 4)
+        XCTAssertTrue(edges._layoutConstraintStore.intents.allSatisfy { $0.lifecycle == .pendingContext })
+        let edgeParent = UView()
+        edgeParent.append(edges)
+        XCTAssertEqual(edgeParent.constraintCount, 4)
+        XCTAssertTrue(edges._layoutConstraintStore.intents.allSatisfy { $0.lifecycle == .materialized })
+        let edgeEndpoints = gtkLayoutNativeConstraintEndpoints(in: edgeParent)
+        XCTAssertEqual(edgeEndpoints.count, 4)
+        XCTAssertTrue(edgeEndpoints.allSatisfy { $0.target == OpaquePointer(widgetPointer(edges)) })
+        XCTAssertTrue(edgeEndpoints.allSatisfy { $0.source == OpaquePointer(widgetPointer(edgeParent)) })
+
+        let centered = UImage().centerInSuperview()
+        XCTAssertEqual(centered._layoutConstraintStore.count, 2)
+        XCTAssertTrue(centered._layoutConstraintStore.intents.allSatisfy { $0.lifecycle == .pendingContext })
+        let centerParent = UView()
+        centerParent.append(centered)
+        XCTAssertEqual(centerParent.constraintCount, 2)
+        XCTAssertTrue(centered._layoutConstraintStore.intents.allSatisfy { $0.lifecycle == .materialized })
+        let centerEndpoints = gtkLayoutNativeConstraintEndpoints(in: centerParent)
+        XCTAssertEqual(centerEndpoints.count, 2)
+        XCTAssertTrue(centerEndpoints.allSatisfy { $0.target == OpaquePointer(widgetPointer(centered)) })
+        XCTAssertTrue(centerEndpoints.allSatisfy { $0.source == OpaquePointer(widgetPointer(centerParent)) })
+    }
+
+    func testUImageStateDimensionUses750AndSurvivesParentDetachAndReparent() async {
+        initializeGTK()
+
+        let state = State(wrappedValue: CGFloat(84))
+        let image = UImage().height(state)
+        guard let intent = image._layoutConstraintStore.intents.first else {
+            return XCTFail("Expected the UImage State-backed height intent")
+        }
+        let intentID = intent.id
+        let replacementKey = intent.replacementKey
+        XCTAssertEqual(intent.sourceAttribute, .height)
+        XCTAssertTrue(intent.constant === state)
+        XCTAssertEqual(intent.strength.rawValue, 750)
+        XCTAssertEqual(intent.lifecycle, .pendingContext)
+        XCTAssertTrue(image._layoutNativeHandles.isEmpty)
+        XCTAssertTrue(image._layoutNativeOwnerTokens.isEmpty)
+        XCTAssertTrue(image._layoutStateListeners.isEmpty)
+
+        let parentA = UView()
+        parentA.append(image)
+        guard let handleA = handle(for: intent, on: image),
+              let ownerA = ownerToken(for: intent, on: image) else {
+            return XCTFail("Expected State dimension to materialize under parent A")
+        }
+        XCTAssertEqual(intent.lifecycle, .materialized)
+        XCTAssertEqual(handleA.nativeConstant, 84)
+        XCTAssertEqual(handleA.nativeStrength, 750)
+        XCTAssertTrue(intent.constant === state)
+        XCTAssertTrue(ownerA === parentA._layoutIdentityToken)
+        XCTAssertEqual(image._layoutStateListeners.count, 1)
+        XCTAssertEqual(parentA.constraintCount, 1)
+
+        state.wrappedValue = 113
+        XCTAssertTrue(handleA === image._layoutNativeHandles[replacementKey])
+        XCTAssertEqual(handleA.nativeConstant, 113)
+        XCTAssertEqual(handleA.nativeStrength, 750)
+        XCTAssertEqual(image._layoutStateListeners.count, 1)
+
+        parentA.remove(image)
+        XCTAssertFalse(handleA.isActive)
+        XCTAssertEqual(intent.lifecycle, .pendingContext)
+        XCTAssertEqual(intent.id, intentID)
+        XCTAssertEqual(intent.replacementKey, replacementKey)
+        XCTAssertTrue(intent.constant === state)
+        XCTAssertTrue(image._layoutNativeHandles.isEmpty)
+        XCTAssertTrue(image._layoutNativeOwnerTokens.isEmpty)
+        XCTAssertTrue(image._layoutStateListeners.isEmpty)
+        XCTAssertEqual(parentA.constraintCount, 0)
+
+        state.wrappedValue = 139
+        XCTAssertTrue(image._layoutNativeHandles.isEmpty)
+
+        let parentB = UView()
+        parentB.append(image)
+        guard let handleB = handle(for: intent, on: image),
+              let ownerB = ownerToken(for: intent, on: image) else {
+            return XCTFail("Expected the same State dimension to retry under parent B")
+        }
+        XCTAssertTrue(intent === image._layoutConstraintStore.intents.first)
+        XCTAssertEqual(intent.lifecycle, .materialized)
+        XCTAssertEqual(intent.id, intentID)
+        XCTAssertEqual(intent.replacementKey, replacementKey)
+        XCTAssertTrue(intent.constant === state)
+        XCTAssertEqual(handleB.nativeConstant, 139)
+        XCTAssertEqual(handleB.nativeStrength, 750)
+        XCTAssertTrue(handleB.isActive)
+        XCTAssertFalse(handleB === handleA)
+        XCTAssertTrue(ownerB === parentB._layoutIdentityToken)
+        XCTAssertEqual(image._layoutStateListeners.count, 1)
+        XCTAssertEqual(parentB.constraintCount, 1)
+    }
+
+    func testWeakGtkLayoutHostRegistryCleansUpExactWidgetPointer() async {
+        initializeGTK()
+
+        let reference = GTKLayoutWeakImageReference()
+        var pointer: UnsafeMutablePointer<GtkWidget>!
+        do {
+            let image = UImage()
+            reference.value = image
+            pointer = widgetPointer(image)
+            XCTAssertTrue(_GTKLayoutHostRegistry.shared.host(for: pointer) === image)
+        }
+
+        XCTAssertNil(reference.value, "The registry must not retain a GTK host")
+        XCTAssertNil(_GTKLayoutHostRegistry.shared.host(for: pointer))
+    }
+
+    func testRemovingUImageRelativeTargetDisposesAndPreservesTheSameIntent() async {
+        initializeGTK()
+
+        let state = State(wrappedValue: CGFloat(8))
+        let parent = UView()
+        let target = UImage()
+        let dependent = UView()
+        parent.body {
+            target
+            dependent
+        }
+        dependent.leading(to: target, state)
+
+        guard let intent = dependent._layoutConstraintStore.intents.first,
+              let oldHandle = dependent._layoutNativeHandles[intent.replacementKey]
+        else {
+            return XCTFail("Expected a materialized UImage-target constraint")
+        }
+        let intentID = intent.id
+        let intentRelation = intent.relation
+        let replacementKey = intent.replacementKey
+        XCTAssertEqual(intent.destination, target._layoutTargetIdentity)
+        XCTAssertTrue(_GTKLayoutHostRegistry.shared.host(for: widgetPointer(target)) === target)
+        XCTAssertTrue(intent.constant === state)
+        XCTAssertEqual(intent.lifecycle, .materialized)
+        XCTAssertTrue(oldHandle.isActive)
+        XCTAssertEqual(parent.constraintCount, 1)
+        XCTAssertTrue(
+            dependent._layoutNativeOwnerTokens[intent.replacementKey] === parent._layoutIdentityToken
+        )
+        XCTAssertEqual(dependent._layoutStateListeners.count, 1)
+        let endpoints = gtkLayoutNativeConstraintEndpoints(in: parent)
+        XCTAssertEqual(endpoints.count, 1)
+        XCTAssertEqual(endpoints[0].target, OpaquePointer(widgetPointer(dependent)))
+        XCTAssertEqual(endpoints[0].source, OpaquePointer(widgetPointer(target)))
+
+        parent.remove(target)
+
+        XCTAssertFalse(oldHandle.isActive)
+        XCTAssertEqual(intent.lifecycle, .pendingTarget)
+        XCTAssertEqual(intent.id, intentID)
+        XCTAssertEqual(intent.relation, intentRelation)
+        XCTAssertEqual(intent.replacementKey, replacementKey)
+        XCTAssertTrue(intent === dependent._layoutConstraintStore.intents.first)
+        XCTAssertTrue(intent.constant === state)
+        XCTAssertTrue(dependent._layoutNativeHandles.isEmpty)
+        XCTAssertTrue(dependent._layoutNativeOwnerTokens.isEmpty)
+        XCTAssertTrue(dependent._layoutStateListeners.isEmpty)
+        XCTAssertEqual(parent.constraintCount, 0)
+
+        state.wrappedValue = 19
+        XCTAssertTrue(dependent._layoutNativeHandles.isEmpty)
+
+        parent.append(target)
+
+        guard let newHandle = dependent._layoutNativeHandles[intent.replacementKey] else {
+            return XCTFail("Expected the same object-target intent to retry")
+        }
+        XCTAssertFalse(newHandle === oldHandle)
+        XCTAssertEqual(newHandle.nativeConstant, 19)
+        XCTAssertTrue(newHandle.isActive)
+        XCTAssertEqual(intent.lifecycle, .materialized)
+        XCTAssertEqual(intent.id, intentID)
+        XCTAssertEqual(intent.relation, intentRelation)
+        XCTAssertEqual(intent.replacementKey, replacementKey)
+        XCTAssertTrue(intent.constant === state)
+        XCTAssertEqual(dependent._layoutStateListeners.count, 1)
+        XCTAssertEqual(dependent._layoutNativeOwnerTokens.count, 1)
+        XCTAssertEqual(parent.constraintCount, 1)
+    }
+
+    func testTaggedUImageResolvesAsAGtkLayoutTarget() async {
+        initializeGTK()
+
+        let parent = UView()
+        let dependent = UView().leading(to: 42, 5)
+        let target = UImage().tag(42)
+        parent.body {
+            dependent
+            target
+        }
+
+        guard let intent = dependent._layoutConstraintStore.intents.first,
+              let handle = handle(for: intent, on: dependent) else {
+            return XCTFail("Expected the tagged UImage target to materialize")
+        }
+        XCTAssertEqual(intent.lifecycle, .materialized)
+        XCTAssertTrue(handle.isActive)
+        XCTAssertEqual(parent.constraintCount, 1)
+        XCTAssertEqual(dependent._layoutStateListeners.count, 1)
+        let endpoints = gtkLayoutNativeConstraintEndpoints(in: parent)
+        XCTAssertEqual(endpoints.count, 1)
+        XCTAssertEqual(endpoints[0].target, OpaquePointer(widgetPointer(dependent)))
+        XCTAssertEqual(endpoints[0].source, OpaquePointer(widgetPointer(target)))
+    }
+
+    func testUImageStructuralParentsDiagnoseAndCompatibleParentsRetry() async {
+        initializeGTK()
+
+        let stackImage = UImage().width(CGFloat(44) ! Float(1000))
+        let stack = UVStack()
+        stack.subviews { stackImage }
+        let stackIntent = stackImage._layoutConstraintStore.intents[0]
+        XCTAssertEqual(stackIntent.lifecycle, .pendingContext)
+        XCTAssertEqual(stackImage._layoutLastMaterializationDiagnostic, .specializedParent)
+        XCTAssertTrue(stackImage._layoutNativeHandles.isEmpty)
+        XCTAssertTrue(stackImage._layoutNativeOwnerTokens.isEmpty)
+        stack.remove(stackImage)
+        XCTAssertEqual(stackIntent.lifecycle, .pendingContext)
+        XCTAssertTrue(stackImage._layoutNativeHandles.isEmpty)
+        XCTAssertTrue(stackImage._layoutNativeOwnerTokens.isEmpty)
+        let stackRetryParent = UView()
+        stackRetryParent.append(stackImage)
+        XCTAssertEqual(stackIntent.lifecycle, .materialized)
+        XCTAssertEqual(stackImage._layoutLastMaterializationDiagnostic, nil)
+        XCTAssertEqual(stackRetryParent.constraintCount, 1)
+
+        let scrollImage = UImage().width(CGFloat(45) ! Float(1000))
+        let scroll = UScrollView()
+        scroll.body { scrollImage }
+        let scrollIntent = scrollImage._layoutConstraintStore.intents[0]
+        XCTAssertEqual(scrollIntent.lifecycle, .pendingContext)
+        XCTAssertEqual(scrollImage._layoutLastMaterializationDiagnostic, .nonFreeParent)
+        XCTAssertTrue(scrollImage._layoutNativeHandles.isEmpty)
+        XCTAssertTrue(scrollImage._layoutNativeOwnerTokens.isEmpty)
+        scroll.body {
+            // Removing the one document publishes the native detach before layout retry.
+        }
+        XCTAssertEqual(scrollIntent.lifecycle, .pendingContext)
+        XCTAssertTrue(scrollImage._layoutNativeHandles.isEmpty)
+        XCTAssertTrue(scrollImage._layoutNativeOwnerTokens.isEmpty)
+        let scrollRetryParent = UView()
+        scrollRetryParent.append(scrollImage)
+        XCTAssertEqual(scrollIntent.lifecycle, .materialized)
+        XCTAssertEqual(scrollImage._layoutLastMaterializationDiagnostic, nil)
+        XCTAssertEqual(scrollRetryParent.constraintCount, 1)
+
+        let windowImage = UImage().width(CGFloat(46) ! Float(1000))
+        let status = runGTKLayoutApp { application in
+            let window = Window { windowImage }
+            let nativeWindow = application.makeWindow()
+            window._installGTKHierarchy(into: nativeWindow, runtime: application.runtime)
+
+            let windowIntent = windowImage._layoutConstraintStore.intents[0]
+            XCTAssertEqual(windowIntent.lifecycle, .pendingContext)
+            XCTAssertEqual(windowImage._layoutLastMaterializationDiagnostic, .nonFreeParent)
+            XCTAssertTrue(windowImage._layoutNativeHandles.isEmpty)
+            XCTAssertTrue(windowImage._layoutNativeOwnerTokens.isEmpty)
+
+            window._teardownGTKHierarchy()
+            XCTAssertEqual(windowIntent.lifecycle, .pendingContext)
+            XCTAssertTrue(windowImage._layoutNativeHandles.isEmpty)
+            XCTAssertTrue(windowImage._layoutNativeOwnerTokens.isEmpty)
+
+            let windowRetryParent = UView()
+            windowRetryParent.append(windowImage)
+            XCTAssertEqual(windowIntent.lifecycle, .materialized)
+            XCTAssertEqual(windowImage._layoutLastMaterializationDiagnostic, nil)
+            XCTAssertEqual(windowRetryParent.constraintCount, 1)
+            application.quit()
+        }
+        XCTAssertEqual(status, 0)
+    }
+
+    func testHierarchyNotificationsPreserveRuntimeAttachAndDetachOrdering() throws {
+        let primitives = try gtkLayoutTestSource(named: "Sources/Kit/Views/Linux/LinuxPrimitives.swift")
+        let scroll = try gtkLayoutTestSource(named: "Sources/Kit/Views/Linux/LinuxScrollView.swift")
+        let window = try gtkLayoutTestSource(named: "Sources/Kit/Controllers/LinuxWindow.swift")
+
+        let stackSource = try XCTUnwrap(
+            gtkLayoutTestSubstring(
+                primitives,
+                from: "open class UStackView: GTKBox {",
+                to: "open class UVStack: UStackView {"
+            )
+        )
+        let stackAppend = try XCTUnwrap(
+            gtkLayoutTestSubstring(
+                stackSource,
+                from: "public override func _didAppendChild(_ child: GTKView) {",
+                to: "public override func _didRemoveChild(_ child: GTKView) {"
+            )
+        )
+        let stackRemove = try XCTUnwrap(
+            gtkLayoutTestSubstring(
+                stackSource,
+                from: "public override func _didRemoveChild(_ child: GTKView) {",
+                to: "private func applyDesiredConfiguration() {"
+            )
+        )
+        XCTAssertTrue(
+            gtkLayoutTestContainsInOrder(
+                stackAppend,
+                ["attachable._attachGTKRuntime(attachedRuntime)", "_layoutNotifyHierarchyChanged()"]
+            ),
+            "Stack insertion must retain runtime attach before layout notification"
+        )
+        XCTAssertEqual(gtkLayoutTestOccurrenceCount(of: "_attachGTKRuntime(", in: stackAppend), 1)
+        XCTAssertTrue(
+            gtkLayoutTestContainsInOrder(
+                stackRemove,
+                ["attachable._detachGTKRuntime()", "_layoutNotifyHierarchyChanged()"]
+            ),
+            "Stack removal must retain runtime detach before layout notification"
+        )
+        XCTAssertEqual(gtkLayoutTestOccurrenceCount(of: "_detachGTKRuntime()", in: stackRemove), 1)
+
+        let scrollSet = try XCTUnwrap(
+            gtkLayoutTestSubstring(
+                scroll,
+                from: "public override func _didSetChild(_ child: GTKView) {",
+                to: "public override func _didRemoveChild(_ child: GTKView) {"
+            )
+        )
+        let scrollRemove = try XCTUnwrap(
+            gtkLayoutTestSubstring(
+                scroll,
+                from: "public override func _didRemoveChild(_ child: GTKView) {",
+                to: "deinit {"
+            )
+        )
+        XCTAssertTrue(
+            gtkLayoutTestContainsInOrder(
+                scrollSet,
+                ["currentDocument = child", "_attachGTKRuntime(attachedRuntime)", "_layoutNotifyHierarchyChanged()"]
+            ),
+            "Scroll insertion must keep document publication and runtime attach before layout notification"
+        )
+        XCTAssertEqual(gtkLayoutTestOccurrenceCount(of: "_attachGTKRuntime(", in: scrollSet), 1)
+        XCTAssertTrue(
+            gtkLayoutTestContainsInOrder(
+                scrollRemove,
+                ["_detachGTKRuntime()", "currentDocument = nil", "_layoutNotifyHierarchyChanged()"]
+            ),
+            "Scroll removal must keep runtime detach and document clearing before layout notification"
+        )
+        XCTAssertEqual(gtkLayoutTestOccurrenceCount(of: "_detachGTKRuntime()", in: scrollRemove), 1)
+
+        let windowInstall = try XCTUnwrap(
+            gtkLayoutTestSubstring(
+                window,
+                from: "package func _installGTKHierarchy(",
+                to: "package func _observeNextGTKConfigurationPublicationCompletionForTesting("
+            )
+        )
+        let windowTeardown = try XCTUnwrap(
+            gtkLayoutTestSubstring(
+                window,
+                from: "package func _teardownGTKHierarchy() {",
+                to: "private func size("
+            )
+        )
+        XCTAssertTrue(
+            gtkLayoutTestContainsInOrder(
+                windowInstall,
+                ["nativeWindow.setChild(rootView)", "_layoutNotifyHierarchyChanged()", "_attachGTKRuntime(runtime)"]
+            ),
+            "Window installation must set the native child, notify layout, then attach runtime"
+        )
+        XCTAssertEqual(gtkLayoutTestOccurrenceCount(of: "_attachGTKRuntime(", in: windowInstall), 1)
+        XCTAssertTrue(
+            gtkLayoutTestContainsInOrder(
+                windowTeardown,
+                ["_detachGTKRuntime()", "nativeWindow?.setChild(nil)", "_layoutNotifyHierarchyChanged()", "retainedRoot = nil"]
+            ),
+            "Window teardown must detach runtime and native root before layout notification and release"
+        )
+        XCTAssertEqual(gtkLayoutTestOccurrenceCount(of: "_detachGTKRuntime()", in: windowTeardown), 1)
     }
 
     // MARK: - Parent-owned solo materialization
@@ -737,7 +1313,7 @@ final class GTKLayoutConstraintMaterializerTests: XCTestCase {
         XCTAssertEqual(child._layoutNativeHandles.count, 1)
         XCTAssertTrue(handle.isActive)
         XCTAssertEqual(handle.nativeConstant, 96)
-        XCTAssertEqual(handle.nativeStrength, 1000)
+        XCTAssertEqual(handle.nativeStrength, 1001001000)
         XCTAssertNil(child._layoutParentHost)
         XCTAssertEqual(child.constraintCount, 1)
         guard let ownerToken = ownerToken(for: intent, on: child) else { return }
@@ -773,7 +1349,7 @@ final class GTKLayoutConstraintMaterializerTests: XCTestCase {
         XCTAssertFalse(parentOwnedHandle === selfOwnedHandle, "Expected a newly installed handle")
         XCTAssertTrue(parentOwnedHandle.isActive)
         XCTAssertEqual(parentOwnedHandle.nativeConstant, 96)
-        XCTAssertEqual(parentOwnedHandle.nativeStrength, 1000)
+        XCTAssertEqual(parentOwnedHandle.nativeStrength, 1001001000)
         XCTAssertEqual(parent.constraintCount, 1, "The parent must own exactly one native constraint")
         XCTAssertEqual(child.constraintCount, 0, "No stale self-owned width constraint may remain")
         guard let ownerToken = ownerToken(for: intent, on: child) else { return }
@@ -1149,17 +1725,18 @@ final class GTKLayoutConstraintMaterializerTests: XCTestCase {
         XCTAssertEqual(superviewEdgeChild.constraintCount, 0)
     }
 
-    func testSourceInvariantsPinParentOwnedSoloAndProtectedIdentities() throws {
+    func testSourceInvariantsPinGeneralizedHostsStrengthAndTask01State() throws {
         initializeGTK()
 
         let primitivesPath = "Sources/Kit/Views/Linux/LinuxPrimitives.swift"
         let materializerPath = "Sources/Kit/Layout/GTKLayoutConstraintMaterializer.swift"
         let primitives = try gtkLayoutTestSource(named: primitivesPath)
         let materializer = try gtkLayoutTestSource(named: materializerPath)
+        let imageSource = try gtkLayoutTestSource(named: "Sources/Kit/Views/Linux/LinuxImageView.swift")
         let primitiveLines = gtkLayoutTestTrimmedLines(of: primitives)
         let materializerLines = gtkLayoutTestTrimmedLines(of: materializer)
 
-        // No runtime-attachment solo refresh helper may come back.
+        // LinuxPrimitives keeps the layout-host fields and reconciles a target before removal.
         XCTAssertFalse(
             primitives.contains("RefreshMaterializedSoloConstraintsForRuntimeAttachment"),
             "The rejected runtime-activation refresh helper must not exist"
@@ -1179,35 +1756,60 @@ final class GTKLayoutConstraintMaterializerTests: XCTestCase {
         XCTAssertTrue(
             gtkLayoutTestHasAdjacentLines(
                 primitiveLines,
-                "_layoutNativeHandles.removeAll()",
-                "_layoutNativeOwnerTokens.removeAll()"
+                "guard let target = child as? any _GTKLayoutConstraintHost else { return }",
+                "_layoutReconcileDependents(beforeRemoving: target)"
             ),
-            "The deinit purge must evict owner tokens beside handles"
+            "A GTK layout-host child must be reconciled before native removal"
         )
 
-        // Reconciliation is .solo-guarded and runs from the hierarchy refresh.
+        // UView and UImage use the same internal role and exact native GTKView identity.
+        XCTAssertTrue(
+            materializer.contains("internal protocol _GTKLayoutConstraintHost: _LayoutConstraintHost")
+        )
+        XCTAssertTrue(materializer.contains("var _gtkLayoutView: GTKView { get }"))
+        XCTAssertTrue(materializer.contains("weak var host: (any _GTKLayoutConstraintHost)?"))
+        XCTAssertTrue(materializer.contains("entries[_nativeKey(host._gtkLayoutView)]"))
+        XCTAssertTrue(materializer.contains("target: _gtkLayoutView"))
+        XCTAssertTrue(imageSource.contains("extension UImage: _GTKLayoutConstraintHost"))
+        XCTAssertTrue(
+            materializer.contains(
+                "func _layoutReconcileDependents(beforeRemoving target: any _GTKLayoutConstraintHost)"
+            )
+        )
+        for unrelatedHost in ["UButton", "UText", "UTextField", "UStackView"] {
+            XCTAssertFalse(
+                materializer.contains("extension \(unrelatedHost): _GTKLayoutConstraintHost"),
+                "\(unrelatedHost) must not be promoted to a GTK layout host"
+            )
+            XCTAssertFalse(
+                imageSource.contains("extension \(unrelatedHost): _GTKLayoutConstraintHost"),
+                "The UImage implementation must not promote \(unrelatedHost)"
+            )
+        }
+
+        // UView solo owner reconciliation stays .solo-guarded and runs after retry.
         XCTAssertTrue(materializer.contains("lifecycle == .materialized && intent.kind == .solo"))
         XCTAssertTrue(materializer.contains("func _layoutReconcileSoloNativeOwnership()"))
-        XCTAssertTrue(materializer.contains("let expectedOwner = _gtkSoloNativeOwner()"))
+        XCTAssertTrue(materializer.contains("let expectedOwner = _gtkSoloNativeOwner(for: self)"))
         XCTAssertTrue(
             gtkLayoutTestHasAdjacentLines(
                 materializerLines,
-                "_layoutRetryConstraints()",
-                "_layoutReconcileSoloNativeOwnership()"
+                "host._layoutRetryConstraints()",
+                "(host as? UView)?._layoutReconcileSoloNativeOwnership()"
             ),
-            "Solo ownership reconciliation must run from _layoutRefreshSubtree()"
+            "Solo ownership reconciliation must follow retry during subtree refresh"
         )
         XCTAssertTrue(
             gtkLayoutTestHasAdjacentLines(
                 materializerLines,
                 "case .solo:",
-                "parent = _gtkSoloNativeOwner()"
+                "parentHost = _gtkSoloNativeOwner(for: self)"
             ),
-            "The solo branch must select the native owner instead of hard-coding self"
+            "The solo branch must select the generalized native owner"
         )
         XCTAssertFalse(
             materializer.contains("parent = self"),
-            "The frozen HEAD solo owner hard-coding must be gone"
+            "The solo owner must not be hard-coded to the declaring host"
         )
 
         // Owner-token bookkeeping stays beside handle bookkeeping.
@@ -1223,7 +1825,7 @@ final class GTKLayoutConstraintMaterializerTests: XCTestCase {
             gtkLayoutTestHasAdjacentLines(
                 materializerLines,
                 "_layoutNativeHandles[intent.replacementKey] = handle",
-                "_layoutNativeOwnerTokens[intent.replacementKey] = parent._layoutIdentityToken"
+                "_layoutNativeOwnerTokens[intent.replacementKey] = parentHost._layoutIdentityToken"
             ),
             "The owner token must be written only on the successful install path"
         )
@@ -1236,34 +1838,41 @@ final class GTKLayoutConstraintMaterializerTests: XCTestCase {
             "Disposal must evict the owner token beside the handle"
         )
 
-        // No strength transform was introduced into the GTK materializer.
-        XCTAssertTrue(materializer.contains("strength: intent.strength.rawValue"))
-        XCTAssertEqual(gtkLayoutTestOccurrences(materializer, "intent.strength"), 1)
-        XCTAssertFalse(materializer.contains("* strength"))
-        XCTAssertFalse(materializer.contains("strength *"))
-        XCTAssertFalse(materializer.lowercased().contains("remap"))
-        XCTAssertFalse(materializer.lowercased().contains("clamp"))
+        // The portable ceiling maps to native REQUIRED, while sub-1000 stays normalized.
+        XCTAssertTrue(materializer.contains("strength < 1000 ? .normalized(strength) : .required"))
+        XCTAssertTrue(materializer.contains("nativeStrength: .required"))
+        XCTAssertTrue(materializer.contains("!strength.isNaN, strength > 0"))
+        XCTAssertFalse(materializer.contains("UImage"), "Strength lowering must not special-case UImage")
         XCTAssertTrue(materializer.contains("constant: Double(intent.constant.wrappedValue)"))
 
-        // Protected layout files remain byte-identical to HEAD.
+        let protectedGTKConstraint = gtkLayoutTestLaneRoot
+            .deletingLastPathComponent()
+            .appendingPathComponent("UltraGTK/Sources/UltraGTK/GTKConstraint.swift")
+        XCTAssertEqual(
+            try gtkLayoutTestSHA256(of: protectedGTKConstraint),
+            "f6e2eecc8f8466ae1246a454021715e28a4f5e83294dc250dc1ee230e3d1272c",
+            "Backend-direct GTKConstraint.swift must remain byte-identical to Plan 02"
+        )
+
+        // Task 01's reviewed parent-context capability and intent transition remain intact.
         XCTAssertEqual(
             try gtkLayoutTestSHA256(
                 of: gtkLayoutTestLaneRoot.appendingPathComponent("Sources/Kit/Layout/PortableLayoutConstraintStore.swift")
             ),
-            "2012c926248eee2e450ea49682c91a449090b781dd62053ec28721053e41ec5a",
-            "PortableLayoutConstraintStore.swift must stay byte-identical to HEAD"
+            "c527f7af1fc7bc005d7636e68ae08068667982e4e1ca5df2ad31883fe7055c85",
+            "PortableLayoutConstraintStore.swift must match the reviewed Task 01 postimage"
         )
         XCTAssertEqual(
             try gtkLayoutTestSHA256(
                 of: gtkLayoutTestLaneRoot.appendingPathComponent("Sources/Kit/Layout/LayoutConstraintIntent.swift")
             ),
-            "43e1bd3292b576f90829879927d471249f5b817ad9264bbd6dc42f94791c8504",
-            "LayoutConstraintIntent.swift must stay byte-identical to HEAD"
+            "bc1000d80ea0a94eb8484d5a7e64ae693feb953604bda0a94c8d0d84e005afef",
+            "LayoutConstraintIntent.swift must match the reviewed Task 01 postimage"
         )
         let store = try gtkLayoutTestSource(named: "Sources/Kit/Layout/PortableLayoutConstraintStore.swift")
         XCTAssertTrue(
-            store.contains("intent.kind != .solo"),
-            "Only .solo may skip context-driven rebind, so only .solo participates in owner transition"
+            store.contains("intent.kind != .solo || host._layoutSoloMaterializationRequiresParentContext"),
+            "Task 01 keeps parent-independent solo behavior while opting in contextual hosts"
         )
 
         // Semantic strengths remain literal 750/1000.

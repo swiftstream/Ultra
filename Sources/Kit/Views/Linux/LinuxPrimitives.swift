@@ -269,12 +269,12 @@ open class UView: GTKFreeView, DeclarativeProtocol {
     }
 
     public override func _willRemoveChild(_ child: GTKView) {
-        guard let target = child as? UView else { return }
+        guard let target = child as? any _GTKLayoutConstraintHost else { return }
         _layoutReconcileDependents(beforeRemoving: target)
     }
 
     public override func _didRemoveChild(_ child: GTKView) {
-        (child as? UView)?._layoutNotifyHierarchyChanged()
+        (child as? any _GTKLayoutConstraintHost)?._layoutNotifyHierarchyChanged()
         _layoutNotifyHierarchyChanged()
         if attachedRuntime != nil,
            let attachable = child as? _GTKRuntimeAttachable {
@@ -730,7 +730,7 @@ open class UStackView: GTKBox {
            let attachedRuntime {
             attachable._attachGTKRuntime(attachedRuntime)
         }
-        (child as? UView)?._layoutNotifyHierarchyChanged()
+        (child as? any _GTKLayoutConstraintHost)?._layoutNotifyHierarchyChanged()
     }
 
     public override func _didRemoveChild(_ child: GTKView) {
@@ -738,7 +738,7 @@ open class UStackView: GTKBox {
            let attachable = child as? _GTKRuntimeAttachable {
             attachable._detachGTKRuntime()
         }
-        (child as? UView)?._layoutNotifyHierarchyChanged()
+        (child as? any _GTKLayoutConstraintHost)?._layoutNotifyHierarchyChanged()
     }
 
     private func applyDesiredConfiguration() {

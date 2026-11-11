@@ -223,6 +223,7 @@ open class UScrollView: GTKScrolledWindow, DeclarativeProtocol {
            let attachable = child as? _GTKRuntimeAttachable {
             attachable._attachGTKRuntime(attachedRuntime)
         }
+        (child as? any _GTKLayoutConstraintHost)?._layoutNotifyHierarchyChanged()
     }
 
     public override func _didRemoveChild(_ child: GTKView) {
@@ -233,6 +234,7 @@ open class UScrollView: GTKScrolledWindow, DeclarativeProtocol {
         if currentDocument === child {
             currentDocument = nil
         }
+        (child as? any _GTKLayoutConstraintHost)?._layoutNotifyHierarchyChanged()
     }
 
     deinit {

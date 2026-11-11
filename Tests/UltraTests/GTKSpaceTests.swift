@@ -81,11 +81,12 @@ private func gtkSpaceProductAxisIsExact(
         return false
     }
 
+    let expectedNativeStrength = strength == 1000 ? 1001001000 : Int(strength)
     return handle.isActive
         && handle.nativeTargetAttribute == nativeAttribute.rawValue
         && handle.nativeSourceAttribute == GTKConstraintAttribute.none.rawValue
         && handle.nativeConstant == Double(constant)
-        && handle.nativeStrength == Int(strength)
+        && handle.nativeStrength == expectedNativeStrength
 }
 
 @MainActor

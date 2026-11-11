@@ -187,6 +187,7 @@ public final class Window: AppBuilderContent {
 
         retainedRoot = root
         nativeWindow.setChild(rootView)
+        (rootView as? any _GTKLayoutConstraintHost)?._layoutNotifyHierarchyChanged()
         (rootView as? _GTKRuntimeAttachable)?._attachGTKRuntime(runtime)
     }
 
@@ -205,6 +206,7 @@ public final class Window: AppBuilderContent {
         invalidateBindingClosures.forEach { $0() }
         stateBindingHolder.invalidateStates()
         nativeWindow?.setChild(nil)
+        (retainedRoot as? any _GTKLayoutConstraintHost)?._layoutNotifyHierarchyChanged()
         retainedRoot = nil
         nativeWindow = nil
         runtime = nil

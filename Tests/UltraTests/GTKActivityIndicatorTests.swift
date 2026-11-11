@@ -1190,12 +1190,12 @@ final class GTKActivityIndicatorTests: XCTestCase {
             (
                 "LinuxPrimitives.swift",
                 activityIndicatorLaneRoot.appendingPathComponent("Sources/Kit/Views/Linux/LinuxPrimitives.swift"),
-                "12214dea953df1269b72d5399916d5ffb4c3b6acca62b6a46a74567f3c317654"
+                "794ee0310d5754dc9b2bb53d6c8e91d3b1a632e50ec787868b302d9a2cdc3ddb"
             ),
             (
                 "LinuxWindow.swift",
                 activityIndicatorLaneRoot.appendingPathComponent("Sources/Kit/Controllers/LinuxWindow.swift"),
-                "b5f80c3c3d1eccd994344ea62435d59014f499221f7a2477fd78045c15b72668"
+                "6852eefbbf9e415546533487255943ef9f7c0838408867eff832102fc3d88756"
             ),
             (
                 "DeclarativeProtocol.swift",
