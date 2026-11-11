@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 //
 //  MacOS+NavigationController.swift
 //  UIKit-Plus
@@ -250,5 +251,6 @@ extension NSViewController {
         vc.removeFromParent()
     }
 }
+#endif
 #endif
 #endif

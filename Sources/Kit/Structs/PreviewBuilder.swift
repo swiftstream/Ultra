@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 #if os(macOS)
 import AppKit
 #else
@@ -74,5 +75,6 @@ public class PreviewGroup {
 extension Array: PreviewBuilderItem where Element: Preview {
     public var previewBuilderItems: [Preview] { self }
 }
+#endif
 #endif
 #endif

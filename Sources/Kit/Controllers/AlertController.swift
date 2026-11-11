@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 #if !os(macOS)
 import UIKit
 
@@ -248,5 +249,6 @@ extension UIAlertViewControllerable {
         present(in: vc) {}
     }
 }
+#endif
 #endif
 #endif

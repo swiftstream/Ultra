@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 //
 //  PushNotificationOption.swift
 //  UIKit-Plus
@@ -59,5 +60,6 @@ extension Array where Element == PushNotificationOption {
     }
     
 }
+#endif
 #endif
 #endif

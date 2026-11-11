@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 //
 //  Taggable.swift
 //  UIKit-Plus
@@ -35,4 +36,5 @@ extension UGestureRecognizer: Taggable {
         set {}
     }
 }
+#endif
 #endif

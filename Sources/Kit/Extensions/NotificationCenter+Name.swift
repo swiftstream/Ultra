@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 import Foundation
 
 public protocol CustomNotification {
@@ -129,4 +130,5 @@ extension NotificationCenter {
         post(name: type.notificationType.with(postfix: key), object: anObject)
     }
 }
+#endif
 #endif

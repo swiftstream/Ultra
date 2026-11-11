@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 //
 //  Menu.swift
 //  UIKit-Plus
@@ -176,5 +177,6 @@ struct _MenuContent: MenuBuilderContent {
         _MenuContent(menuBuilderContent: .items([second.menuBuilderContent]))
     }
 }
+#endif
 #endif
 #endif

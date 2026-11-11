@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 #if !os(macOS)
 import UIKit
 
@@ -359,5 +360,6 @@ extension UCollection {
         scrollIndicatorInsets(.init(top: top, left: left, bottom: bottom, right: right))
     }
 }
+#endif
 #endif
 #endif

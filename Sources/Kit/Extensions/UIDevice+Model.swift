@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 #if os(macOS)
 
 #else
@@ -137,5 +138,6 @@ extension UIDevice {
         isPadIdiom && minHeight == ScreenNativeHeight.iPad12.rawValue
     }
 }
+#endif
 #endif
 #endif

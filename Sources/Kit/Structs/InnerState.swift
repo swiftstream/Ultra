@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 import Foundation
 
 @propertyWrapper
@@ -91,4 +92,5 @@ public extension InnerState where InnerValue: Equatable {
         projectedValue.listenDistinct(listener)
     }
 }
+#endif
 #endif

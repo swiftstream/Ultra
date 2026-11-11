@@ -14,6 +14,7 @@ var package = Package(
     products: [
         // 🏰 Declarative native UI framework inspired by UIKit's mental model.
         .library(name: "Ultra", targets: ["Ultra"]),
+        .library(name: "UltraTUI", targets: ["UltraTUI"]),
         // Structural direct-backend overlays. Product existence is not backend support certification.
         .library(name: "UltraQt", targets: ["UltraQt"]),
         .library(name: "UltraWin", targets: ["UltraWin"]),
@@ -21,10 +22,17 @@ var package = Package(
     traits: [
         .trait(name: "UltraGTK"),
         .trait(name: "UltraQt"),
+        .trait(name: "UltraTUI"),
     ],
     dependencies: [],
     targets: [
         .target(name: "UltraCore", dependencies: [], path: "Sources/Core"),
+        .target(
+            name: "UltraTUIRuntime",
+            dependencies: ["UltraCore"],
+            path: "Sources/TUIRuntime",
+            resources: [.copy("Data")]
+        ),
         .target(
             name: "UltraQtRuntime",
             dependencies: ["UltraCore"],
@@ -40,6 +48,10 @@ var package = Package(
             dependencies: [
                 "UltraCore",
                 .target(
+                    name: "UltraTUIRuntime",
+                    condition: .when(platforms: [.macOS, .linux], traits: ["UltraTUI"])
+                ),
+                .target(
                     name: "UltraQtRuntime",
                     condition: .when(platforms: [.linux], traits: ["UltraQt"])
                 ),
@@ -52,6 +64,29 @@ var package = Package(
             swiftSettings: [
                 .define("ULTRA_GTK_BACKEND", .when(traits: ["UltraGTK"])),
                 .define("ULTRA_QT_BACKEND", .when(traits: ["UltraQt"])),
+                .define("ULTRA_TUI_REQUESTED", .when(traits: ["UltraTUI"])),
+                .define(
+                    "ULTRA_TUI_BACKEND",
+                    .when(platforms: [.macOS, .linux], traits: ["UltraTUI"])
+                ),
+            ]
+        ),
+        .target(
+            name: "UltraTUI",
+            dependencies: [
+                "Ultra",
+                .target(
+                    name: "UltraTUIRuntime",
+                    condition: .when(platforms: [.macOS, .linux], traits: ["UltraTUI"])
+                ),
+            ],
+            path: "Sources/TUI",
+            swiftSettings: [
+                .define("ULTRA_TUI_REQUESTED", .when(traits: ["UltraTUI"])),
+                .define(
+                    "ULTRA_TUI_BACKEND",
+                    .when(platforms: [.macOS, .linux], traits: ["UltraTUI"])
+                ),
             ]
         ),
         .target(
@@ -65,10 +100,20 @@ var package = Package(
             path: "Sources/Win"
         ),
         .testTarget(
+            name: "UltraTUIRuntimeTests",
+            dependencies: ["UltraCore", "UltraTUIRuntime"],
+            path: "Tests/TUIRuntimeTests"
+        ),
+        .testTarget(
             name: "UltraTests",
             dependencies: ["Ultra"],
             path: "Tests/UltraTests",
             swiftSettings: [
+                .define("ULTRA_TUI_REQUESTED", .when(traits: ["UltraTUI"])),
+                .define(
+                    "ULTRA_TUI_BACKEND",
+                    .when(platforms: [.macOS, .linux], traits: ["UltraTUI"])
+                ),
                 .define(
                     "ULTRA_GTK_TESTS",
                     .when(platforms: [.linux], traits: ["UltraGTK"])
@@ -125,6 +170,7 @@ if let ultra = package.targets.first(where: { $0.name == "Ultra" }) {
 }
 
 if let ultraTests = package.targets.first(where: { $0.name == "UltraTests" }) {
+    ultraTests.exclude.append("AppleReadinessTypographyLandingFixture.swift")
     ultraTests.dependencies.append(
         .product(
             name: "UltraGTK",

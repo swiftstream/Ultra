@@ -1,4 +1,4 @@
-#if !os(macOS) && !os(iOS) && !os(tvOS)
+#if !os(macOS) && !os(iOS) && !os(tvOS) && !ULTRA_TUI_BACKEND
 import Foundation
 
 @MainActor

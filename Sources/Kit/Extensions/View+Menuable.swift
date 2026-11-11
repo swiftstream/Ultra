@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 //
 //  View+Menuable.swift
 //  UIKit-Plus
@@ -14,5 +15,6 @@ extension BaseView: _Menuable {
         menu = v.menu
     }
 }
+#endif
 #endif
 #endif

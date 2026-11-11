@@ -1,4 +1,4 @@
-#if !os(macOS) && !os(iOS) && !os(tvOS)
+#if !os(macOS) && !os(iOS) && !os(tvOS) && !ULTRA_TUI_BACKEND
 import Foundation
 import XCTest
 @testable import Ultra
@@ -12,6 +12,7 @@ private final class PortableLayoutTestHost: _LayoutConstraintHost {
     weak var parent: PortableLayoutTestHost?
     var taggedHosts: [Int: PortableLayoutTestHost] = [:]
     var allowsMaterialization = true
+    var requiresParentContextForSolo = false
 
     private(set) var materialized: [UUID] = []
     private(set) var disposed: [UUID] = []
@@ -19,6 +20,10 @@ private final class PortableLayoutTestHost: _LayoutConstraintHost {
 
     var _layoutParentHost: (any _LayoutConstraintHost)? {
         parent
+    }
+
+    var _layoutSoloMaterializationRequiresParentContext: Bool {
+        requiresParentContextForSolo
     }
 
     func _layoutResolveTag(_ tag: Int) -> (any _LayoutConstraintHost)? {
@@ -42,6 +47,7 @@ private final class PortableLayoutTestHost: _LayoutConstraintHost {
 
     func _layoutDisposeMaterialization(_ intent: _LayoutConstraintIntent) {
         disposed.append(intent.id)
+        destinationTokens.removeValue(forKey: intent.id)
     }
 }
 
@@ -274,6 +280,33 @@ final class PortableLayoutConstraintStoreTests: XCTestCase {
         XCTAssertEqual(host.materialized, [intent.id])
     }
 
+    func testOrdinaryRelativeReparentRemainsDeapplied() async {
+        let host = PortableLayoutTestHost()
+        let firstParent = PortableLayoutTestHost()
+        let secondParent = PortableLayoutTestHost()
+        let target = PortableLayoutTestHost()
+        host.parent = firstParent
+        host.taggedHosts[7] = target
+
+        let intent = makeIntent(
+            host: host,
+            kind: .relative,
+            sourceAttribute: .leading,
+            destination: .tag(7),
+            destinationAttribute: .trailing
+        )
+
+        host._layoutConstraintStore.emit(intent)
+        XCTAssertEqual(intent.lifecycle, .materialized)
+
+        host.parent = secondParent
+        host._layoutContextDidChange()
+
+        XCTAssertEqual(intent.lifecycle, .deapplied)
+        XCTAssertEqual(host.disposed, [intent.id])
+        XCTAssertEqual(host.materialized, [intent.id])
+    }
+
     func testSoloMaterializationSurvivesParentChange() async {
         let host = PortableLayoutTestHost()
         let firstParent = PortableLayoutTestHost()
@@ -294,6 +327,250 @@ final class PortableLayoutConstraintStoreTests: XCTestCase {
         XCTAssertEqual(intent.lifecycle, .materialized)
         XCTAssertTrue(host.disposed.isEmpty)
         XCTAssertEqual(host.materialized, [intent.id])
+    }
+
+    func testSoloContextCapabilityDefaultsToParentIndependent() async {
+        let host = PortableLayoutTestHost()
+
+        XCTAssertFalse(host._layoutSoloMaterializationRequiresParentContext)
+    }
+
+    func testParentIndependentSoloKeepsMaterializationAcrossParentChanges() async {
+        let host = PortableLayoutTestHost()
+        let firstParent = PortableLayoutTestHost()
+        let secondParent = PortableLayoutTestHost()
+        host.parent = firstParent
+
+        let intent = makeIntent(
+            host: host,
+            kind: .solo,
+            sourceAttribute: .width,
+            state: State(wrappedValue: 50)
+        )
+
+        host._layoutConstraintStore.emit(intent)
+        host.parent = secondParent
+        host._layoutContextDidChange()
+
+        XCTAssertEqual(intent.lifecycle, .materialized)
+        XCTAssertEqual(intent.materializationGeneration, 1)
+        XCTAssertTrue(host.disposed.isEmpty)
+        XCTAssertEqual(host.materialized, [intent.id])
+    }
+
+    func testParentContextualSoloWaitsWithoutCompatibleParent() async {
+        let host = PortableLayoutTestHost()
+        host.requiresParentContextForSolo = true
+        let intent = makeIntent(
+            host: host,
+            kind: .solo,
+            sourceAttribute: .width
+        )
+
+        host._layoutConstraintStore.emit(intent)
+
+        XCTAssertEqual(intent.lifecycle, .pendingContext)
+        XCTAssertEqual(intent.materializationGeneration, 0)
+        XCTAssertTrue(host.materialized.isEmpty)
+        XCTAssertTrue(host.disposed.isEmpty)
+    }
+
+    func testMarkPendingContextPreservesSemanticAndMaterializationIdentity() async {
+        let host = PortableLayoutTestHost()
+        let state = State<CGFloat>(wrappedValue: 18)
+        let intent = makeIntent(
+            host: host,
+            kind: .solo,
+            sourceAttribute: .width,
+            relation: .greaterThanOrEqual,
+            destination: .selfTarget,
+            destinationAttribute: .height,
+            region: .safeContent,
+            multiplier: 1.5,
+            state: state,
+            strength: 640
+        )
+        intent.markMaterialized()
+        let id = intent.id
+        let key = intent.replacementKey
+        let revision = intent.semanticRevision
+        let generation = intent.materializationGeneration
+
+        intent.markPendingContext()
+
+        XCTAssertEqual(intent.lifecycle, .pendingContext)
+        XCTAssertEqual(intent.id, id)
+        XCTAssertEqual(intent.semanticRevision, revision)
+        XCTAssertEqual(intent.materializationGeneration, generation)
+        XCTAssertTrue(intent.constant === state)
+        XCTAssertEqual(intent.relation, .greaterThanOrEqual)
+        XCTAssertEqual(intent.destination, .selfTarget)
+        XCTAssertEqual(intent.destinationAttribute, .height)
+        XCTAssertEqual(intent.destinationRegion, .safeContent)
+        XCTAssertEqual(intent.multiplier, 1.5)
+        XCTAssertEqual(intent.strength.rawValue, 640)
+        XCTAssertEqual(intent.replacementKey, key)
+
+        intent.remove()
+        let removedGeneration = intent.materializationGeneration
+        intent.markPendingContext()
+        XCTAssertEqual(intent.lifecycle, .removed)
+        XCTAssertEqual(intent.materializationGeneration, removedGeneration)
+    }
+
+    func testParentContextualSoloUsesSameIntentAcrossDetachAndReparent() async {
+        let host = PortableLayoutTestHost()
+        let firstParent = PortableLayoutTestHost()
+        let secondParent = PortableLayoutTestHost()
+        let state = State<CGFloat>(wrappedValue: 12)
+        host.requiresParentContextForSolo = true
+
+        let intent = makeIntent(
+            host: host,
+            kind: .solo,
+            sourceAttribute: .width,
+            relation: .greaterThanOrEqual,
+            destination: .selfTarget,
+            destinationAttribute: .height,
+            region: .safeContent,
+            multiplier: 1.25,
+            state: state,
+            strength: 725
+        )
+        let originalID = intent.id
+        let originalRevision = intent.semanticRevision
+        let originalReplacementKey = intent.replacementKey
+
+        host._layoutConstraintStore.emit(intent)
+        XCTAssertEqual(intent.lifecycle, .pendingContext)
+        XCTAssertTrue(host.materialized.isEmpty)
+
+        host.parent = firstParent
+        host._layoutContextDidChange()
+
+        XCTAssertEqual(intent.lifecycle, .materialized)
+        XCTAssertEqual(intent.materializationGeneration, 1)
+        XCTAssertEqual(host.materialized, [originalID])
+        XCTAssertEqual(host.destinationTokens[originalID], host._layoutIdentityToken.id)
+
+        state.wrappedValue = 29
+        host.parent = nil
+        host._layoutContextDidChange()
+
+        XCTAssertEqual(intent.lifecycle, .pendingContext)
+        XCTAssertEqual(intent.materializationGeneration, 1)
+        XCTAssertEqual(host.disposed, [originalID])
+        XCTAssertNil(host.destinationTokens[originalID])
+        XCTAssertEqual(intent.semanticRevision, originalRevision)
+        XCTAssertFalse(intent.lifecycle == .deapplied || intent.lifecycle == .pendingTarget)
+
+        host.parent = secondParent
+        host._layoutContextDidChange()
+
+        XCTAssertEqual(intent.lifecycle, .materialized)
+        XCTAssertEqual(intent.materializationGeneration, 2)
+        XCTAssertEqual(host.materialized, [originalID, originalID])
+        XCTAssertTrue(intent.constant === state)
+        XCTAssertEqual(intent.constant.wrappedValue, 29)
+        XCTAssertEqual(intent.id, originalID)
+        XCTAssertEqual(intent.semanticRevision, originalRevision)
+        XCTAssertEqual(intent.replacementKey, originalReplacementKey)
+        XCTAssertEqual(intent.relation, .greaterThanOrEqual)
+        XCTAssertEqual(intent.destination, .selfTarget)
+        XCTAssertEqual(intent.destinationAttribute, .height)
+        XCTAssertEqual(intent.destinationRegion, .safeContent)
+        XCTAssertEqual(intent.multiplier, 1.25)
+        XCTAssertEqual(intent.strength.rawValue, 725)
+        XCTAssertEqual(host.disposed, [originalID])
+    }
+
+    func testContextualSoloParentChangeDisposesAndRetriesSameIntent() async {
+        let host = PortableLayoutTestHost()
+        let firstParent = PortableLayoutTestHost()
+        let secondParent = PortableLayoutTestHost()
+        host.requiresParentContextForSolo = true
+        host.parent = firstParent
+        let intent = makeIntent(
+            host: host,
+            kind: .solo,
+            sourceAttribute: .height
+        )
+
+        host._layoutConstraintStore.emit(intent)
+        XCTAssertEqual(intent.lifecycle, .materialized)
+
+        host.parent = secondParent
+        host._layoutContextDidChange()
+
+        XCTAssertEqual(intent.lifecycle, .materialized)
+        XCTAssertEqual(intent.materializationGeneration, 2)
+        XCTAssertEqual(host.disposed, [intent.id])
+        XCTAssertEqual(host.materialized, [intent.id, intent.id])
+    }
+
+    func testExplicitlyDeappliedContextualSoloRebindsOnCompatibleContext() async {
+        let host = PortableLayoutTestHost()
+        let parent = PortableLayoutTestHost()
+        let state = State<CGFloat>(wrappedValue: 12)
+        host.requiresParentContextForSolo = true
+        host.parent = parent
+        let intent = makeIntent(
+            host: host,
+            kind: .solo,
+            sourceAttribute: .width,
+            state: state
+        )
+        let intentID = intent.id
+
+        host._layoutConstraintStore.emit(intent)
+        XCTAssertEqual(intent.lifecycle, .materialized)
+        XCTAssertEqual(intent.materializationGeneration, 1)
+
+        host._layoutConstraintStore.deapplyAll()
+        XCTAssertEqual(intent.lifecycle, .deapplied)
+        XCTAssertEqual(intent.materializationGeneration, 2)
+        XCTAssertEqual(host.disposed, [intentID])
+        XCTAssertEqual(host.materialized, [intentID])
+
+        host.parent = nil
+        host._layoutContextDidChange()
+        XCTAssertEqual(intent.lifecycle, .deapplied)
+        XCTAssertEqual(intent.materializationGeneration, 2)
+        XCTAssertEqual(host.disposed, [intentID])
+        XCTAssertEqual(host.materialized, [intentID])
+
+        let nextParent = PortableLayoutTestHost()
+        host.parent = nextParent
+        withExtendedLifetime(nextParent) {
+            host._layoutContextDidChange()
+        }
+
+        XCTAssertEqual(intent.lifecycle, .materialized)
+        XCTAssertEqual(intent.materializationGeneration, 3)
+        XCTAssertEqual(intent.id, intentID)
+        XCTAssertEqual(host.disposed, [intentID])
+        XCTAssertEqual(host.materialized, [intentID, intentID])
+        XCTAssertTrue(intent.constant === state)
+    }
+
+    func testPendingContextRemovalRemainsTerminal() async {
+        let host = PortableLayoutTestHost()
+        host.requiresParentContextForSolo = true
+        let intent = makeIntent(
+            host: host,
+            kind: .solo,
+            sourceAttribute: .height
+        )
+
+        host._layoutConstraintStore.emit(intent)
+        host._layoutConstraintStore.removeAll()
+        let parent = PortableLayoutTestHost()
+        host.parent = parent
+        host._layoutContextDidChange()
+
+        XCTAssertEqual(intent.lifecycle, .removed)
+        XCTAssertEqual(intent.materializationGeneration, 1)
+        XCTAssertEqual(host.materialized, [])
     }
 
     func testStateIdentityAndSemanticPayloadRemainAuthoritative() async {

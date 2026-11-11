@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 #if os(macOS)
 import AppKit
 #else
@@ -52,4 +53,5 @@ extension BaseViewController: BodyBuilderItemable {
         .single(UView(inline: view).edgesToSuperview())
     }
 }
+#endif
 #endif

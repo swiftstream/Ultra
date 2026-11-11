@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 import Foundation
 #if os(iOS) || os(tvOS)
 import Darwin
@@ -246,4 +247,5 @@ private func numericValue(for model: iPhoneNumeric) -> Any {
         value
     }
 }
+#endif
 #endif

@@ -1,9 +1,11 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 import Foundation
 #if os(macOS)
 import AppKit
 #else
 import UIKit
+#endif
 #endif
 #endif
 
@@ -25,7 +27,7 @@ enum DeclarativeConstraintAnySide {
     }
 }
 
-#if os(macOS) || os(iOS) || os(tvOS)
+#if (os(macOS) || os(iOS) || os(tvOS)) && !ULTRA_TUI_BACKEND
 internal extension DeclarativeConstraintAnySide {
     var attribute: NSLayoutConstraint.Attribute { layoutAttribute.appleAttribute }
 }

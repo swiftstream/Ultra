@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 //import UIKit
 //
 //public class DeclarativeViewConstraints {
@@ -52,4 +53,5 @@
 //    
 //    public var outer: OuterConstraints { .init(declarativeView, _declarativeView._properties.constraintsOuter) }
 //}
+#endif
 #endif

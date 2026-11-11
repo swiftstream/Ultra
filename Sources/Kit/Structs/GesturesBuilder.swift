@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 //
 //  GesturesBuilder.swift
 //  UIKit-Plus
@@ -58,4 +59,5 @@ extension UGestureRecognizer: GesturesBuilderItem {
 extension Array: GesturesBuilderItem where Element: UGestureRecognizer {
     public var gestureRecognizers: [UGestureRecognizer] { self }
 }
+#endif
 #endif

@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 //
 //  BaseApp+Shortcut.swift
 //  UIKit-Plus
@@ -86,5 +87,6 @@ extension BaseApp {
         }
     }
 }
+#endif
 #endif
 #endif

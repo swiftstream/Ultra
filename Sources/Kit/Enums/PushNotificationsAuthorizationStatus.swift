@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 //
 //  PushNotificationsAuthorizationStatus.swift
 //  UIKit-Plus
@@ -19,4 +20,5 @@ public enum PushNotificationsAuthorizationStatus: Sendable {
     // The application is authorized to post non-interruptive user notifications.
     case provisional
 }
+#endif
 #endif

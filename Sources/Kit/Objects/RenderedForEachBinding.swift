@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 final class RenderedForEachBinding {
     let forEach: AnyForEach
 
@@ -12,4 +13,5 @@ extension DeclarativeProtocolInternal {
         _properties.renderedForEachBindings.append(binding)
     }
 }
+#endif
 #endif

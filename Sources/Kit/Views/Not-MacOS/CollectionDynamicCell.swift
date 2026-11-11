@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 #if !os(macOS)
 import UIKit
 
@@ -15,5 +16,6 @@ class UCollectionDynamicCell: UCollectionCell {
         ])
     }
 }
+#endif
 #endif
 #endif

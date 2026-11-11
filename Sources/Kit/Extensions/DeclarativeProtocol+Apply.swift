@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 //
 // Created by Kevin Guo on 2022/1/3.
 //
@@ -17,4 +18,5 @@ extension DeclarativeProtocol {
         return self
     }
 }
+#endif
 #endif

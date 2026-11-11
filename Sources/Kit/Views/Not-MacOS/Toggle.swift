@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 #if !os(macOS)
 import UIKit
 import UltraCore
@@ -189,6 +190,7 @@ extension UToggle: _Enableable {
         isEnabled = v
     }
 }
+#endif
 #endif
 #endif
 #endif

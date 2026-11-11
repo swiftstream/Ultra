@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 import Foundation
 
 extension Array {
@@ -90,4 +91,5 @@ extension Array where Element: Hashable {
         })
     }
 }
+#endif
 #endif

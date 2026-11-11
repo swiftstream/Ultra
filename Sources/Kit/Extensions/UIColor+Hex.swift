@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 #if os(macOS)
 public typealias UColor = Color
 #else
@@ -45,4 +46,5 @@ extension Int {
         UColor(netHex: self)
     }
 }
+#endif
 #endif

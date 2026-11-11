@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 #if !os(macOS)
 import UIKit
 
@@ -135,5 +136,6 @@ open class UBarButtonItem: UIBarButtonItem {
 
 extension UBarButtonItem: _StateBindingOwner {}
 
+#endif
 #endif
 #endif

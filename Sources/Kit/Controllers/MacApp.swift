@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 //
 //  MacOSApplication.swift
 //  UIKit-Plus
@@ -237,5 +238,6 @@ struct _AppContent: AppBuilderContent {
 
 #else
 
+#endif
 #endif
 #endif

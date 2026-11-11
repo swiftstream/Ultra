@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 #if os(macOS)
 import Cocoa
 
@@ -63,5 +64,6 @@ extension _ControlStateable {
         return self
     }
 }
+#endif
 #endif
 #endif

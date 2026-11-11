@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 ////
 ////  UIViewPropertyAnimator.swift
 ////  UIKit-Plus
@@ -41,4 +42,5 @@
 //    @available(iOS 11.0, *)
 //    open var pausesOnCompletion: Bool
 //}
+#endif
 #endif

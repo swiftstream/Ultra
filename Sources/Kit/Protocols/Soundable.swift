@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 #if os(macOS)
 import AppKit
 
@@ -47,5 +48,6 @@ extension _Soundable {
         return self
     }
 }
+#endif
 #endif
 #endif

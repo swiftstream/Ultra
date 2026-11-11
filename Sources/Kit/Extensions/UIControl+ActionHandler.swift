@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 #if !os(macOS)
 import UIKit
 import ObjectiveC
@@ -38,5 +39,6 @@ extension UIControl {
         addTarget(self, action: #selector(triggerActionHandler), for: control)
     }
 }
+#endif
 #endif
 #endif

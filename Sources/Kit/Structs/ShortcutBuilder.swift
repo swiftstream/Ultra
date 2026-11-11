@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 //
 //  ShortcutBuilder.swift
 //  UIKit-Plus
@@ -53,5 +54,6 @@ struct _ShortcutContent: ShortcutBuilderContent {
         _ShortcutContent(shortcutBuilderContent: .items([second.shortcutBuilderContent]))
     }
 }
+#endif
 #endif
 #endif

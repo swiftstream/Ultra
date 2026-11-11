@@ -1,5 +1,5 @@
 import Foundation
-#if os(macOS) || os(iOS) || os(tvOS)
+#if (os(macOS) || os(iOS) || os(tvOS)) && !ULTRA_TUI_BACKEND
 #if os(macOS)
 import AppKit
 #else
@@ -25,7 +25,7 @@ public struct ConstraintValueType: ConstraintValue {
     }
 }
 
-#if os(macOS) || os(iOS) || os(tvOS)
+#if (os(macOS) || os(iOS) || os(tvOS)) && !ULTRA_TUI_BACKEND
 internal extension ConstraintValueType {
     var relation: NSLayoutConstraint.Relation { semanticRelation.appleRelation }
     var priority: UILayoutPriority { strength.applePriority }

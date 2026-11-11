@@ -1,4 +1,4 @@
-#if os(iOS) || os(macOS)
+#if os(iOS) || (os(macOS) && !ULTRA_TUI_BACKEND)
 #if os(iOS)
 import UIKit
 #else

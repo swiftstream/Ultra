@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 import Foundation
 #if os(macOS)
 
@@ -16,5 +17,6 @@ extension UITableView {
         dequeueReusableCell(withIdentifier: `class`.reuseIdentifier, for: indexPath) as! T
     }
 }
+#endif
 #endif
 #endif

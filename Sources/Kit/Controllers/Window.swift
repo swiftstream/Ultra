@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 //
 //  Window.swift
 //  UIKit-Plus
@@ -710,5 +711,6 @@ extension Window: _BackgroundColorable {
         window.backgroundColor = v
     }
 }
+#endif
 #endif
 #endif

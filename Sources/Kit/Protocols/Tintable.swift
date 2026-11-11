@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 #if os(macOS)
 import AppKit
 #else
@@ -79,4 +80,5 @@ private func  _tint(_ color: UColor, on s: _Tintable) {
     }
     #endif
 }
+#endif
 #endif

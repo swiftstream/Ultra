@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 //
 //  KeyEquivalentMaskable.swift
 //  UIKit-Plus
@@ -42,5 +43,6 @@ extension KeyMaskable {
         return self
     }
 }
+#endif
 #endif
 #endif

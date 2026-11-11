@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 #if os(macOS)
 import AppKit
 
@@ -181,5 +182,6 @@ public final class WindowTab<ID: Hashable>: Window, AnyWindowTab, WindowTabBuild
     /// Erases this concrete tab into a builder item.
     public var windowTabBuilderItem: WindowTabBuilderItem { .tab(self) }
 }
+#endif
 #endif
 #endif

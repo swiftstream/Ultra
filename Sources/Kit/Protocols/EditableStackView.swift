@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 #if os(macOS)
 import AppKit
 #else
@@ -34,4 +35,5 @@ extension Array where Element == BaseView {
         filtered.forEach { $0.removeFromSuperview() }
     }
 }
+#endif
 #endif

@@ -1,4 +1,4 @@
-#if !os(macOS) && !os(iOS) && !os(tvOS)
+#if !os(macOS) && !os(iOS) && !os(tvOS) && !ULTRA_TUI_BACKEND
 @MainActor
 internal final class _LayoutConstraintStore {
     private struct MaterializationContext: Equatable {
@@ -102,7 +102,7 @@ internal final class _LayoutConstraintStore {
     }
 
     internal func contextDidChange() {
-        guard host != nil else {
+        guard let host else {
             return
         }
 
@@ -110,10 +110,14 @@ internal final class _LayoutConstraintStore {
             let intent = records[index].intent
 
             if intent.lifecycle == .materialized,
-               intent.kind != .solo,
+               (intent.kind != .solo || host._layoutSoloMaterializationRequiresParentContext),
                records[index].materializationContext != currentContext(for: intent) {
-                host?._layoutDisposeMaterialization(intent)
-                intent.deapply()
+                host._layoutDisposeMaterialization(intent)
+                if intent.kind == .solo {
+                    intent.markPendingContext()
+                } else {
+                    intent.deapply()
+                }
                 records[index].explicitRebindArmed = false
                 records[index].materializationContext = nil
             }
@@ -151,6 +155,10 @@ internal final class _LayoutConstraintStore {
 
         switch intent.kind {
         case .solo:
+            guard !host._layoutSoloMaterializationRequiresParentContext
+                    || host._layoutParentHost != nil else {
+                return
+            }
             destination = resolvedHost(for: intent.destination)
 
         case .super:
@@ -218,6 +226,15 @@ internal final class _LayoutConstraintStore {
 
         switch intent.kind {
         case .solo:
+            if host._layoutSoloMaterializationRequiresParentContext {
+                guard let parent = host._layoutParentHost else {
+                    return nil
+                }
+                return MaterializationContext(
+                    parentToken: parent._layoutIdentityToken,
+                    destinationToken: host._layoutIdentityToken
+                )
+            }
             return MaterializationContext(
                 parentToken: nil,
                 destinationToken: host._layoutIdentityToken

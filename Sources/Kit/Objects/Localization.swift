@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 import Foundation
 
 private let localization = Localization()
@@ -81,4 +82,5 @@ public final class Localization: @unchecked Sendable {
         }
     }
 }
+#endif
 #endif

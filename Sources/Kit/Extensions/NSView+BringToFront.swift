@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 //
 //  NSView+BringToFront.swift
 //  UIKit-Plus
@@ -25,5 +26,6 @@ extension NSView {
             }, context: theView)
     }
 }
+#endif
 #endif
 #endif

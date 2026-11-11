@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 @objc
 public protocol TextFieldDelegate: NSObjectProtocol {
     @objc @available(iOS 2.0, *)
@@ -27,4 +28,5 @@ public protocol TextFieldDelegate: NSObjectProtocol {
     @objc @available(iOS 2.0, *)
     optional func textFieldShouldReturn(_ textField: UTextField) -> Bool
 }
+#endif
 #endif

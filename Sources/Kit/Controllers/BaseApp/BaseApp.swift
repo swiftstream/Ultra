@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 //
 //  BaseApp.swift
 //  UIKit-Plus
@@ -454,5 +455,6 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
         }
     }
 }
+#endif
 #endif
 #endif

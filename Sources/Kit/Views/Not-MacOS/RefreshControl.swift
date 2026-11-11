@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 #if !os(macOS)
 import UIKit
 #if !os(tvOS)
@@ -108,6 +109,7 @@ open class URefreshControl: UIRefreshControl {
 
 extension URefreshControl: _StateBindingOwner {}
 
+#endif
 #endif
 #endif
 #endif

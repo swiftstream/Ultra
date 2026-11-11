@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 //
 //  UIInterfaceOrientation+Description.swift
 //  UIKit-Plus
@@ -21,5 +22,6 @@ extension UIInterfaceOrientation: @retroactive CustomStringConvertible {
         }
     }
 }
+#endif
 #endif
 #endif

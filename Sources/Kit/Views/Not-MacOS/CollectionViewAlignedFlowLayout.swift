@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 // Credits to https://github.com/mischa-hildebrand/AlignedCollectionViewFlowLayout
 #if !os(macOS)
 import UIKit
@@ -473,5 +474,6 @@ fileprivate extension UICollectionViewLayoutAttributes {
         align(toAlignmentAxis: alignmentAxis)
     }
 }
+#endif
 #endif
 #endif

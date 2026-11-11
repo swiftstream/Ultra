@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 #if os(macOS)
 import AppKit
 import UniformTypeIdentifiers
@@ -416,5 +417,6 @@ public final class OpenPanel {
         return self
     }
 }
+#endif
 #endif
 #endif

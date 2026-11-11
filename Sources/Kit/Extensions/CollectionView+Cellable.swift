@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 #if !os(macOS)
 import Foundation
 import UIKit
@@ -14,5 +15,6 @@ extension UICollectionView {
         dequeueReusableCell(withReuseIdentifier: `class`.reuseIdentifier, for: indexPath) as! T
     }
 }
+#endif
 #endif
 #endif

@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 #if !os(macOS)
 import UIKit
 
@@ -34,6 +35,7 @@ final public class ScreenEdgePanGestureRecognizer: UIScreenEdgePanGestureRecogni
         set { _tag = newValue }
     }
 }
+#endif
 #endif
 #endif
 #endif

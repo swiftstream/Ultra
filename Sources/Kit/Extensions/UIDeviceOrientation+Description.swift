@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 //
 //  UIDeviceOrientation+Description.swift
 //  UIKit-Plus
@@ -23,5 +24,6 @@ extension UIDeviceOrientation: @retroactive CustomStringConvertible {
         }
     }
 }
+#endif
 #endif
 #endif

@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 #if os(macOS)
 import AppKit
 #else
@@ -150,4 +151,5 @@ open class UWrapperView<V>: UView where V: BaseView {
         return self
     }
 }
+#endif
 #endif

@@ -1,5 +1,5 @@
 import Foundation
-#if os(macOS) || os(iOS) || os(tvOS)
+#if (os(macOS) || os(iOS) || os(tvOS)) && !ULTRA_TUI_BACKEND
 #if os(macOS)
 import AppKit
 #else
@@ -47,7 +47,7 @@ public func !(lhs: ConstraintValue, rhs: Float) -> ConstraintValue {
                         rhs)
 }
 
-#if os(macOS) || os(iOS) || os(tvOS)
+#if (os(macOS) || os(iOS) || os(tvOS)) && !ULTRA_TUI_BACKEND
 public func !(lhs: ConstraintValue, rhs: UILayoutPriority) -> ConstraintValue {
     ConstraintValueType(lhs.constraintValue.semanticRelation,
                         lhs.constraintValue.value,

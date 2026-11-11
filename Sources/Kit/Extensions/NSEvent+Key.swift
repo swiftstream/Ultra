@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 //
 //  NSEvent+Key.swift
 //  UIKit-Plus
@@ -86,5 +87,6 @@ extension NSEvent {
         .parse(keyCode)
     }
 }
+#endif
 #endif
 #endif

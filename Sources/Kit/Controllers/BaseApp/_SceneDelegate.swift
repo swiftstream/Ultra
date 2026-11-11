@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 //
 //  _SceneDelegate.swift
 //  UIKit-Plus
@@ -71,5 +72,6 @@ class _SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
     #endif
 }
+#endif
 #endif
 #endif

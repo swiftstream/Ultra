@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 import Foundation
 
 public enum LocalizedString {
@@ -1781,4 +1782,5 @@ public enum LocalizedString {
         }
     }
 }
+#endif
 #endif

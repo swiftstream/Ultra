@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 #if os(macOS)
 import AppKit
 
@@ -72,5 +73,6 @@ extension DeclarativeProtocol where V: BaseView {
         onClickGesture(clicks: 2, touches: touches, buttonMask: buttonMask, state)
     }
 }
+#endif
 #endif
 #endif

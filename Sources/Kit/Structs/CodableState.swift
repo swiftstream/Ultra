@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 import Foundation
 import UltraCore
 
@@ -74,4 +75,5 @@ public class CodableState<Value>: Stateable, Codable, Equatable, Hashable where 
         hasher.combine(wrappedValue)
     }
 }
+#endif
 #endif

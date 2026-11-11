@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 import Foundation
 
 @resultBuilder public struct AnyStringBuilder {
@@ -29,4 +30,5 @@ import Foundation
         second
     }
 }
+#endif
 #endif

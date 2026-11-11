@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 //
 //  AttrStr+Joined.swift
 //  UIKit-Plus
@@ -63,4 +64,5 @@ extension Array where Element: AttributedString {
         return result
     }
 }
+#endif
 #endif

@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 #if os(iOS) || os(tvOS)
 import UIKit
 
@@ -16,5 +17,6 @@ extension UIGlassEffect {
         return self
     }
 }
+#endif
 #endif
 #endif

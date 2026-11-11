@@ -155,6 +155,11 @@ internal final class _LayoutConstraintIntent {
         lifecycle = .pendingTarget
     }
 
+    internal func markPendingContext() {
+        guard lifecycle != .removed else { return }
+        lifecycle = .pendingContext
+    }
+
     internal func markMaterialized() {
         guard lifecycle != .removed else { return }
         materializationGeneration &+= 1

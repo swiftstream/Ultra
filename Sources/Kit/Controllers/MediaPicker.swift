@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 //
 //  ImagePicker.swift
 //  UIKit-Plus
@@ -236,5 +237,6 @@ extension MediaPicker: UIImagePickerControllerDelegate {
 }
 
 extension MediaPicker: UINavigationControllerDelegate {}
+#endif
 #endif
 #endif

@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 #if !os(macOS)
 import UIKit
 
@@ -85,5 +86,6 @@ open class UCollectionViewFlowLayout: UICollectionViewFlowLayout {
         sectionInset(.init(top: value, left: value, bottom: value, right: value))
     }
 }
+#endif
 #endif
 #endif

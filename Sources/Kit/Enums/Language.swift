@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 public enum Language: RawRepresentable, CustomStringConvertible {
     case af_NA
     case af_ZA
@@ -1775,4 +1776,5 @@ public enum Language: RawRepresentable, CustomStringConvertible {
         }
     }
 }
+#endif
 #endif

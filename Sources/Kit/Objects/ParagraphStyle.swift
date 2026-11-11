@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 //
 //  ParagraphStyle.swift
 //  UIKit-Plus
@@ -730,4 +731,5 @@ public class ParagraphStyle: NSMutableParagraphStyle {
     }
     #endif
 }
+#endif
 #endif

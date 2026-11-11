@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 //
 //  Spoken.swift
 //  UIKit-Plus
@@ -92,4 +93,5 @@ extension Int64: SpokenNumberable {
         type.result(self)
     }
 }
+#endif
 #endif

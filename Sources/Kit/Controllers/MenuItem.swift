@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 //
 //  MenuItem.swift
 //  UIKit-Plus
@@ -209,5 +210,6 @@ extension MenuItem: _KeyMaskable, KeyMaskable {
 //extension MenuItem: _Tagable, Tagable {
 //    open var tag: Int
 //}
+#endif
 #endif
 #endif

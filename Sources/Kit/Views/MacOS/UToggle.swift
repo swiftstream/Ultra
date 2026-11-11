@@ -1,4 +1,5 @@
 #if os(macOS)
+#if !ULTRA_TUI_BACKEND
 import AppKit
 import UltraCore
 
@@ -43,4 +44,5 @@ open class UToggle: UButton {
         state = value ? .on : .off
     }
 }
+#endif
 #endif

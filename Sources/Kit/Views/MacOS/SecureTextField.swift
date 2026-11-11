@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 #if os(macOS)
 import Foundation
 import AppKit
@@ -112,5 +113,6 @@ extension USecureTextField: _BulletsEchoable {
         (cell as? NSSecureTextFieldCell)?.echosBullets = v
     }
 }
+#endif
 #endif
 #endif

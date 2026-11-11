@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 @MainActor
 public protocol Refreshable: AnyObject {
     func refresh()
@@ -62,4 +63,5 @@ extension Refreshable {
         return self
     }
 }
+#endif
 #endif

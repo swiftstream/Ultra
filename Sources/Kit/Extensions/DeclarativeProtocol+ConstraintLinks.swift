@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 #if os(macOS)
 import AppKit
 #else
@@ -17,4 +18,5 @@ extension DeclarativeProtocol {
 //    public var centerX: State<CGFloat> { _declarativeView._properties.$centerX }
 //    public var centerY: State<CGFloat> { _declarativeView._properties.$centerY }
 }
+#endif
 #endif

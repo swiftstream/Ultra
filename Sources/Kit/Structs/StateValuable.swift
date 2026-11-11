@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 import Foundation
 
 public protocol StateValuable {
@@ -57,4 +58,5 @@ extension Double: StateValuable {
     public var simpleValue: Double { self }
     public var stateValue: State<Double>? { nil }
 }
+#endif
 #endif

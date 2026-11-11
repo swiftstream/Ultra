@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 //
 //  UNAuthorizationStatus+Status.swift
 //  UIKit-Plus
@@ -29,5 +30,6 @@ extension UNAuthorizationStatus {
         }
     }
 }
+#endif
 #endif
 #endif

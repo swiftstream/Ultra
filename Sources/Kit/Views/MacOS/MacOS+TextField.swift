@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 #if os(macOS)
 import Foundation
 import AppKit
@@ -1151,5 +1152,6 @@ fileprivate final class _Formatter: NumberFormatter, @unchecked Sendable {
         ) ?? true
     }
 }
+#endif
 #endif
 #endif

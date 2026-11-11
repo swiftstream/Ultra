@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 //
 //  StatusItem.swift
 //  UIKit-Plus
@@ -256,5 +257,6 @@ extension StatusItem: _Hiddenable, Hiddenable {
         item.isVisible = !v
     }
 }
+#endif
 #endif
 #endif

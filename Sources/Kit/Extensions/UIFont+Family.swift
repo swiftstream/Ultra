@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 #if os(macOS)
 public typealias UFont = NSFont
 #else
@@ -58,4 +59,5 @@ public struct FontIdentifier: FontIdentifierable {
  Label("hello world").font(.sfProRegular, 16)
  TextField().font(.sfProRegular, 16)
  */
+#endif
 #endif

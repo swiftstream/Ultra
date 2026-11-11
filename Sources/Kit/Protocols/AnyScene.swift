@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 //
 //  AnyScene.swift
 //  UIKit-Plus
@@ -228,5 +229,6 @@ extension _AnyScene {
         return self
     }
 }
+#endif
 #endif
 #endif

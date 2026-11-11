@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 #if os(macOS)
 import AppKit
 private final class _WindowTabNotificationToken: @unchecked Sendable {
@@ -920,5 +921,6 @@ extension WindowTabGroup: WindowTabBuilderContent {
     /// Groups are app-builder roots rather than nested tab expressions.
     public var windowTabBuilderItem: WindowTabBuilderItem { .none }
 }
+#endif
 #endif
 #endif

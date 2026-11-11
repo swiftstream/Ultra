@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 import Foundation
 
 public struct ImageReloadingStyle: Equatable {
@@ -23,4 +24,5 @@ public struct ImageReloadingStyle: Equatable {
         lhs.value == rhs.value
     }
 }
+#endif
 #endif

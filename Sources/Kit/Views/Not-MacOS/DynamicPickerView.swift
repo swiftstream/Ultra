@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 #if !os(macOS)
 import Foundation
 import UIKit
@@ -480,5 +481,6 @@ extension UDynamicPickerView where V == UDatePicker {
 //        onChange(day)
 //    }
 //}
+#endif
 #endif
 #endif

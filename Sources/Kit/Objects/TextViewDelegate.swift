@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 #if !os(macOS)
 import UIKit
 
@@ -109,5 +110,6 @@ class TextViewDelegate: NSObject, UITextViewDelegate {
         return bool1 ?? bool2 ?? bool3 ?? bool4 ?? true
     }
 }
+#endif
 #endif
 #endif

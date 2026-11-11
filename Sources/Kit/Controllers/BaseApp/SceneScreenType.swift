@@ -1,4 +1,5 @@
 #if os(macOS) || os(iOS) || os(tvOS)
+#if !os(macOS) || !ULTRA_TUI_BACKEND
 public struct SceneScreenType: ExpressibleByStringLiteral, CustomStringConvertible, Equatable, Hashable {
     public let type: String
     
@@ -27,4 +28,5 @@ public struct SceneScreenType: ExpressibleByStringLiteral, CustomStringConvertib
     }
 }
 
+#endif
 #endif

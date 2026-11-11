@@ -1,4 +1,4 @@
-#if os(macOS) || os(iOS)
+#if (os(macOS) && !ULTRA_TUI_BACKEND) || os(iOS)
 #if os(macOS)
 import AppKit
 #else
