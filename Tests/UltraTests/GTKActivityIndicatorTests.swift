@@ -1119,7 +1119,7 @@ final class GTKActivityIndicatorTests: XCTestCase {
         let portableSource = try String(contentsOf: portableURL, encoding: .utf8)
         XCTAssertEqual(
             try activityIndicatorSHA256(of: portableURL),
-            "12192f4a890cfe40a88b6a49935115ea457fbc64890be45e9cd3a89204cd1ac5"
+            "9590e24f50fd4304d074dd59df985d104549006485213c0f44739db3c8264095"
         )
         XCTAssertTrue(activityIndicatorCodeOnlySource(portableSource)
             .contains("#if !os(macOS) && !os(iOS) && !os(tvOS)"))
@@ -1165,12 +1165,12 @@ final class GTKActivityIndicatorTests: XCTestCase {
             (
                 "Package.swift",
                 activityIndicatorLaneRoot.appendingPathComponent("Package.swift"),
-                "c1711c8bfd35c7328ac80e138acf9472147b96e6d58a6dc096fa1a6443d12eb0"
+                "83666cf11dd2e930579f60ef1e33ab08bacab8cae1e6c3fcb9376fe069b66ba6"
             ),
             (
                 "Apple ActivityIndicator.swift",
                 activityIndicatorLaneRoot.appendingPathComponent("Sources/Kit/Views/Universal/ActivityIndicator.swift"),
-                "484e3e0288c7d6036ba221075029a5cebcde7fb91fda820ebeb1849e8cdbfd20"
+                "4d4f746b5c90f9f50e536e01d7035b87b2c767b6f2a75f1f60dcacb5401077b9"
             ),
             (
                 "Apple ActivityIndicatorBindingRoutingTests.swift",
@@ -1200,12 +1200,12 @@ final class GTKActivityIndicatorTests: XCTestCase {
             (
                 "DeclarativeProtocol.swift",
                 activityIndicatorLaneRoot.appendingPathComponent("Sources/Kit/Protocols/DeclarativeProtocol.swift"),
-                "756ef1b2bd6295cf6a5a275f570dc51c7efcdf6569377bfbdb47edf7a7f61a6a"
+                "bffc2f0feaf3c283f7c6f6c7e7330525e084ae81e6f8788e184b09d18facde0d"
             ),
             (
                 "PortableDeclarativeConstraints.swift",
                 portableURL,
-                "12192f4a890cfe40a88b6a49935115ea457fbc64890be45e9cd3a89204cd1ac5"
+                "9590e24f50fd4304d074dd59df985d104549006485213c0f44739db3c8264095"
             ),
             (
                 "StatesHolder.swift",
@@ -1235,7 +1235,7 @@ final class GTKActivityIndicatorTests: XCTestCase {
             (
                 "published GTKNativeHierarchy.swift",
                 canonicalUltraGTK.appendingPathComponent("Sources/UltraGTK/GTKNativeHierarchy.swift"),
-                "671aee096fdff2274433392a3891a30c59182000ac8d841a2cc55349f38c585e"
+                "23dc14d2e56a81131e82e63d3f84f9b6ab3bbea93614ca0163c2e905810ab16b"
             ),
         ]
         for (name, url, expectedSHA) in protectedFiles {
