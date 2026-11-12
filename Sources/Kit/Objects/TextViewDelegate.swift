@@ -25,6 +25,7 @@ class TextViewDelegate: NSObject, UITextViewDelegate {
             self.textView.text = ""
             self.textView.textColor = self.textView.properties.textColor
         }
+        self.textView.onFocusHandler?(self.textView)
         self.textView.didBeginEditingHandler?()
         self.textView.didBeginEditingHandlerText?(self.textView)
     }
@@ -33,6 +34,7 @@ class TextViewDelegate: NSObject, UITextViewDelegate {
         if self.textView.text.count == 0, let text = self.textView._properties.placeholderAttrText?.string, text.count > 0 {
             self.textView.attributedText = self.textView._properties.placeholderAttrText
         }
+        self.textView.onUnFocusHandler?(self.textView)
         self.textView.didEndEditingHandler?()
         self.textView.didEndEditingHandlerText?(self.textView)
     }

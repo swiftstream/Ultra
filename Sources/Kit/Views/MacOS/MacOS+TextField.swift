@@ -67,8 +67,21 @@ fileprivate class _UTextFieldInsetCell: NSTextFieldCell, _MacOSInsettableCell {
     }
 }
 
+/// One semantic-end transaction per raw `textDidEndEditing` invocation. The rich control
+/// delegate resolves the frame the raw plane is currently unwinding; the raw plane consumes
+/// only the exact frame it pushed, so nested end notifications cannot share a disposition.
+fileprivate final class _SemanticEndFrame {
+    enum Disposition {
+        case unknown
+        case suppressed
+        case genuine
+    }
+
+    var disposition: Disposition = .unknown
+}
+
 @MainActor
-open class UTextField: NSTextField, AnyDeclarativeProtocol, DeclarativeProtocolInternal {
+open class UTextField: NSSecureTextField, AnyDeclarativeProtocol, DeclarativeProtocolInternal {
     public var declarativeView: UTextField { self }
     public typealias P = Properties<UTextField>
     public lazy var properties = P()
@@ -311,19 +324,91 @@ open class UTextField: NSTextField, AnyDeclarativeProtocol, DeclarativeProtocolI
     }
     
     @State public var isFirstResponder = false
-    
-    open override func becomeFirstResponder() -> Bool {
-        guard super.becomeFirstResponder() else { return false }
-        isFirstResponder = true
-        _onFocusHandler?(self)
-        _updateCursorColor()
+
+    // Ultra-private cancellation bookkeeping. A field-editor replacement can re-enter
+    // `becomeFirstResponder` while the cancelled acquisition is still unwinding, so the
+    // one-shot residual authority belongs to this control's responder lifecycle rather
+    // than to the public `focus()` call.
+    private enum _FocusCancellationPhase {
+        case idle
+        case awaitingResidual
+        case drainingResidual
+    }
+
+    private var _focusCancellationPhase: _FocusCancellationPhase = .idle
+    private var _onFocusDeliveryDepth = 0
+    private var _semanticEndSuppressionDepth = 0
+    fileprivate var _semanticEndFrames: [_SemanticEndFrame] = []
+
+    /// Classifies only the measured self-replacement end: AppKit's replacement marker must be
+    /// this exact control and the notification must carry its field editor. The live editor
+    /// identity is deliberately not consulted: the delegate and control end planes observe this
+    /// event on opposite sides of AppKit's editor swap.
+    fileprivate func _isTransientFieldEditorReplacementEnd(_ notification: Notification) -> Bool {
+        guard let userInfo = notification.userInfo,
+              let replacing = userInfo["_NSFirstResponderReplacingFieldEditor"] as? NSObject,
+              replacing === self,
+              userInfo["NSFieldEditor"] is NSText else {
+            return false
+        }
         return true
+    }
+
+    fileprivate func _suppressesSemanticEnd(_ notification: Notification) -> Bool {
+        _semanticEndSuppressionDepth > 0 || _isTransientFieldEditorReplacementEnd(notification)
+    }
+
+    open override func becomeFirstResponder() -> Bool {
+        switch _focusCancellationPhase {
+        case .idle:
+            guard super.becomeFirstResponder() else { return false }
+            guard !isFirstResponder else {
+                _updateCursorColor()
+                return true
+            }
+            isFirstResponder = true
+            _onFocusDeliveryDepth += 1
+            _onFocusHandler?(self)
+            _onFocusDeliveryDepth -= 1
+            _updateCursorColor()
+            return true
+        case .awaitingResidual:
+            return _drainResidualAcquisition()
+        case .drainingResidual:
+            // A nested re-entry during compensation is not another authorized residual: keep
+            // AppKit's native result, publish no Ultra focus, and leave the one-shot authority
+            // untouched. The test-only residual census observes this entry.
+            return super.becomeFirstResponder()
+        }
+    }
+
+    private func _drainResidualAcquisition() -> Bool {
+        _focusCancellationPhase = .drainingResidual
+        _semanticEndSuppressionDepth += 1
+        let accepted = super.becomeFirstResponder()
+        if currentEditor() != nil || window?.firstResponder === self {
+            window?.makeFirstResponder(nil)
+        }
+        _semanticEndSuppressionDepth -= 1
+        _focusCancellationPhase = .idle
+        return accepted
     }
     
     open override func textDidEndEditing(_ notification: Notification) { // best thing to catch loosing focus
+        // This raw plane owns the invocation, not the classification. AppKit's rich control
+        // delegate notification arrives synchronously inside `super` and is the only place
+        // that carries the replacement marker, so the private marker must never be read here.
+        // After super returns, consume only this invocation's frame and finalize Ultra focus
+        // loss solely for a genuine classification, once AppKit has released the editor.
+        let releasedEditor = currentEditor()
+        let frame = _SemanticEndFrame()
+        _semanticEndFrames.append(frame)
         super.textDidEndEditing(notification)
-        guard String(describing: notification.userInfo?["_NSFirstResponderReplacingFieldEditor"]).contains("NSWindow") == false else { return } // dirty hack
+        guard _semanticEndFrames.popLast() === frame else { return }
+        guard frame.disposition == .genuine else { return }
         guard currentEditor() == nil else { return }
+        guard window?.firstResponder !== self else { return }
+        if let releasedEditor, window?.firstResponder === releasedEditor { return }
         isFirstResponder = false
         _onUnFocusHandler?(self)
         properties._editingDidEnd.forEach { $0(self) }
@@ -333,7 +418,22 @@ open class UTextField: NSTextField, AnyDeclarativeProtocol, DeclarativeProtocolI
     
     @discardableResult
     public func dropFocus() -> Self {
+        if _onFocusDeliveryDepth > 0 {
+            switch _focusCancellationPhase {
+            case .idle:
+                _focusCancellationPhase = .awaitingResidual
+            case .awaitingResidual, .drainingResidual:
+                break
+            }
+        }
         window?.makeFirstResponder(nil)
+        return self
+    }
+
+    /// Requests that the owning window make this text field first responder, allowing AppKit to install its field editor. Returns this field.
+    @discardableResult
+    public func focus() -> Self {
+        window?.makeFirstResponder(self)
         return self
     }
     
@@ -408,25 +508,28 @@ open class UTextField: NSTextField, AnyDeclarativeProtocol, DeclarativeProtocolI
         return self
     }
     
-//    @discardableResult
-//    public func shouldReturn(_ closure: @escaping () -> Void) -> Self {
-//        properties._shouldReturnVoid = closure
-//        return self
-//    }
-//
-//    @discardableResult
-//    public func shouldReturn(_ closure: @escaping P.BoolClosure) -> Self {
-//        properties._shouldReturn = closure
-//        return self
-//    }
-    
-//    @discardableResult
-//    public func shouldReturnToNextResponder() -> Self {
-//        properties._shouldReturnVoid = {
-//            self.focusToNextResponderOrResign()
-//        }
-//        return self
-//    }
+    /// Replaces the ordinary Return callback and selects the `shouldReturn` policy. If a Bool overload is also set, this callback runs first; the legacy plain `onNewLineAction` is skipped while this policy owns Return.
+    @discardableResult
+    public func shouldReturn(_ closure: @escaping () -> Void) -> Self {
+        _innerDelegate.shouldReturnVoidHandler = closure
+        _innerDelegate.returnPolicy = .shouldReturn
+        return self
+    }
+
+    /// Replaces the ordinary Return decision callback and suppresses the plain `onNewLineAction` while this policy owns Return. `true` permits native Return processing; `false` consumes Return. The callback runs after any configured void overload, and a later call replaces next-responder ownership.
+    @discardableResult
+    public func shouldReturn(_ closure: @escaping P.BoolClosure) -> Self {
+        _innerDelegate.shouldReturnHandler = closure
+        _innerDelegate.returnPolicy = .shouldReturn
+        return self
+    }
+
+    /// Makes ordinary Return advance to the next tagged responder or release focus, then consumes that Return without running the plain `onNewLineAction`. A later `shouldReturn` call takes ownership again; repeated calls replace the same policy.
+    @discardableResult
+    public func shouldReturnToNextResponder() -> Self {
+        _innerDelegate.returnPolicy = .nextResponder
+        return self
+    }
 
     @discardableResult
     public func formater(_ v: Formatter) -> Self {
@@ -712,6 +815,10 @@ open class UTextField: NSTextField, AnyDeclarativeProtocol, DeclarativeProtocolI
         layer?.backgroundColor = v?.cgColor
     }
     
+    func _handleTextCommand(_ commandSelector: Selector, event: NSEvent?) -> Bool {
+        _innerDelegate.handleTextCommand(commandSelector, event: event)
+    }
+
     public func `return`() {
         _innerDelegate.action()
         _ = _innerDelegate.newLineHandler?()
@@ -730,6 +837,10 @@ fileprivate class _InnerDelegate: NSObject, NSTextFieldDelegate, NSTextDelegate 
     }
     
     var newLineHandler: (() -> Bool)?
+    enum ReturnPolicy: Equatable { case legacy, shouldReturn, nextResponder }
+    var returnPolicy: ReturnPolicy = .legacy
+    var shouldReturnVoidHandler: (() -> Void)?
+    var shouldReturnHandler: Properties<UTextField>.BoolClosure?
     var cmdEnterHandler: (() -> Bool)?
     var optionEnterHandler: (() -> Bool)?
     var shiftEnterHandler: (() -> Bool)?
@@ -770,9 +881,13 @@ fileprivate class _InnerDelegate: NSObject, NSTextFieldDelegate, NSTextDelegate 
     }
     
     func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+        handleTextCommand(commandSelector, event: NSApp.currentEvent)
+    }
+
+    func handleTextCommand(_ commandSelector: Selector, event: NSEvent?) -> Bool {
         switch commandSelector {
         case NSSelectorFromString("noop:"): // any unsupported combination
-            guard let event = NSApp.currentEvent else {
+            guard let event else {
                 return false
             }
             if event.key == .enter, event.modifierFlags.contains(.command), let result = cmdEnterHandler?(), result {
@@ -780,7 +895,7 @@ fileprivate class _InnerDelegate: NSObject, NSTextFieldDelegate, NSTextDelegate 
             }
             return false
         case #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)):
-            guard let event = NSApp.currentEvent else {
+            guard let event else {
                 return false
             }
             if event.key == .enter, event.modifierFlags.contains(.option), let result = optionEnterHandler?(), result {
@@ -788,12 +903,29 @@ fileprivate class _InnerDelegate: NSObject, NSTextFieldDelegate, NSTextDelegate 
             }
             return false
         case #selector(NSResponder.insertNewline(_:)):
-            // Do something against ENTER key
-            guard let event = NSApp.currentEvent else {
+            guard let event else {
+                if returnPolicy == .nextResponder {
+                    parent.focusToNextResponderOrResign()
+                    return true
+                }
+                if returnPolicy == .shouldReturn {
+                    shouldReturnVoidHandler?()
+                    return !(shouldReturnHandler?(parent) ?? true)
+                }
                 return newLineHandler?() ?? false
             }
             if event.modifierFlags.contains(.shift), let result = shiftEnterHandler?(), result {
                 return true
+            }
+            if !event.modifierFlags.contains(.shift) {
+                if returnPolicy == .nextResponder {
+                    parent.focusToNextResponderOrResign()
+                    return true
+                }
+                if returnPolicy == .shouldReturn {
+                    shouldReturnVoidHandler?()
+                    return !(shouldReturnHandler?(parent) ?? true)
+                }
             }
             return newLineHandler?() ?? false
         case #selector(NSResponder.deleteForward(_:)):
@@ -839,10 +971,19 @@ fileprivate class _InnerDelegate: NSObject, NSTextFieldDelegate, NSTextDelegate 
 
     @MainActor
     public func controlTextDidEndEditing(_ obj: Notification) {
-        if parent.currentEditor() == nil {
-            print("YAAAAY3")
-        }
         editingDidEnd()
+        // Sole D1 classifier: this notification is the only plane that carries AppKit's
+        // same-control replacement marker plus the typed field editor. It resolves exactly
+        // the current raw invocation frame, once. No active frame — or an already-terminal
+        // frame — fails closed with no semantic-end publication.
+        guard let frame = parent._semanticEndFrames.last, frame.disposition == .unknown else {
+            return
+        }
+        if parent._suppressesSemanticEnd(obj) {
+            frame.disposition = .suppressed
+            return
+        }
+        frame.disposition = .genuine
         parent.outsideDelegate?.textFieldDidEndEditing?(parent)
         parent.properties._didEndEditing.forEach { $0(self.parent) }
     }

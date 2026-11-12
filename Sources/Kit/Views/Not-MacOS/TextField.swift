@@ -34,6 +34,8 @@ open class UTextField: UITextField, AnyDeclarativeProtocol, DeclarativeProtocolI
     var __centerY: Ultra.State<CGFloat> { $centerY }
     
     fileprivate weak var outsideDelegate: TextFieldDelegate?
+    fileprivate var onFocusHandler: P.VoidClosure?
+    fileprivate var onUnFocusHandler: P.VoidClosure?
     
     public init (_ string: AnyString...) {
         super.init(frame: .zero)
@@ -249,6 +251,34 @@ open class UTextField: UITextField, AnyDeclarativeProtocol, DeclarativeProtocolI
         }
         return self
     }
+
+    /// Requests native first-responder status and returns this field. UIKit's inherited `isFirstResponder` remains the focus truth; lifecycle callbacks arrive from the text-field delegate.
+    @discardableResult
+    public func focus() -> Self {
+        becomeFirstResponder()
+        return self
+    }
+
+    /// Resigns native first-responder status and returns this field. UIKit's inherited `isFirstResponder` remains the focus truth.
+    @discardableResult
+    public func dropFocus() -> Self {
+        resignFirstResponder()
+        return self
+    }
+
+    /// Replaces the callback invoked when UIKit reports that editing began. Repeated calls replace the prior callback.
+    @discardableResult
+    public func onFocus(_ closure: @escaping P.VoidClosure) -> Self {
+        onFocusHandler = closure
+        return self
+    }
+
+    /// Replaces the callback invoked when UIKit reports that editing ended. Repeated calls replace the prior callback.
+    @discardableResult
+    public func onUnFocus(_ closure: @escaping P.VoidClosure) -> Self {
+        onUnFocusHandler = closure
+        return self
+    }
     
     @discardableResult
     public func editingDidBegin(_ closure: @escaping P.VoidClosure) -> Self {
@@ -311,6 +341,7 @@ fileprivate class _InnerDelegate: NSObject, UITextFieldDelegate {
     }
     
     public func textFieldDidBeginEditing(_ textField: UITextField) {
+        parent.onFocusHandler?(parent)
         parent.outsideDelegate?.textFieldDidBeginEditing?(parent)
         parent.properties._didBeginEditing.forEach { $0(self.parent) }
     }
@@ -320,6 +351,7 @@ fileprivate class _InnerDelegate: NSObject, UITextFieldDelegate {
     }
     
     public func textFieldDidEndEditing(_ textField: UITextField) {
+        parent.onUnFocusHandler?(parent)
         parent.outsideDelegate?.textFieldDidEndEditing?(parent)
         parent.properties._didEndEditing.forEach { $0(self.parent) }
     }

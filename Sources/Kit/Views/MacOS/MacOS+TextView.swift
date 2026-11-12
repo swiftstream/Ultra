@@ -441,6 +441,13 @@ open class UTextView: NSScrollView,
 
     // MARK: - Focus
 
+    /// Requests that the owning window make the owned `NSTextView` first responder, and returns this scroll-view wrapper.
+    @discardableResult
+    public func focus() -> Self {
+        window?.makeFirstResponder(textView)
+        return self
+    }
+
     @discardableResult
     public func dropFocus() -> Self {
         window?.makeFirstResponder(nil)

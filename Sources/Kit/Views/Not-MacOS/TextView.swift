@@ -87,6 +87,8 @@ open class UTextView: UITextView, AnyDeclarativeProtocol, DeclarativeProtocolInt
     }
     
     private lazy var _delegate = TextViewDelegate(self)
+    var onFocusHandler: Properties<UTextView>.VoidClosure?
+    var onUnFocusHandler: Properties<UTextView>.VoidClosure?
     
     private func _setup() {
         clipsToBounds = true
@@ -225,15 +227,45 @@ open class UTextView: UITextView, AnyDeclarativeProtocol, DeclarativeProtocolInt
     var didEndEditingHandler: SimpleHandler?
     var didEndEditingHandlerText: SimpleHandlerText?
     
+    /// Requests native first-responder status and returns this text view. UIKit's inherited `isFirstResponder` remains the focus truth; lifecycle callbacks arrive from the text-view delegate.
+    @discardableResult
+    public func focus() -> Self {
+        becomeFirstResponder()
+        return self
+    }
+
+    /// Resigns native first-responder status and returns this text view. UIKit's inherited `isFirstResponder` remains the focus truth.
+    @discardableResult
+    public func dropFocus() -> Self {
+        resignFirstResponder()
+        return self
+    }
+
+    /// Replaces the callback invoked when UIKit reports that editing began. Repeated calls replace the prior callback.
+    @discardableResult
+    public func onFocus(_ handler: @escaping Properties<UTextView>.VoidClosure) -> Self {
+        onFocusHandler = handler
+        return self
+    }
+
+    /// Replaces the callback invoked when UIKit reports that editing ended. Repeated calls replace the prior callback.
+    @discardableResult
+    public func onUnFocus(_ handler: @escaping Properties<UTextView>.VoidClosure) -> Self {
+        onUnFocusHandler = handler
+        return self
+    }
+
+    /// Replaces the callback invoked after UIKit restores placeholder state when editing ends. Repeated calls replace the previous end-editing callback.
     @discardableResult
     public func onDidEndEditing(_ handler: @escaping SimpleHandler) -> Self {
-        didBeginEditingHandler = handler
+        didEndEditingHandler = handler
         return self
     }
     
+    /// Replaces the callback invoked with this text view after UIKit restores placeholder state when editing ends. Repeated calls replace the previous end-editing callback.
     @discardableResult
     public func onDidEndEditing(_ handler: @escaping SimpleHandlerText) -> Self {
-        didBeginEditingHandlerText = handler
+        didEndEditingHandlerText = handler
         return self
     }
     
