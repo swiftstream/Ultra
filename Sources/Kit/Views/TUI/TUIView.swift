@@ -1,4 +1,5 @@
 #if ULTRA_TUI_BACKEND && (os(macOS) || os(Linux))
+import Foundation
 import UltraTUIRuntime
 
 @MainActor
@@ -10,6 +11,12 @@ open class UView: DeclarativeProtocol, BodyBuilderItemable {
     public private(set) var children: [UView] = []
     public private(set) weak var parent: UView?
     public private(set) var isDisposed = false
+    public var tag: Int = 0 {
+        didSet {
+            guard oldValue != tag, !isDisposed else { return }
+            _layoutNotifyHierarchyChanged()
+        }
+    }
 
     package let tuiIdentity = TUIIdentity()
     package weak var retainedRuntime: TUIRuntime?
@@ -18,6 +25,11 @@ open class UView: DeclarativeProtocol, BodyBuilderItemable {
     package var retainedIntrinsicHeight: Int { 1 }
     package var retainedFocusable: Bool { false }
     package var retainedEnabled: Bool { true }
+    internal let _layoutIdentityToken = _LayoutObjectIdentityToken()
+    internal lazy var _layoutConstraintStore = _LayoutConstraintStore(host: self)
+    package var _layoutMaterializedCommands: [UUID: TUILayoutConstraintCommand] = [:]
+    package var _layoutStateListeners: [UUID: StateListener] = [:]
+    internal var _layoutLastMaterializationDiagnostic: TUILayoutMaterializationDiagnostic?
 
     public init() {}
 
@@ -42,7 +54,13 @@ open class UView: DeclarativeProtocol, BodyBuilderItemable {
         children.append(child)
         child.parent = self
         child.tuiSetRuntime(retainedRuntime)
-        retainedRuntime?.viewTreeDidChange()
+        _layoutNotifyHierarchyChanged()
+        return self
+    }
+
+    @discardableResult
+    public func tag(_ value: Int) -> Self {
+        tag = value
         return self
     }
 
@@ -53,21 +71,21 @@ open class UView: DeclarativeProtocol, BodyBuilderItemable {
 
     open func dispose() {
         guard !isDisposed else { return }
+        _layoutReconcileDependentsBeforeRemoval()
+        _layoutConstraintStore.removeAll()
         isDisposed = true
         retainedRuntime?.viewWillDispose(self)
         invalidateStates()
         let ownedChildren = children
         ownedChildren.forEach { $0.dispose() }
         children.removeAll()
-        parent?.children.removeAll { $0 === self }
+        let oldParent = parent
+        oldParent?.children.removeAll { $0 === self }
         parent = nil
         retainedRuntime = nil
+        oldParent?._layoutNotifyHierarchyChanged()
     }
 
-    package func layout(in frame: TUIFrame) {
-        tuiFrame = frame
-        children.forEach { $0.layout(in: frame) }
-    }
     package func retainedActivate() {}
 
     deinit { invalidateStates() }

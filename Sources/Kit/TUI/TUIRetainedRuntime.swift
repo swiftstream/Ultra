@@ -10,6 +10,17 @@ extension UView: TUIRetainedNode {
     package var tuiFocusable: Bool { retainedFocusable }
     package var tuiEnabled: Bool { retainedEnabled }
     package var tuiDisposed: Bool { isDisposed }
+    package var tuiLayoutCommands: [TUILayoutConstraintCommand] { _layoutCommandsForRuntime() }
+    package var tuiLayoutBehavior: TUILayoutBehavior {
+        if let stack = self as? UStackView { return .verticalStack(spacing: stack.spacing) }
+        return .free
+    }
+    package var tuiLayoutPreferredWidth: Int? {
+        retainedText == nil && children.isEmpty ? 1 : nil
+    }
+    package var tuiLayoutPreferredHeight: Int? {
+        retainedText == nil && children.isEmpty ? retainedIntrinsicHeight : nil
+    }
 
     package func tuiSetRuntime(_ runtime: TUIRuntime?) {
         if let runtime, let current = retainedRuntime {
@@ -50,7 +61,11 @@ extension UView {
         guard retainedRuntime == nil,
               let runtime = TUIRuntime(root: self, viewport: Viewport(cols: cols, rows: rows)) else { return false }
         retainedRuntime = runtime
-        return (try? runtime.drain()) != nil
+        guard (try? runtime.drain()) != nil else { return false }
+        Task { @MainActor [runtime] in
+            withExtendedLifetime(runtime) {}
+        }
+        return true
     }
 
     package func resizeRetainedRuntimeForTesting(cols: Int, rows: Int) {
@@ -76,6 +91,14 @@ extension UView {
 
     package var retainedRuntimeFrameRequestsForTesting: Int {
         retainedRuntime?.scheduledFrameRequests ?? 0
+    }
+
+    package var retainedRuntimeLastLayoutInspectionForTesting: TUILayoutInspection? {
+        retainedRuntime?.lastLayoutInspection
+    }
+
+    package var retainedRuntimeLastFrameForTesting: HeadlessFrameRecord? {
+        retainedRuntime?.frameSink.frames.last
     }
 
     package var retainedRuntimeFrameCountForTesting: Int {

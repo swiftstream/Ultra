@@ -108,6 +108,12 @@ var package = Package(
             name: "UltraTests",
             dependencies: ["Ultra"],
             path: "Tests/UltraTests",
+            exclude: [
+                "PortableLayoutConstraintStoreTests.swift",
+                "PortableLayoutSourceCompatibilityTests.swift",
+                "TUILayoutIntegrationTests.swift",
+                "TUIManifestSelectionTests.swift",
+            ],
             swiftSettings: [
                 .define("ULTRA_TUI_REQUESTED", .when(traits: ["UltraTUI"])),
                 .define(
@@ -117,6 +123,30 @@ var package = Package(
                 .define(
                     "ULTRA_GTK_TESTS",
                     .when(platforms: [.linux], traits: ["UltraGTK"])
+                ),
+            ]
+        ),
+        .testTarget(
+            name: "UltraTUIIntegrationTests",
+            dependencies: [
+                "Ultra",
+                .target(
+                    name: "UltraTUIRuntime",
+                    condition: .when(platforms: [.macOS, .linux], traits: ["UltraTUI"])
+                ),
+            ],
+            path: "Tests/UltraTests",
+            sources: [
+                "PortableLayoutConstraintStoreTests.swift",
+                "PortableLayoutSourceCompatibilityTests.swift",
+                "TUILayoutIntegrationTests.swift",
+                "TUIManifestSelectionTests.swift",
+            ],
+            swiftSettings: [
+                .define("ULTRA_TUI_REQUESTED", .when(traits: ["UltraTUI"])),
+                .define(
+                    "ULTRA_TUI_BACKEND",
+                    .when(platforms: [.macOS, .linux], traits: ["UltraTUI"])
                 ),
             ]
         ),

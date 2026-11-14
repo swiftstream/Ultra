@@ -1,3 +1,4 @@
+#if os(Linux)
 import QtRuntimeBridge
 
 public typealias UltraQtWidgetHandle = OpaquePointer
@@ -33,3 +34,4 @@ public enum UltraQtRuntimeFoundation {
         ultra_qt_widget_destroy(&handle)
     }
 }
+#endif

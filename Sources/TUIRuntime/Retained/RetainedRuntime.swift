@@ -46,9 +46,21 @@ package protocol TUIRetainedNode: AnyObject {
     var tuiEnabled: Bool { get }
     var tuiDisposed: Bool { get }
     var retainedRuntime: TUIRuntime? { get set }
+    var tuiLayoutCommands: [TUILayoutConstraintCommand] { get }
+    var tuiLayoutBehavior: TUILayoutBehavior { get }
+    var tuiLayoutPreferredWidth: Int? { get }
+    var tuiLayoutPreferredHeight: Int? { get }
     func layout(in frame: TUIFrame)
     func tuiSetRuntime(_ runtime: TUIRuntime?)
     func tuiActivate()
+}
+
+package extension TUIRetainedNode {
+    var tuiLayoutCommands: [TUILayoutConstraintCommand] { [] }
+    var tuiLayoutBehavior: TUILayoutBehavior { .free }
+    var tuiLayoutPreferredWidth: Int? { nil }
+    var tuiLayoutPreferredHeight: Int? { max(0, tuiIntrinsicHeight) }
+    func layout(in frame: TUIFrame) {}
 }
 
 package protocol TUITextInputTarget: AnyObject {
@@ -62,6 +74,7 @@ package struct HeadlessFrameRecord {
     package let cellSnapshot: [[Cell]]
     package let visibleHitMap: [[String?]]
     package let damage: [Coord]
+    package let layoutInspection: TUILayoutInspection
 }
 
 package final class HeadlessFrameSink {
@@ -91,8 +104,10 @@ package final class TUIRuntime {
     package private(set) var scheduledFrameRequests = 0
     package private(set) var stateCallbackDepth = 0
     package private(set) var isDisposed = false
+    package private(set) var lastLayoutInspection: TUILayoutInspection?
 
     private let widthService: WidthService
+    private let layoutSolver = TUILayoutSolver()
     private let surface: RasterSurface
     private weak var focusedNode: (any TUIRetainedNode)?
     private weak var textInputTarget: (any TUITextInputTarget)?
@@ -100,6 +115,7 @@ package final class TUIRuntime {
     private var visibleHitMap: [[String?]] = []
     private var hitMapGeneration: Int?
     private var viewportGeneration = 0
+    private var pendingViewport: Viewport?
     private var nodesByIdentity: [String: WeakRetainedNode] = [:]
     private var pendingFullRedraw = true
     private var isDraining = false
@@ -122,7 +138,6 @@ package final class TUIRuntime {
         precondition(Set(identities).count == identities.count, "retained identities must be unique within one runtime")
         nodesByIdentity = Dictionary(uniqueKeysWithValues: nodes.map { ($0.tuiIdentity.rawValue, WeakRetainedNode($0)) })
         root.tuiSetRuntime(self)
-        root.layout(in: TUIFrame(width: viewport.cols, height: viewport.rows))
         scheduleInvalidation(fullRedraw: true)
     }
 
@@ -145,14 +160,8 @@ package final class TUIRuntime {
     package func resize(to viewport: Viewport) {
         enqueueMutation { [weak self] in
             guard let self, !self.isDisposed else { return }
-            self.viewport = viewport
-            self.viewportGeneration += 1
-            _ = self.surface.resize(to: viewport)
-            self.visibleHitMap = []
-            self.hitMapGeneration = nil
-            self.pointerCapture = nil
-            self.root?.layout(in: TUIFrame(width: viewport.cols, height: viewport.rows))
-            if let focused = self.focusedNode, !self.isValidFocusTarget(focused) { self.setFocusNow(nil) }
+            guard viewport != self.viewport || self.pendingViewport != nil else { return }
+            self.pendingViewport = viewport
             self.scheduleInvalidation(fullRedraw: true)
         }
     }
@@ -164,37 +173,128 @@ package final class TUIRuntime {
               let root, !root.tuiDisposed else { return nil }
         isDraining = true
         defer { isDraining = false }
+        let retryFullRedraw = pendingFullRedraw || pendingViewport != nil
         pendingInvalidation = false
         pendingFullRedraw = false
-        root.layout(in: TUIFrame(width: viewport.cols, height: viewport.rows))
         let nodes = Self.descendants(of: root).filter { !$0.tuiDisposed }
-        let scene = nodes.compactMap { node -> SceneObject? in
-            guard let text = node.tuiText else { return nil }
-            return SceneObject(id: node.tuiIdentity.rawValue,
-                               rect: node.tuiFrame.rasterRect,
-                               style: .plain,
-                               text: text.unicodeScalars.map { Int($0.value) })
+        let layoutViewport = pendingViewport ?? viewport
+        let layoutNodes = nodes.map { node in
+            TUILayoutNode(
+                identity: node.tuiIdentity.rawValue,
+                parentIdentity: node.tuiParent?.tuiIdentity.rawValue,
+                children: node.tuiChildren.filter { !$0.tuiDisposed }.map { $0.tuiIdentity.rawValue },
+                behavior: node.tuiLayoutBehavior,
+                text: node.tuiText?.unicodeScalars.map { Int($0.value) },
+                preferredWidth: node.tuiLayoutPreferredWidth,
+                preferredHeight: node.tuiLayoutPreferredHeight
+            )
         }
-        let composition = P06Compositor.compose(objects: scene, viewport: viewport, service: widthService)
-        let frame = surface.commit(composition)
+        let commands = nodes.flatMap(\.tuiLayoutCommands).enumerated().map { index, command in
+            command.assigningOrdinal(index)
+        }
+        var priorFrames: [String: TUIFrame] = [:]
+        if !frameSink.frames.isEmpty {
+            for node in nodes where nodesByIdentity[node.tuiIdentity.rawValue]?.value === node {
+                priorFrames[node.tuiIdentity.rawValue] = node.tuiFrame
+            }
+        }
+        let problem = TUILayoutProblem(
+            viewportColumns: layoutViewport.cols,
+            viewportRows: layoutViewport.rows,
+            nodes: layoutNodes,
+            constraints: commands,
+            priorFrames: priorFrames
+        )
+
         do {
+            let solution = try layoutSolver.solve(problem, widthService: widthService)
+            let framesByIdentity = Dictionary(
+                uniqueKeysWithValues: solution.frames.map { ($0.identity, $0.frame) }
+            )
+            let scene = nodes.compactMap { node -> SceneObject? in
+                guard let text = node.tuiText else { return nil }
+                return SceneObject(
+                    id: node.tuiIdentity.rawValue,
+                    rect: framesByIdentity[node.tuiIdentity.rawValue, default: node.tuiFrame].rasterRect,
+                    style: .plain,
+                    text: text.unicodeScalars.map { Int($0.value) }
+                )
+            }
+            let viewportChanged = layoutViewport != viewport
+            if viewportChanged { _ = surface.resize(to: layoutViewport) }
+            let composition = P06Compositor.compose(objects: scene, viewport: layoutViewport, service: widthService)
+            let frame = surface.commit(composition)
             let encoded = try Encoder.encodeFullRedraw(frame)
             let record = HeadlessFrameRecord(epoch: frame.epoch,
                 viewport: frame.viewport,
                 encodedFullRedrawBytes: encoded.bytes,
                 cellSnapshot: frame.cells,
                 visibleHitMap: composition.hits,
-                damage: frame.damage)
+                damage: frame.damage,
+                layoutInspection: solution.inspection)
             frameSink.emit(record)
+            for node in nodes {
+                if let solvedFrame = framesByIdentity[node.tuiIdentity.rawValue] {
+                    node.tuiFrame = solvedFrame
+                }
+            }
+            if viewportChanged {
+                viewport = layoutViewport
+                viewportGeneration += 1
+                pointerCapture = nil
+            }
+            pendingViewport = nil
             visibleHitMap = composition.hits
             hitMapGeneration = viewportGeneration
             nodesByIdentity = Dictionary(uniqueKeysWithValues: nodes.map { ($0.tuiIdentity.rawValue, WeakRetainedNode($0)) })
+            lastLayoutInspection = solution.inspection
             return record
         } catch {
+            lastLayoutInspection = inspection(
+                for: error,
+                retainedNodeCount: nodes.count,
+                userConstraintCount: commands.count
+            )
             pendingInvalidation = true
-            pendingFullRedraw = true
+            pendingFullRedraw = retryFullRedraw
             throw error
         }
+    }
+
+    private func inspection(
+        for error: Error,
+        retainedNodeCount: Int,
+        userConstraintCount: Int
+    ) -> TUILayoutInspection {
+        var status: TUILayoutStatus = .invalidInput
+        var conflict: TUILayoutConflictReport?
+        var diagnostics: [String] = [String(describing: error)]
+        var metricSequence: [String] = []
+        if let layoutError = error as? TUILayoutError {
+            switch layoutError {
+            case .requiredConflict(let report):
+                status = .requiredConflict
+                conflict = report
+                diagnostics = []
+            case .invalidInput(let issues):
+                status = .invalidInput
+                diagnostics = issues
+            case .intrinsicNonConvergence(let sequence):
+                status = .intrinsicNonConvergence
+                metricSequence = sequence
+                diagnostics = []
+            case .unboundedObjective, .quantizationOutOfRange:
+                diagnostics = [layoutError.description]
+            }
+        }
+        return TUILayoutInspection(
+            status: status,
+            retainedPreorderCount: retainedNodeCount,
+            userConstraintCount: userConstraintCount,
+            requiredConflict: conflict,
+            invalidInputDiagnostics: diagnostics,
+            metricSequence: metricSequence
+        )
     }
 
     package func hitTest(x: Int, y: Int) -> (any TUIRetainedNode)? {

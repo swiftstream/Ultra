@@ -16,15 +16,6 @@ open class UStackView: UView {
             + spacing * max(0, children.count - 1)
     }
 
-    package override func layout(in frame: TUIFrame) {
-        tuiFrame = frame
-        var y = frame.y
-        for child in children where !child.isDisposed {
-            let height = max(0, child.retainedIntrinsicHeight)
-            child.layout(in: TUIFrame(x: frame.x, y: y, width: frame.width, height: height))
-            y += height + spacing
-        }
-    }
 }
 
 @MainActor

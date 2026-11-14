@@ -1,4 +1,4 @@
-#if !os(macOS) && !os(iOS) && !os(tvOS) && !ULTRA_TUI_BACKEND
+#if (!os(macOS) && !os(iOS) && !os(tvOS)) || ULTRA_TUI_BACKEND
 @MainActor
 internal protocol _LayoutConstraintHost: AnyObject, PreConstraintViewable {
     var _layoutIdentityToken: _LayoutObjectIdentityToken { get }
