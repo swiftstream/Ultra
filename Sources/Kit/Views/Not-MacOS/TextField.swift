@@ -5,6 +5,7 @@ import Foundation
 import UIKit
 import UltraCore
 
+@MainActor
 open class UTextField: UITextField, AnyDeclarativeProtocol, DeclarativeProtocolInternal {
     public var declarativeView: UTextField { self }
     public typealias P = Properties<UTextField>
@@ -34,8 +35,6 @@ open class UTextField: UITextField, AnyDeclarativeProtocol, DeclarativeProtocolI
     var __centerY: Ultra.State<CGFloat> { $centerY }
     
     fileprivate weak var outsideDelegate: TextFieldDelegate?
-    fileprivate var onFocusHandler: P.VoidClosure?
-    fileprivate var onUnFocusHandler: P.VoidClosure?
     
     public init (_ string: AnyString...) {
         super.init(frame: .zero)
@@ -95,6 +94,9 @@ open class UTextField: UITextField, AnyDeclarativeProtocol, DeclarativeProtocolI
     fileprivate lazy var _innerDelegate = _InnerDelegate(self)
     
     private func _setup() {
+        // Reserve first slots in the existing per-field callback arrays for replacement focus handlers.
+        properties._didBeginEditing.insert({ _ in }, at: 0)
+        properties._didEndEditing.insert({ _ in }, at: 0)
         translatesAutoresizingMaskIntoConstraints = false
         delegate = _innerDelegate
         if #available(iOS 17.0, tvOS 17.0, *) {
@@ -269,14 +271,14 @@ open class UTextField: UITextField, AnyDeclarativeProtocol, DeclarativeProtocolI
     /// Replaces the callback invoked when UIKit reports that editing began. Repeated calls replace the prior callback.
     @discardableResult
     public func onFocus(_ closure: @escaping P.VoidClosure) -> Self {
-        onFocusHandler = closure
+        properties._didBeginEditing[0] = closure
         return self
     }
 
     /// Replaces the callback invoked when UIKit reports that editing ended. Repeated calls replace the prior callback.
     @discardableResult
     public func onUnFocus(_ closure: @escaping P.VoidClosure) -> Self {
-        onUnFocusHandler = closure
+        properties._didEndEditing[0] = closure
         return self
     }
     
@@ -341,9 +343,9 @@ fileprivate class _InnerDelegate: NSObject, UITextFieldDelegate {
     }
     
     public func textFieldDidBeginEditing(_ textField: UITextField) {
-        parent.onFocusHandler?(parent)
+        parent.properties._didBeginEditing[0](parent)
         parent.outsideDelegate?.textFieldDidBeginEditing?(parent)
-        parent.properties._didBeginEditing.forEach { $0(self.parent) }
+        parent.properties._didBeginEditing.dropFirst().forEach { $0(self.parent) }
     }
     
     public func textFieldShouldEndEditing(_ textField: UITextField) -> Bool {
@@ -351,9 +353,9 @@ fileprivate class _InnerDelegate: NSObject, UITextFieldDelegate {
     }
     
     public func textFieldDidEndEditing(_ textField: UITextField) {
-        parent.onUnFocusHandler?(parent)
+        parent.properties._didEndEditing[0](parent)
         parent.outsideDelegate?.textFieldDidEndEditing?(parent)
-        parent.properties._didEndEditing.forEach { $0(self.parent) }
+        parent.properties._didEndEditing.dropFirst().forEach { $0(self.parent) }
     }
     
     public func textField(_ textField: UITextField, shouldChangeCharactersIn range: NSRange, replacementString string: String) -> Bool {
