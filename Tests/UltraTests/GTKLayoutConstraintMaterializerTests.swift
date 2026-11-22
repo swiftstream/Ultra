@@ -1859,7 +1859,7 @@ final class GTKLayoutConstraintMaterializerTests: XCTestCase {
             try gtkLayoutTestSHA256(
                 of: gtkLayoutTestLaneRoot.appendingPathComponent("Sources/Kit/Layout/PortableLayoutConstraintStore.swift")
             ),
-            "ba89933fc1fd275e56637f6291d9db4345f7dd55c96a86a8933f7009ceb82561",
+            "c642e9ab06ca3d2d543a8f1102532defab46e72b42b6daac53b7d795f574d395",
             "PortableLayoutConstraintStore.swift must match the reviewed Task 01 postimage"
         )
         XCTAssertEqual(

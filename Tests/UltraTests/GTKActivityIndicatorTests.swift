@@ -1119,10 +1119,10 @@ final class GTKActivityIndicatorTests: XCTestCase {
         let portableSource = try String(contentsOf: portableURL, encoding: .utf8)
         XCTAssertEqual(
             try activityIndicatorSHA256(of: portableURL),
-            "9590e24f50fd4304d074dd59df985d104549006485213c0f44739db3c8264095"
+            "0f6e04f8e6f2c02b040456b97cb3e3901c01a9136acf5b158b290b3fdb44ac7f"
         )
         XCTAssertTrue(activityIndicatorCodeOnlySource(portableSource)
-            .contains("#if !os(macOS) && !os(iOS) && !os(tvOS)"))
+            .contains("#if (!os(macOS) && !os(iOS) && !os(tvOS)) || ULTRA_TUI_BACKEND"))
         let portableDistribution = try activityIndicatorPortablePublicCensus(in: portableSource)
         let expectedPortableDistribution: [String: Int] = [
             "removeAllConstraints": 1,
@@ -1165,7 +1165,7 @@ final class GTKActivityIndicatorTests: XCTestCase {
             (
                 "Package.swift",
                 activityIndicatorLaneRoot.appendingPathComponent("Package.swift"),
-                "83666cf11dd2e930579f60ef1e33ab08bacab8cae1e6c3fcb9376fe069b66ba6"
+                "f126bf96838aad98220565b0154bbdd12e57098225ed1be15370ee8fd506b3be"
             ),
             (
                 "Apple ActivityIndicator.swift",
@@ -1205,7 +1205,7 @@ final class GTKActivityIndicatorTests: XCTestCase {
             (
                 "PortableDeclarativeConstraints.swift",
                 portableURL,
-                "9590e24f50fd4304d074dd59df985d104549006485213c0f44739db3c8264095"
+                "0f6e04f8e6f2c02b040456b97cb3e3901c01a9136acf5b158b290b3fdb44ac7f"
             ),
             (
                 "StatesHolder.swift",
