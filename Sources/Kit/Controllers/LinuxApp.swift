@@ -22,34 +22,38 @@ open class App {
     }
 
     private var activeApplication: GTKApplication?
-    private var retainedWindow: Window?
+    private var retainedWindows: [Window] = []
+    private var didMaterializeWindows = false
 
     package func run() -> Int32 {
         let application = GTKApplication()
         activeApplication = application
         _ = application.onActivate { [weak self] application in
-            guard let self else { return }
-            let windows = self.body.appBuilderContent._windows()
-            precondition(
-                windows.count <= 1,
-                "Ultra GTK supports exactly one effective Window"
-            )
-            guard let window = windows.first else { return }
+            guard let self, !self.didMaterializeWindows else { return }
+            self.didMaterializeWindows = true
 
-            self.retainedWindow = window
-            let nativeWindow = application.makeWindow()
-            window._installGTKHierarchy(
-                into: nativeWindow,
-                runtime: application.runtime
-            )
-            nativeWindow.present()
+            let windows = self.body.appBuilderContent._windows()
+            self.retainedWindows = windows
+            for window in windows {
+                let nativeWindow = application.makeWindow()
+                window._installGTKHierarchy(
+                    into: nativeWindow,
+                    runtime: application.runtime
+                )
+                nativeWindow.present()
+            }
         }
 
         let status = application.run()
-        retainedWindow?._teardownGTKHierarchy()
-        retainedWindow = nil
+        retainedWindows.forEach { $0._teardownGTKHierarchy() }
+        retainedWindows.removeAll(keepingCapacity: false)
+        didMaterializeWindows = false
         activeApplication = nil
         return status
+    }
+
+    package var _materializedGTKWindowCount: Int {
+        retainedWindows.count
     }
 
     package func _quit() {
