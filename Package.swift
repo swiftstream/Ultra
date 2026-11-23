@@ -209,4 +209,25 @@ if let ultraTests = package.targets.first(where: { $0.name == "UltraTests" }) {
         )
     )
 }
+
+package.targets.append(
+    .testTarget(
+        name: "UltraQtIntegrationTests",
+        dependencies: [
+            "Ultra",
+            .target(
+                name: "UltraQtRuntime",
+                condition: .when(platforms: [.linux], traits: ["UltraQt"])
+            ),
+            .target(
+                name: "QtRuntimeBridge",
+                condition: .when(platforms: [.linux], traits: ["UltraQt"])
+            ),
+        ],
+        path: "Tests/QtIntegrationTests",
+        swiftSettings: [
+            .define("ULTRA_QT_TESTS", .when(platforms: [.linux], traits: ["UltraQt"]))
+        ]
+    )
+)
 #endif

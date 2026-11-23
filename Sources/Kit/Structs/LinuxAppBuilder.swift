@@ -1,4 +1,4 @@
-#if os(Linux) && ULTRA_GTK_BACKEND
+#if os(Linux) && (ULTRA_GTK_BACKEND || ULTRA_QT_BACKEND)
 
 @MainActor
 public protocol AppBuilderContent {
