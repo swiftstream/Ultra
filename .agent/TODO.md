@@ -24,9 +24,9 @@ unless PRIMARY explicitly reorders it for a concrete dependency.
 ### GTK lane
 
 7. **GTK WindowTabGroup / native tab topology.**
-   Build the GTK `WindowTabGroup` backend on GTK4 `GtkNotebook` after the common
-   `WindowTabTopology` contract and Apple multi-window/multi-scene behavior are
-   accepted. Preserve common tab/group identity and ordering; map each logical group
+   Status: prerequisite common `WindowTabTopology` + Apple multi-window/multi-scene
+   contract is now accepted/committed; this is the next planned parity slice.
+   Build the GTK `WindowTabGroup` backend on GTK4 `GtkNotebook`. Preserve common tab/group identity and ordering; map each logical group
    to one GTK top-level window containing one notebook; support native tab reorder and
    drag between compatible window groups; use GtkNotebook detachable-tab /
    `create-window` behavior to tear a tab into a new Ultra window; reconcile native
@@ -41,9 +41,10 @@ unless PRIMARY explicitly reorders it for a concrete dependency.
 ### Qt lane
 
 8. **Qt WindowTabGroup / native tabs and tear-out.**
-   After the common `WindowTabTopology` contract, Apple multi-scene semantics, and
-   the accepted Qt App/Window multi-window shell, implement the Qt tab backend without
-   changing the common public contract. Use Qt Widgets native tab primitives
+   Status: common `WindowTabTopology`, Apple multi-scene semantics, and the Qt
+   App/Window multi-window shell are all accepted; execute after the GTK tab slice
+   unless PRIMARY explicitly reorders for a concrete dependency.
+   Implement the Qt tab backend without changing the common public contract. Use Qt Widgets native tab primitives
    (`QTabWidget`/`QTabBar` or the narrowest equivalent native composition) for
    tab presentation/reordering. Preserve one logical presentation group per top-level
    QWidget window, stable tab identity, deterministic order, and bidirectional

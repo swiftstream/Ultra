@@ -91,6 +91,20 @@ This file stores lazy durable current-state memory for Ultra agent work. Do not 
   exposes the typed `onLastTabClose` decision hook without bypassing native
   close policy. The focused contract is `MACOS_WINDOW_TABS.md`
   (`WT-001`–`WT-007`).
+- Apple WindowTab topology is now shared across macOS and iOS/iPadOS. Commits
+  `6c84491630b1e8a7c49f36c3810f1bbde6c42c22` and
+  `f9dd7bf6ced39dd6db3d81f9831ec546967a3184` add the common logical
+  `WindowTabTopology`/typed lifecycle surface plus the universal Apple `App` root and
+  UIKit multi-scene runtime. One logical Group maps to one `UISceneSession` on
+  iOS/iPadOS; Group.id remains the desired-state identity, while native session/window
+  identities are reconciliation only. Bootstrap is deterministic/one-shot,
+  restoration carries Group.id, disconnect is non-destructive, reconnect preserves
+  identity, permanent discard removes only presentation ownership, and retry is
+  explicit/bounded. iOS 12 keeps one-window fallback and marks extra groups
+  unsupported. The final independent Sol audit is CLEAN with report SHA-256
+  `4a39b7d7cfc20469566f45b27d1f8eab82a595d58eb9e18bdb7d46a8a96fdcb9`.
+  Next parity order is GTK `GtkNotebook`, then Qt tabs/tear-out; WinUI remains deferred
+  behind its production App/Window zero/one/N prerequisite recorded in `.agent/TODO.md`.
 
 ## macOS Text Facts
 

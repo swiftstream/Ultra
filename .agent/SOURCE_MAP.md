@@ -169,8 +169,10 @@ Manager is the maintained package-distribution path.
   bridge follows dynamic `UColor` theme updates under `App`, safely falling
   back to the light value outside that host, and is not a stable AppKit
   hierarchy contract. [PA1][PA3][FC1][FC6][FC11][FC12][ST8]
-- `MacOS+WindowTabTopology.swift` — validated logical group/tab topology and
-  identity-preserving source move descriptions. Contract:
+- `MacOS+WindowTabTopology.swift` — common Apple logical group/tab topology,
+  portable close/move/detach/merge vocabulary, and typed materialization/event/retry
+  contracts shared by macOS and iOS. `Group.id` is Ultra logical identity, not native
+  window/scene identity. Contract remains compatible with
   `architecture/MACOS_WINDOW_TABS.md`. [PA1][FC1][FC11][WT-001][WT-003]
 - `MacOS+WindowTabRuntime.swift` — type-erased tab runtime protocols and
   result-builder support. [PA1][FC1][FC2][WT-001][WT-004]
@@ -180,10 +182,26 @@ Manager is the maintained package-distribution path.
 - `MacOS+WindowTabForEach.swift` — identity-preserving source-array
   reconciliation, explicit move reporting, and configure/update lifecycle.
   [PA1][FC1][FC5][FC11][FC12][ST8][RT5][MU2][WT-004]
-- `MacOS+WindowTabGroup.swift` — native group activation, detach/reattach,
-  typed last-tab close decisions, close/plus delegate proxy, topology
-  reconciliation, native group access, and overview controls.
-  [PA1][FC1][FC2][FC5][FC11][FC12][ST8][WT-001][WT-005][WT-006]
+- `MacOS+WindowTabGroup.swift` — AppKit-authoritative native group activation,
+  detach/reattach/reorder, common group-aware select/move/detach/merge/close API,
+  typed native materialization projection/retry, additive portable close policy plus
+  preserved `onLastTabClose`, delegate forwarding, native group access, and overview
+  controls. [PA1][FC1][FC2][FC5][FC11][FC12][ST8][WT-001][WT-005][WT-006]
+- `BaseApp/BaseApp+WindowTabScenes.swift` — iOS/iPadOS WindowTabGroup scene-routing
+  state machine: logical Group.id/session mapping, activation fencing, bootstrap,
+  restoration, disconnect/reconnect, orphan handling, permanent discard, and bounded
+  retry while keeping topology as desired-state authority.
+- `iOS+App.swift` — iOS/tvOS `App` compatibility facade over `BaseApp`, enabling the
+  same logical `@main ...: App` declaration used on macOS without a synthetic shared
+  native application superclass.
+- `iOS+WindowTab.swift` — UIKit logical tab wrapper with stable identity, lazy
+  controller materialization, portable title/close metadata, and source compatibility
+  with the common WindowTab vocabulary.
+- `iOS+WindowTabGroup.swift` — UIKit WindowTabGroup runtime and common operations;
+  maps one logical topology group to one scene presentation group, exposes typed
+  materialization/retry state, and reconciles source/topology/native lifecycle.
+- `iOS+WindowTabHost.swift` — Ultra-owned UIKit tab-host controller for one logical
+  group/scene; native UIKit hierarchy remains presentation authority.
 - `MacOS+OpenPanel.swift` — declarative `NSOpenPanel` wrapper with concrete
   and state-bound configuration plus modal URL results. [PA1][FC11][FC12][ST8][WT-007]
 - `MacOS+Alert.swift` — declarative `NSAlert` wrapper with concrete and
@@ -375,7 +393,16 @@ generator artifacts remain historical evidence and must not be rewritten.
 - `MacOSWindowTabsDeclarativeTests.swift` — verifies native-tab topology
   invariants, lazy materialization, live tab state bindings, identity-preserving
   source replacement/moves, delegate forwarding, native group/overview access,
-  and open-panel/alert state routing. [WT-001][WT-006][ST8]
+  programmatic close-policy chaining, native identity across detach/move/merge,
+  and common native materialization projection/retry. [WT-001][WT-006][ST8]
+- `AppleWindowTabTopologyTests.swift` — common Apple topology/source-identity
+  compatibility coverage for group-aware operations, singleton/duplicate-ID detach
+  no-ops, stable WindowTabForEach identity, and portable title/lazy content behavior.
+- `iOSWindowTabSceneTests.swift` — focused typed iOS scene materialization lifecycle,
+  retry/failure/unsupported, restoration/bootstrap/orphan, disconnect/reconnect, and
+  permanent-discard reconciliation coverage.
+- `UniversalAppRootCompileTests.swift` — compile/source-shape guard for the universal
+  Apple `App` root and portable WindowTabGroup vocabulary.
 - `MacOSViewControllerWindowNotificationTests.swift` — verifies notification
   filtering by the attached window, pre-attachment registration, payload
   delivery, and additive callback registration. [PA1][PA3][FC5][MU3]

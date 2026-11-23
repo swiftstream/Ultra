@@ -227,6 +227,8 @@ Promote valuable UIKit/AppKit/GTK/Qt/WinUI/Android/TUI capabilities into common 
 
 For Unified Layout specifically, common relation, multiplier/expression, constant and priority/strength semantics do not become backend-direct merely because a stock toolkit lacks a general solver. The backend must supply the missing behavior inside its own native lifecycle when the semantic is honest and accepted. [NB9][NB13]
 
+For application presentation topology, `WindowTabTopology` is the common desired-state contract: stable logical Group/tab identities, ordering/selection, move/detach/merge/close, and typed materialization/retry semantics remain portable where honest. Native window/scene/tab-group identities are backend reconciliation state only and must not become a second desired-state authority. Apple currently lowers one Group to native `NSWindowTabGroup` presentation on macOS and to one `UISceneSession`/`UIWindowScene` presentation group on iOS/iPadOS. GTK/Qt/WinUI parity must preserve the same logical contract while using their own native window/tab substrates; no backend may fake scene/session identifiers merely to imitate another platform. [NB2][NB8][NB12][NB13]
+
 Do not universalize OS/backend plumbing that lacks an honest common semantic; keep it backend-direct instead.
 
 ### NB15: Backend-Direct API Is Clean and Opt-In
