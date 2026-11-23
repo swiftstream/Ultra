@@ -94,15 +94,22 @@ production `UltraGTKRuntime` / `UltraGTKCore` split. [NB3][NB4][NB5][NB6]
 ### Sources/QtRuntime/**, Sources/QtRuntimeBridge/**, and Sources/Qt/**
 
 - `Sources/QtRuntime/BackendMarker.swift` — Qt runtime compile marker for `UltraQtRuntime`.
-- `Sources/QtRuntime/QtRuntimeFoundation.swift` — Swift façade over the owned Qt C ABI for application/widget lifecycle.
-- `Sources/QtRuntimeBridge/Bridge/include/QtRuntimeBridge.h` — owned narrow C ABI for Qt application/widget lifetime and status values.
-- `Sources/QtRuntimeBridge/Bridge/QtRuntimeBridge.cpp` — owned Qt 6 Widgets implementation of that ABI, including process-entry-thread checks and deterministic lifecycle markers.
+- `Sources/QtRuntime/QtRuntimeFoundation.swift` — Swift façade over the owned Qt C ABI for application/event-loop/widget lifecycle, queued quit, window show/title/size, and frozen status values including `invalidArgument = 9`.
+- `Sources/QtRuntimeBridge/Bridge/include/QtRuntimeBridge.h` — owned narrow C ABI for Qt application/event-loop/widget lifetime, native window operations, and status values.
+- `Sources/QtRuntimeBridge/Bridge/QtRuntimeBridge.cpp` — owned Qt 6 Widgets implementation of that ABI, including process-entry-thread checks, any-thread queued quit, one QApplication/N parentless QWidget ownership, and deterministic lifecycle/runtime markers.
 - `Sources/QtRuntimeBridge/Qt6WidgetsSystem/**` — SwiftPM system-library boundary for Qt6Widgets.
 - `Sources/Qt/BackendOverlayMarker.swift` — explicit `UltraQt` overlay boundary.
+- `Sources/Kit/Controllers/LinuxQtApp.swift` — Qt-selected Linux `App` root: evaluates the shared AppBuilder once, materializes zero/one/N Qt Windows, enters the real Qt event loop, and tears down native windows before QApplication.
+- `Sources/Kit/Controllers/LinuxQtWindow.swift` — Qt-selected scalar `Window` shell owning one native top-level QWidget with title/size/show/teardown; body/content and State-bound Window properties are intentionally absent in this slice.
+- `Sources/Kit/Structs/LinuxAppBuilder.swift` — common Linux AppBuilder collection contract shared by mutually-exclusive UltraGTK and UltraQt traits.
 
-The Qt native foundation is integrated and runtime-validated on Linux through
-the accepted R7-M4 matrix. Broad Qt/KF6 production controls, bindings, generator
-breadth, and public support certification remain future work. [NB4][NB10][NB12]
+The Qt native foundation plus the first real App/Window multi-window product
+slice are integrated and runtime-validated on Linux. Accepted validation includes
+Swift 6.3.3/6.4, real Wayland zero/one/three-window lifecycle, ordinary
+downstream `import Ultra` consumers, and GTK/TUI/backend-isolation gates.
+Broad Qt/KF6 body/content, controls, layout materialization, bindings, tabs,
+generator breadth, and public support certification remain future work.
+[NB4][NB10][NB12]
 
 ### Sources/WinRuntime/**, Sources/WinRuntimeBridge/**, Sources/Win/**, and Tools/Win/**
 
