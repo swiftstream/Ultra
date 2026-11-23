@@ -39,6 +39,8 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
     var lifecycle: _LifecycleBuilderProtocol?
     
     var scenes: [_AnyScene] = []
+    var _windowTabGroupRoot: AnyWindowTabGroup?
+    private var _hasMainScenePresentationRoot = false
     
     @AppBuilder open var body: AppBuilderContent { _AppContent(appBuilderContent: .none) }
     #if os(iOS)
@@ -49,10 +51,26 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
         switch item {
         case .lifecycle(let v): lifecycle = v as? _LifecycleBuilderProtocol
         case .mainScene(let scene):
+            precondition(
+                _windowTabGroupRoot == nil,
+                "AppBuilder cannot install both MainScene and WindowTabGroup presentation roots"
+            )
+            _hasMainScenePresentationRoot = true
             scenes.append(scene)
             mainScene = scene
         case .scene(let scene):
             scenes.append(scene)
+        case .windowTabGroup(let group):
+            precondition(
+                !_hasMainScenePresentationRoot,
+                "AppBuilder cannot install both MainScene and WindowTabGroup presentation roots"
+            )
+            precondition(
+                _windowTabGroupRoot == nil,
+                "AppBuilder accepts one WindowTabGroup presentation root"
+            )
+            _windowTabGroupRoot = group
+            group.activate()
         #if os(iOS)
         case .shortcuts(let v):
             shortcuts.append(contentsOf: v.shortcuts)
@@ -95,7 +113,9 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
         shortcutItems = []
         #endif
         parseAppBuilderItem(body.appBuilderContent)
-        mainScene.initialize()
+        if _windowTabGroupRoot == nil {
+            mainScene.initialize()
+        }
         if lifecycle?._willFinishLaunchingWithOptions?(launchOptions ?? [:]) == false {
             return false
         }
@@ -144,8 +164,13 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
         }
         lifecycle?._didFinishLaunching?()
         if #available(iOS 13.0, *) {} else {
-            window = UIWindow(frame: UIScreen.main.bounds)
-            mainScene.viewController.attach(to: window)
+            if _hasWindowTabGroupPresentationRoot,
+               let runtime = _windowTabGroupRoot as? any _IOSWindowTabSingleWindowRuntime {
+                window = runtime.makeSingleWindow()
+            } else {
+                window = UIWindow(frame: UIScreen.main.bounds)
+                mainScene.viewController.attach(to: window)
+            }
         }
         return true
     }
@@ -413,6 +438,9 @@ open class BaseApp: UIApplication, UIApplicationDelegate {
     
     @available(iOS 13.0, *)
     public func application(_ application: UIApplication, didDiscardSceneSessions sceneSessions: Set<UISceneSession>) {
+        sceneSessions.forEach {
+            _windowTabGroupDidDiscard(sessionIdentifier: $0.persistentIdentifier)
+        }
         let pids = sceneSessions.map { session -> (String, UIWindow?) in
             (session.persistentIdentifier, (session.scene as? UIWindowScene)?.windows.first)
         }

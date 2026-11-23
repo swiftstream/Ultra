@@ -20,6 +20,8 @@ public enum AppBuilderItem {
     case lifecycle(LifecycleBuilderProtocol)
     case mainScene(BaseApp.MainScene)
     case scene(BaseApp.Scene)
+    /// The opt-in, topology-backed application presentation root.
+    case windowTabGroup(AnyWindowTabGroup)
     #if os(iOS)
     case shortcuts(BaseApp.Shortcuts)
     #endif

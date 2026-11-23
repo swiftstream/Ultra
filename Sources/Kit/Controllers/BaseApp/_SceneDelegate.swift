@@ -17,13 +17,22 @@ class _SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         // Use this method to optionally configure and attach the UIWindow `window` to the provided UIWindowScene `scene`.
         // This delegate does not imply the connecting scene or session are new (see `application:configurationForConnectingSceneSession` instead).
-        guard let _ = (scene as? UIWindowScene) else { return }
-        window = BaseApp.shared.mainScene.viewController.attach(to: scene)
-        BaseApp.shared.mainScene._safeInsetsRetriever = { [weak self] in
-            self?.window?.safeInsets ?? .zero
-        }
-        BaseApp.shared.mainScene._windowRetriever = { [weak self] in
-            self?.window ?? UIWindow()
+        guard let windowScene = scene as? UIWindowScene else { return }
+        let app = BaseApp.shared
+        if app._hasWindowTabGroupPresentationRoot {
+            window = app._connectWindowTabGroup(
+                scene: windowScene,
+                session: session,
+                options: connectionOptions
+            )
+        } else {
+            window = app.mainScene.viewController.attach(to: scene)
+            app.mainScene._safeInsetsRetriever = { [weak self] in
+                self?.window?.safeInsets ?? .zero
+            }
+            app.mainScene._windowRetriever = { [weak self] in
+                self?.window ?? UIWindow()
+            }
         }
         #if os(iOS)
         if let shortcutItem = connectionOptions.shortcutItem {
@@ -32,15 +41,30 @@ class _SceneDelegate: UIResponder, UIWindowSceneDelegate {
                 .action? { _ in }
         }
         #endif
-        BaseApp.shared.mainScene._onConnect?(window)
+        if !app._hasWindowTabGroupPresentationRoot {
+            app.mainScene._onConnect?(window)
+        }
     }
 
     func sceneDidDisconnect(_ scene: UIScene) {
-        BaseApp.shared.mainScene._onDisconnect?(window)
+        let app = BaseApp.shared
+        if app._hasWindowTabGroupPresentationRoot {
+            app._windowTabGroupDidDisconnect(sessionIdentifier: scene.session.persistentIdentifier)
+        } else {
+            app.mainScene._onDisconnect?(window)
+        }
         // Called as the scene is being released by the system.
         // This occurs shortly after the scene enters the background, or when its session is discarded.
         // Release any resources associated with this scene that can be re-created the next time the scene connects.
         // The scene may re-connect later, as its session was not neccessarily discarded (see `application:didDiscardSceneSessions` instead).
+    }
+
+    func stateRestorationActivity(for scene: UIScene) -> NSUserActivity? {
+        let app = BaseApp.shared
+        if app._hasWindowTabGroupPresentationRoot {
+            return app._windowTabGroupRestorationActivity(for: scene.session.persistentIdentifier)
+        }
+        return app.mainScene.stateRestorationActivity
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) {
