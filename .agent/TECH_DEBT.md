@@ -153,3 +153,25 @@ Do not update this file for:
   - Add targeted tests for `AttrStr.Joined` recomposition before modifying behavior.
 - Non-goals for this docs-closure chat:
   - Not adding tests or modifying AttributedString source.
+
+### TD-008 — Deferred backend parity must remain explicit
+
+- Status: Open / continuously maintained
+- Severity: High
+- Area: Cross-platform backend parity / roadmap integrity
+- Files:
+  - `.agent/TODO.md` (`Backend parity debt`)
+  - `.agent/DEVELOPMENT_ORCHESTRATION.md`
+  - `.agent/PARALLEL_DEVELOPMENT.md`
+- Issue:
+  - Ultra intentionally advances some shared capabilities on Apple or one native backend before every backend is ready.
+  - Without durable backend-specific follow-up tasks, later sessions can incorrectly treat the absent implementation as intentionally unsupported or lose the exact semantic/native-lifecycle requirements established by the originating feature campaign.
+- Risk:
+  - Cross-platform semantic drift, silent capability loss, duplicated research, incorrect implementation order, and later backend work weakening the accepted common contract to fit an immature substrate.
+- Suggested direction:
+  - GLOBAL PRIMARY must maintain detailed per-backend tasks in `.agent/TODO.md` whenever parity is intentionally deferred.
+  - Record prerequisite substrate work before the dependent parity task; preserve common semantics, native substrate/ownership, non-scope, and acceptance gates.
+  - Update those tasks whenever later common work changes the required contract.
+  - Current concrete debt includes GTK/Qt tab topology and WinUI production App/Window + later tab topology.
+- Non-goals:
+  - A TODO/technical-debt entry is not authorization to mutate a backend lane; normal plan/audit/runtime gates still apply.

@@ -26,6 +26,22 @@ Executor reports are evidence, never proof.
 
 The coordinator should directly perform every repository/static/evidence action supported by its own trusted tool surface instead of delegating that work merely because an executor can also do it. Delegate only the capability gap that genuinely requires a local process/compiler/test/build/runtime/UI environment.
 
+### GLOBAL PRIMARY backend-parity debt rule
+
+When feature development is coordinated centrally through the primary line, accepting a capability on only a subset of supported backends must never make the deferred backends disappear from the roadmap.
+
+If a common/Apple/backend feature is accepted or its semantics are frozen while one or more backend implementations are intentionally deferred, the coordinator must, before leaving that feature campaign:
+
+1. identify every deferred backend that is expected to preserve the capability;
+2. add or refine a backend-specific task under `.agent/TODO.md` → `Backend parity debt`;
+3. preserve the accepted common semantic contract and implementation order rather than inventing a weaker backend-specific substitute;
+4. name the intended native substrate/ownership model, prerequisites, explicit non-scope, and acceptance evidence for that backend;
+5. record prerequisite debt first when the backend cannot yet support the feature directly (for example, a production App/Window shell before tab tear-out);
+6. keep tasks separate per backend when Qt/GTK/WinUI/etc. are deferred independently, even if the originating common feature was one campaign;
+7. update the deferred task whenever later common work materially strengthens or changes the required semantics.
+
+A deferred parity task is technical debt, not an implementation authorization. Actual lane execution still requires the normal planning/audit/runtime gates and, when applicable, `PARALLEL_DEVELOPMENT.md`.
+
 ### Implementation Executor
 
 The executor implements an already-reviewed task contract:

@@ -109,6 +109,8 @@ Substantial GTK, Qt, Win, Android, and TUI implementation is expected to use iso
 
 Backend lanes own backend implementation/evidence. Primary retains common/API/layout/State/package-wide authority.
 
+When PRIMARY advances a shared feature on only some backends, every intentionally deferred backend must receive a durable backend-specific parity task under `.agent/TODO.md` before PRIMARY moves on. The task must preserve the accepted common semantics, native ownership direction, prerequisite order, non-scope, and acceptance gates. If a backend first needs an earlier substrate milestone, record that prerequisite as a separate earlier task rather than pretending the later feature can be implemented directly. These TODO entries are durable technical debt and do not authorize lane mutation by themselves.
+
 Exact lane roster, paths, branches, base commits, and current blockers belong in the active `.artifacts/parallel/**` / migration lineage.
 
 ## Git Safety
