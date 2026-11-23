@@ -1,14 +1,10 @@
 #if os(macOS) || os(iOS) || os(tvOS)
 #if !os(macOS) || !ULTRA_TUI_BACKEND
-#if os(macOS)
-import AppKit
-
-/// A validated description of the windows, ordering, and selection in a native
-/// AppKit tab topology.
+/// The desired logical presentation topology shared by native Apple backends.
 public struct WindowTabTopology<TabID: Hashable>: Equatable {
-    /// One native window group and its leading-to-trailing tab order.
+    /// One logical presentation group and its leading-to-trailing tab order.
     public struct Group: Identifiable, Equatable {
-        /// Stable logical identity for the native window group.
+        /// Stable Ultra identity, independent of any native window or scene.
         public let id: UUID
         /// Tab identities in leading-to-trailing native tab order.
         public let tabIDs: [TabID]
@@ -32,9 +28,9 @@ public struct WindowTabTopology<TabID: Hashable>: Equatable {
         }
     }
 
-    /// Native window groups in application-managed order.
+    /// Logical presentation groups in application-managed order.
     public let groups: [Group]
-    /// The group whose selected window is the application presentation target.
+    /// The group most recently selected as the application presentation target.
     public let activeGroupID: UUID?
 
     /// Creates a topology and validates group and tab identity invariants.
@@ -61,10 +57,10 @@ public struct WindowTabTopology<TabID: Hashable>: Equatable {
         self.activeGroupID = activeGroupID
     }
 
-    /// An empty topology with no active native window group.
+    /// An empty topology with no active presentation group.
     public static var empty: Self { .init(groups: []) }
 
-    /// Creates one native group from an ordered tab collection.
+    /// Creates one logical group from an ordered tab collection.
     public static func singleGroup(
         _ tabIDs: [TabID],
         selectedTabID: TabID? = nil,
@@ -106,7 +102,7 @@ public struct WindowTabTopology<TabID: Hashable>: Equatable {
         return .init(groups: nextGroups, activeGroupID: group.id)
     }
 
-    /// Returns a topology with a tab inserted into an existing group.
+    /// Returns a topology with a tab inserted into an existing logical group.
     public func inserting(
         _ tabID: TabID,
         in groupID: UUID,
@@ -162,7 +158,7 @@ public struct WindowTabTopology<TabID: Hashable>: Equatable {
         return .init(groups: nextGroups, activeGroupID: nextActive)
     }
 
-    /// Returns a topology with a tab moved within or between native groups.
+    /// Returns a topology with a tab moved within or between logical groups.
     ///
     /// `index` is the destination index after removing the tab from its
     /// source group, matching AppKit's post-drop ordering semantics.
@@ -194,9 +190,11 @@ public struct WindowTabTopology<TabID: Hashable>: Equatable {
         return removed.inserting(tabID, in: groupID, at: adjustedIndex, selecting: false)
     }
 
-    /// Returns a topology with a tab detached into a new native window group.
+    /// Returns a topology with a tab detached into a new logical group.
     public func detaching(_ tabID: TabID, newGroupID: UUID = UUID()) -> Self {
-        guard let source = group(containing: tabID), source.tabIDs.count > 1 else {
+        guard let source = group(containing: tabID),
+              source.tabIDs.count > 1,
+              !groups.contains(where: { $0.id == newGroupID }) else {
             return self
         }
         let sourceIndex = groups.firstIndex(where: { $0.id == source.id }) ?? groups.count - 1
@@ -210,7 +208,7 @@ public struct WindowTabTopology<TabID: Hashable>: Equatable {
         return .init(groups: nextGroups, activeGroupID: newGroupID)
     }
 
-    /// Returns a topology with one group appended to another.
+    /// Returns a topology with one logical group appended to another.
     public func merging(group groupID: UUID, into targetGroupID: UUID) -> Self {
         guard groupID != targetGroupID,
               let source = groups.first(where: { $0.id == groupID }),
@@ -232,6 +230,67 @@ public struct WindowTabTopology<TabID: Hashable>: Equatable {
         return .init(groups: nextGroups, activeGroupID: target.id)
     }
 }
+
+/// The application-level disposition for a tab close request.
+@MainActor
+public enum WindowTabCloseDecision: Equatable {
+    /// Continue with the backend's normal close operation.
+    case allow
+    /// Reject the request.
+    case deny
+    /// The application handled the request itself.
+    case handled
+}
+
+/// Connection state of a materialized native presentation group.
+public enum WindowTabMaterializationConnectionState: Equatable {
+    case connected
+    case disconnected
+}
+
+/// A typed reason for a failed, unsupported, or orphaned scene operation.
+public enum WindowTabMaterializationFailure: Error, Equatable {
+    case multipleScenesUnavailable
+    case activationFailed(String)
+    case restorationMappingFailed(String)
+    case groupNoLongerExists(UUID)
+    case sceneDestructionFailed(String)
+}
+
+/// Backend reconciliation state for one logical group.
+public enum WindowTabMaterializationState: Equatable {
+    case unrequested
+    case pending
+    case materialized(sessionIdentifier: String, connection: WindowTabMaterializationConnectionState)
+    case materializedSingleWindow(connection: WindowTabMaterializationConnectionState)
+    case materializedNative(connection: WindowTabMaterializationConnectionState)
+    case failed(reason: WindowTabMaterializationFailure)
+    case unsupported(reason: WindowTabMaterializationFailure)
+}
+
+/// Typed lifecycle projection that does not expose native UIKit or AppKit types.
+public enum WindowTabGroupEvent: Equatable {
+    case materializationChanged(groupID: UUID, state: WindowTabMaterializationState)
+    case groupDiscarded(groupID: UUID, sessionIdentifier: String?)
+    case orphanSession(sessionIdentifier: String, reason: WindowTabMaterializationFailure)
+}
+
+/// Outcome of an explicit, bounded native materialization retry.
+public enum WindowTabRetryOutcome: Equatable {
+    case requested
+    case alreadyPending
+    case alreadyMaterialized
+    case groupNotFound
+    case unsupported(reason: WindowTabMaterializationFailure)
+}
+
+/// A type-erased application-builder item retained by the native App root.
+@MainActor
+public protocol AnyWindowTabGroup: AnyObject {
+    /// Activates the group's backend-native presentation runtime.
+    func activate()
+}
+
 /// A concrete source-array move detected before a native topology update.
 public struct WindowTabMove: Equatable {
     /// The stable tab identity that changed position.
@@ -248,6 +307,5 @@ public struct WindowTabMove: Equatable {
         self.toIndex = toIndex
     }
 }
-#endif
 #endif
 #endif

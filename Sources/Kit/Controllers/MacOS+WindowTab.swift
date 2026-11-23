@@ -114,6 +114,29 @@ public final class WindowTab<ID: Hashable>: Window, AnyWindowTab, WindowTabBuild
         return self
     }
 
+    /// Sets the portable tab label and preserves the inherited window title.
+    @discardableResult
+    public override func title(_ value: String) -> Self {
+        _ = super.title(value)
+        return tabTitle(value)
+    }
+
+    /// Binds an optional tab label. The inherited window title stays unchanged
+    /// because an AppKit window title cannot be absent.
+    @discardableResult
+    public func title(_ state: UState<String?>) -> Self {
+        tabTitle(state)
+    }
+
+    /// Binds the portable tab label and inherited window title to a required string state.
+    @discardableResult
+    public override func title(_ state: UState<String>) -> Self {
+        _ = title(state.wrappedValue)
+        state.listen { [weak self] in _ = self?.title($0) }
+            .hold(in: stateBindingHolder)
+        return self
+    }
+
     /// Sets an attributed native tab-bar title.
     @discardableResult
     public func tabAttributedTitle(_ value: NSAttributedString?) -> Self {
