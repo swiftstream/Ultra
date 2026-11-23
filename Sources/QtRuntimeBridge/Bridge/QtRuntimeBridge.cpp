@@ -1,16 +1,22 @@
 #include "QtRuntimeBridge.h"
 
 #include <QApplication>
+#include <QByteArray>
 #include <QCoreApplication>
+#include <QGuiApplication>
+#include <QMetaObject>
+#include <QString>
 #include <QWidget>
 
 #include <sys/syscall.h>
 #include <sys/types.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <memory>
+#include <mutex>
 #include <new>
 #include <unordered_set>
 #include <vector>
@@ -25,6 +31,7 @@ enum class AppState { never_created, live, destroyed };
 
 AppState state = AppState::never_created;
 QApplication *application = nullptr;
+std::mutex application_mutex;
 int app_argc = 1;
 char app_name[] = "Ultra Qt Runtime";
 char *app_argv[] = {app_name, nullptr};
@@ -39,17 +46,55 @@ bool is_process_entry_thread() noexcept {
   return static_cast<pid_t>(::syscall(SYS_gettid)) == ::getpid();
 }
 
-void emit_marker(const char *name) noexcept {
+UltraQtStatus live_application_status() noexcept {
+  if (state == AppState::never_created) {
+    return ULTRA_QT_NO_APPLICATION;
+  }
+  if (state == AppState::destroyed) {
+    return ULTRA_QT_ALREADY_DESTROYED;
+  }
+  return application == nullptr ? ULTRA_QT_CREATE_FAILED : ULTRA_QT_OK;
+}
+
+void emit_marker(const char *name,
+                 QWidget *observed_widget = nullptr,
+                 const int32_t *exit_code = nullptr) noexcept {
   const auto *instance = QCoreApplication::instance();
   const auto widget_count = application ? QApplication::allWidgets().size() : 0;
+  QList<QWidget *> top_level_widgets;
+  if (application != nullptr) {
+    top_level_widgets = QApplication::topLevelWidgets();
+  }
+  const auto top_levels = top_level_widgets.size();
+  const auto visible_top_levels =
+      std::count_if(top_level_widgets.cbegin(), top_level_widgets.cend(),
+                    [](const QWidget *widget) {
+                      return widget != nullptr && widget->isVisible();
+                    });
+  const QByteArray platform =
+      application ? QGuiApplication::platformName().toUtf8() : QByteArray("none");
+  const QByteArray title_hex =
+      observed_widget ? observed_widget->windowTitle().toUtf8().toHex()
+                      : QByteArray("-");
   std::fprintf(stderr,
                "ULTRA_QT_MARKER %s app_creations=%llu app_destructions=%llu "
-               "live_handles=%zu qt_widgets=%lld qcore_instance=%s\n",
+               "live_handles=%zu qt_widgets=%lld qt_top_levels=%lld "
+               "qt_visible_top_levels=%lld qcore_instance=%s qt_platform=%s "
+               "window_title_utf8_hex=%s window_width=%d window_height=%d",
                name,
                static_cast<unsigned long long>(app_creations),
                static_cast<unsigned long long>(app_destructions),
                live_handles.size(), static_cast<long long>(widget_count),
-               instance ? "present" : "null");
+               static_cast<long long>(top_levels),
+               static_cast<long long>(visible_top_levels),
+               instance ? "present" : "null", platform.constData(),
+               title_hex.constData(),
+               observed_widget ? observed_widget->width() : 0,
+               observed_widget ? observed_widget->height() : 0);
+  if (exit_code != nullptr) {
+    std::fprintf(stderr, " exit_code=%d", *exit_code);
+  }
+  std::fputc('\n', stderr);
   std::fflush(stderr);
 }
 
@@ -60,6 +105,7 @@ extern "C" UltraQtStatus ultra_qt_app_create(void) {
     return ULTRA_QT_WRONG_THREAD;
   }
   try {
+    std::lock_guard<std::mutex> lock(application_mutex);
     if (state == AppState::live) {
       return ULTRA_QT_ALREADY_CREATED;
     }
@@ -89,6 +135,7 @@ extern "C" UltraQtStatus ultra_qt_app_destroy(void) {
     return ULTRA_QT_WRONG_THREAD;
   }
   try {
+    std::lock_guard<std::mutex> lock(application_mutex);
     if (state == AppState::never_created) {
       return ULTRA_QT_NO_APPLICATION;
     }
@@ -109,6 +156,48 @@ extern "C" UltraQtStatus ultra_qt_app_destroy(void) {
     ++app_destructions;
     emit_marker("APP_DESTROYED");
     return ULTRA_QT_OK;
+  } catch (...) {
+    return ULTRA_QT_CREATE_FAILED;
+  }
+}
+
+extern "C" UltraQtStatus ultra_qt_app_exec(int32_t *out_exit_code) {
+  if (!is_process_entry_thread()) {
+    return ULTRA_QT_WRONG_THREAD;
+  }
+  const UltraQtStatus lifecycle_status = live_application_status();
+  if (lifecycle_status != ULTRA_QT_OK) {
+    return lifecycle_status;
+  }
+  if (out_exit_code == nullptr) {
+    return ULTRA_QT_INVALID_ARGUMENT;
+  }
+  try {
+    emit_marker("APP_EXEC_ENTERED");
+    const int32_t result = static_cast<int32_t>(application->exec());
+    *out_exit_code = result;
+    emit_marker("APP_EXEC_RETURNED", nullptr, &result);
+    return ULTRA_QT_OK;
+  } catch (...) {
+    return ULTRA_QT_CREATE_FAILED;
+  }
+}
+
+extern "C" UltraQtStatus ultra_qt_app_request_quit(void) {
+  try {
+    std::lock_guard<std::mutex> lock(application_mutex);
+    const UltraQtStatus lifecycle_status = live_application_status();
+    if (lifecycle_status != ULTRA_QT_OK) {
+      return lifecycle_status;
+    }
+    const bool queued = QMetaObject::invokeMethod(
+        application,
+        [] {
+          emit_marker("QUIT_DELIVERED");
+          QCoreApplication::quit();
+        },
+        Qt::QueuedConnection);
+    return queued ? ULTRA_QT_OK : ULTRA_QT_CREATE_FAILED;
   } catch (...) {
     return ULTRA_QT_CREATE_FAILED;
   }
@@ -142,6 +231,80 @@ extern "C" UltraQtStatus ultra_qt_widget_create(
     widget.release();
     *out_handle = raw_token;
     emit_marker("WIDGET_CREATED");
+    return ULTRA_QT_OK;
+  } catch (...) {
+    return ULTRA_QT_CREATE_FAILED;
+  }
+}
+
+extern "C" UltraQtStatus ultra_qt_widget_show(UltraQtWidgetHandle *handle) {
+  if (!is_process_entry_thread()) {
+    return ULTRA_QT_WRONG_THREAD;
+  }
+  const UltraQtStatus lifecycle_status = live_application_status();
+  if (lifecycle_status != ULTRA_QT_OK) {
+    return lifecycle_status;
+  }
+  const auto found = live_handles.find(handle);
+  if (handle == nullptr || found == live_handles.end()) {
+    return ULTRA_QT_INVALID_HANDLE;
+  }
+  try {
+    QWidget *widget = handle->widget;
+    widget->show();
+    emit_marker("WIDGET_SHOWN", widget);
+    return ULTRA_QT_OK;
+  } catch (...) {
+    return ULTRA_QT_CREATE_FAILED;
+  }
+}
+
+extern "C" UltraQtStatus ultra_qt_widget_set_window_title(
+    UltraQtWidgetHandle *handle, const char *utf8_title) {
+  if (!is_process_entry_thread()) {
+    return ULTRA_QT_WRONG_THREAD;
+  }
+  const UltraQtStatus lifecycle_status = live_application_status();
+  if (lifecycle_status != ULTRA_QT_OK) {
+    return lifecycle_status;
+  }
+  const auto found = live_handles.find(handle);
+  if (handle == nullptr || found == live_handles.end()) {
+    return ULTRA_QT_INVALID_HANDLE;
+  }
+  if (utf8_title == nullptr) {
+    return ULTRA_QT_INVALID_ARGUMENT;
+  }
+  try {
+    QWidget *widget = handle->widget;
+    widget->setWindowTitle(QString::fromUtf8(utf8_title));
+    emit_marker("WIDGET_TITLE_SET", widget);
+    return ULTRA_QT_OK;
+  } catch (...) {
+    return ULTRA_QT_CREATE_FAILED;
+  }
+}
+
+extern "C" UltraQtStatus ultra_qt_widget_resize(
+    UltraQtWidgetHandle *handle, int32_t width, int32_t height) {
+  if (!is_process_entry_thread()) {
+    return ULTRA_QT_WRONG_THREAD;
+  }
+  const UltraQtStatus lifecycle_status = live_application_status();
+  if (lifecycle_status != ULTRA_QT_OK) {
+    return lifecycle_status;
+  }
+  const auto found = live_handles.find(handle);
+  if (handle == nullptr || found == live_handles.end()) {
+    return ULTRA_QT_INVALID_HANDLE;
+  }
+  if (width <= 0 || height <= 0) {
+    return ULTRA_QT_INVALID_ARGUMENT;
+  }
+  try {
+    QWidget *widget = handle->widget;
+    widget->resize(width, height);
+    emit_marker("WIDGET_RESIZED", widget);
     return ULTRA_QT_OK;
   } catch (...) {
     return ULTRA_QT_CREATE_FAILED;
