@@ -30,7 +30,7 @@ Do not add transient commit logs here. Keep this map focused on stable source ow
   `UltraQtRuntime`. Local development uses `../UltraGTK` only when the
   commit-forbidden switch `isLocalDevelopment` is manually set to `true`;
   canonical committed state is `false` and resolves exact
-  `swiftstream/UltraGTK@3.0.0-alpha.6`. Windows attaches `UltraWinRuntime`
+  `swiftstream/UltraGTK@3.0.0-alpha.17`. Windows attaches `UltraWinRuntime`
   conditionally. Qt and Windows now have accepted native runtime/bridge
   foundations, but still lack broad production UI control implementations at
   this milestone. These are not broad non-Apple support claims.
@@ -306,7 +306,9 @@ Primary-owned Unified Layout semantic substrate shared by all selected backends:
   relation/strength/margin/direction projection, rematerialization, and explicit
   unsupported-region/structure conflicts; native GtkConstraintLayout wrappers
   and constraint ownership remain in `UltraGTK`. The published dependency is
-  exact `UltraGTK@3.0.0-alpha.6`, validated on Swift 6.3.3 and 6.4. [NB9][NB12]
+  exact `UltraGTK@3.0.0-alpha.17`. The original materializer foundation had
+  already passed Swift 6.3.3/6.4 validation; alpha.17 additionally carries the
+  accepted GTK WindowTabGroup work. [NB9][NB12]
 
 Qt/Win/Android/TUI backend-native layout lowering is not owned by this directory
 at the current milestone and is not implied by the portable graph implementation.
