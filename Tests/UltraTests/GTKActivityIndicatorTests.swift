@@ -1161,12 +1161,17 @@ final class GTKActivityIndicatorTests: XCTestCase {
 
         let externalRoot = activityIndicatorLaneRoot.deletingLastPathComponent()
         let canonicalUltraGTK = externalRoot.appendingPathComponent("UltraGTK")
+        // Exact alpha.17 remote release manifest. A different manifest identity
+        // requires a separately reviewed baseline.
+        let packageSHA = try activityIndicatorSHA256(
+            of: activityIndicatorLaneRoot.appendingPathComponent("Package.swift")
+        )
+        XCTAssertEqual(
+            packageSHA,
+            "6bf8c4a7b4fbfc485343c752821313a9224a9f50bce9d33bc881897a626bcbef",
+            "Package.swift: unapproved exact identity \(packageSHA)"
+        )
         let protectedFiles: [(String, URL, String)] = [
-            (
-                "Package.swift",
-                activityIndicatorLaneRoot.appendingPathComponent("Package.swift"),
-                "f126bf96838aad98220565b0154bbdd12e57098225ed1be15370ee8fd506b3be"
-            ),
             (
                 "Apple ActivityIndicator.swift",
                 activityIndicatorLaneRoot.appendingPathComponent("Sources/Kit/Views/Universal/ActivityIndicator.swift"),
@@ -1233,9 +1238,9 @@ final class GTKActivityIndicatorTests: XCTestCase {
                 "40e0cb1e2fe191bd0054eaced637939521e43efee6a67a47ad666f445473fd5a"
             ),
             (
-                "published GTKNativeHierarchy.swift",
+                "accepted G1 GTKNativeHierarchy.swift",
                 canonicalUltraGTK.appendingPathComponent("Sources/UltraGTK/GTKNativeHierarchy.swift"),
-                "23dc14d2e56a81131e82e63d3f84f9b6ab3bbea93614ca0163c2e905810ab16b"
+                "6232c5f094242c1913f2929ffa8c685e8e6d234ab7a7af627901852eb4715664"
             ),
         ]
         for (name, url, expectedSHA) in protectedFiles {
