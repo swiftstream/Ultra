@@ -1,4 +1,6 @@
-#if os(macOS) || os(iOS) || os(tvOS)
+import Foundation
+
+#if os(macOS) || os(iOS) || os(tvOS) || (os(Linux) && ULTRA_GTK_BACKEND)
 #if !os(macOS) || !ULTRA_TUI_BACKEND
 /// The desired logical presentation topology shared by native Apple backends.
 public struct WindowTabTopology<TabID: Hashable>: Equatable {

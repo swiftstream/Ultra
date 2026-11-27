@@ -1,4 +1,4 @@
-#if os(macOS) || os(iOS) || os(tvOS)
+#if os(macOS) || os(iOS) || os(tvOS) || (os(Linux) && ULTRA_GTK_BACKEND)
 #if !os(macOS) || !ULTRA_TUI_BACKEND
 public protocol AnyIdentable {
     func identHash() -> Int

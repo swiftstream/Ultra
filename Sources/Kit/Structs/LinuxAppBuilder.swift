@@ -9,6 +9,9 @@ public protocol AppBuilderContent {
 public enum AppBuilderItem {
     case none
     case windows([Window])
+#if ULTRA_GTK_BACKEND
+    case windowTabGroup(any AnyWindowTabGroup)
+#endif
     case items([AppBuilderItem])
 
     package func _windows() -> [Window] {
@@ -17,11 +20,55 @@ public enum AppBuilderItem {
             return []
         case .windows(let windows):
             return windows
+#if ULTRA_GTK_BACKEND
+        case .windowTabGroup:
+            return []
+#endif
         case .items(let items):
             return items.flatMap { $0._windows() }
         }
     }
+
+#if ULTRA_GTK_BACKEND
+    @MainActor
+    package func _gtkRoot() -> _GTKAppBuilderRoot {
+        var windows: [Window] = []
+        var groups: [any AnyWindowTabGroup] = []
+
+        func collect(_ item: AppBuilderItem) {
+            switch item {
+            case .none:
+                break
+            case .windows(let values):
+                windows.append(contentsOf: values)
+            case .windowTabGroup(let group):
+                groups.append(group)
+            case .items(let values):
+                values.forEach(collect)
+            }
+        }
+
+        collect(self)
+        if groups.count > 1 {
+            return .invalid("GTK AppBuilder accepts at most one WindowTabGroup root")
+        }
+        if !groups.isEmpty && !windows.isEmpty {
+            return .invalid("GTK AppBuilder cannot mix Window roots with a WindowTabGroup root")
+        }
+        if let group = groups.first { return .windowTabGroup(group) }
+        return .windows(windows)
+    }
+#endif
 }
+
+#if ULTRA_GTK_BACKEND
+@MainActor
+package enum _GTKAppBuilderRoot {
+    case windows([Window])
+    case windowTabGroup(any AnyWindowTabGroup)
+    case invalid(String)
+}
+#endif
 
 @MainActor
 struct _AppContent: AppBuilderContent {
