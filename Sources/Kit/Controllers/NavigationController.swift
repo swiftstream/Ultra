@@ -29,7 +29,7 @@ open class NavigationController<T: UIViewController>: UINavigationController, UI
     
     public var isSwipeBackEnabled = true
 
-    private let _stateBindingHolder = TempStatesHolder()
+    private let _stateBindingHolder = TempStatesHolder.stateBindingOwner()
 
     var stateBindingHolder: TempStatesHolder {
         _stateBindingHolder

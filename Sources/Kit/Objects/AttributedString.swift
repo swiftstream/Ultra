@@ -66,7 +66,7 @@ extension String: AnyString, BodyBuilderItemable {
 
 @MainActor
 open class AttributedString: AnyString, BodyBuilderItemable {
-    private let _stateBindingHolder = TempStatesHolder()
+    private let _stateBindingHolder = TempStatesHolder.stateBindingOwner()
 
     var stateBindingHolder: TempStatesHolder {
         _stateBindingHolder

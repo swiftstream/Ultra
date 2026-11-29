@@ -272,6 +272,84 @@ final class StatePortableLifecycleTests: XCTestCase {
         XCTAssertEqual(log, ["A", "C"])
     }
 
+    // MARK: - Binding-owner source lifetime
+
+    func testGenericTempStatesHolderDoesNotRetainListenerSource() {
+        var source: State<Int>? = State(wrappedValue: 0)
+        weak var weakSource: State<Int>?
+        weakSource = source
+        let holder = TempStatesHolder()
+
+        source!.listen { _, _ in }.hold(in: holder)
+        source = nil
+
+        XCTAssertNil(weakSource)
+        XCTAssertTrue(holder.statesValues.heldListeners.isEmpty)
+    }
+
+    func testBindingOwnerRetainsExactListenerSourceUntilInvalidation() {
+        var source: State<Int>? = State(wrappedValue: 0)
+        weak var weakSource: State<Int>?
+        weakSource = source
+        let holder = TempStatesHolder.stateBindingOwner()
+
+        source!.listen { _, _ in }.hold(in: holder)
+        source = nil
+
+        XCTAssertNotNil(weakSource)
+        XCTAssertEqual(holder.statesValues.heldListeners.count, 1)
+
+        holder.invalidateStates()
+
+        XCTAssertNil(weakSource)
+        XCTAssertTrue(holder.statesValues.heldListeners.isEmpty)
+    }
+
+    func testBindingOwnerDeinitReleasesListenerSource() {
+        var source: State<Int>? = State(wrappedValue: 0)
+        weak var weakSource: State<Int>?
+        weakSource = source
+        var holder: TempStatesHolder? = TempStatesHolder.stateBindingOwner()
+
+        source!.listen { _, _ in }.hold(in: holder!)
+        source = nil
+        XCTAssertNotNil(weakSource)
+
+        holder = nil
+
+        XCTAssertNil(weakSource)
+    }
+
+    func testSourceBulkRemovalReleasesBindingOwnerSourceRetention() {
+        var source: State<Int>? = State(wrappedValue: 0)
+        weak var weakSource: State<Int>?
+        weakSource = source
+        let holder = TempStatesHolder.stateBindingOwner()
+
+        source!.listen { _, _ in }.hold(in: holder)
+        XCTAssertEqual(holder.statesValues.heldListeners.count, 1)
+
+        source!.removeListeners()
+        XCTAssertTrue(holder.statesValues.heldListeners.isEmpty)
+        source = nil
+
+        XCTAssertNil(weakSource)
+    }
+
+    func testSourceSingleRemovalReleasesBindingOwnerSourceRetention() {
+        var source: State<Int>? = State(wrappedValue: 0)
+        weak var weakSource: State<Int>?
+        weakSource = source
+        let holder = TempStatesHolder.stateBindingOwner()
+        let token = source!.listen { _, _ in }.hold(in: holder)
+
+        source!.removeListener(id: token.id)
+        XCTAssertTrue(holder.statesValues.heldListeners.isEmpty)
+        source = nil
+
+        XCTAssertNil(weakSource)
+    }
+
     // MARK: - LCST-013
 
     func testLCST013ListenerRemovedDuringDispatchAffectsNextMutationOnly() {

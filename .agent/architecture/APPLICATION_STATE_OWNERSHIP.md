@@ -517,6 +517,17 @@ Use `.map` for derived presentation values:
 UText(progress.map { "\(Int($0 * 100))%" })
 ```
 
+Inline mapped presentation state is intentional Ultra usage. A true UI binding
+owner retains the exact bound mapped `State` for as long as that binding
+registration lives, so applications do not need to promote every mapped
+presentation expression into a stored property merely to keep it reactive.
+
+That binding ownership is deliberately narrow: the mapped state still does not
+strongly retain its authoritative upstream state. The upstream `progress`
+therefore remains owned by its normal component/composition/app/runtime owner.
+Binding an inline derivation does not make an otherwise unowned upstream
+`State` authoritative.
+
 Do not keep both `progress` and a mutable `progressLabelText` state.
 
 ### Write capability

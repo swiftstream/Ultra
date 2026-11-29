@@ -7,7 +7,7 @@ import UIKit
 public typealias BarButtonItem = UBarButtonItem
 
 open class UBarButtonItem: UIBarButtonItem {
-    private let _stateBindingHolder = TempStatesHolder()
+    private let _stateBindingHolder = TempStatesHolder.stateBindingOwner()
 
     var stateBindingHolder: TempStatesHolder {
         _stateBindingHolder

@@ -82,7 +82,7 @@ open class UImage: GTKPicture, DeclarativeProtocol {
     }
 
     private let desiredImage = GTKImageDesiredState()
-    private let stateBindingHolder = TempStatesHolder()
+    private let stateBindingHolder = TempStatesHolder.stateBindingOwner()
     private var attachedRuntime: GTKMainActorRuntime?
     private var imageBindings: [LinuxGTKFluentPropertyBinding<GTKImagePublicationToken>] = []
 

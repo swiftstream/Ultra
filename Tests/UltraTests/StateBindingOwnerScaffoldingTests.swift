@@ -339,10 +339,12 @@ final class StateBindingOwnerScaffoldingTests: XCTestCase {
             light: NSColor.red,
             dark: NSColor.blue
         )
+        let hasUltraApplication = NSApp is App
 
         let anyColor: AnyObject = color
 
         XCTAssertFalse(anyColor is _StateBindingOwner)
+        XCTAssertFalse(color.themeBindingHolder.statesValues.retainsListenerSource)
 
         XCTAssertEqual(
             color
@@ -350,7 +352,7 @@ final class StateBindingOwnerScaffoldingTests: XCTestCase {
                 .statesValues
                 .heldListeners
                 .count,
-            1
+            hasUltraApplication ? 1 : 0
         )
     }
 

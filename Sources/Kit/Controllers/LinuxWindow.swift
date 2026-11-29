@@ -26,7 +26,7 @@ public final class Window: AppBuilderContent {
     private var retainedRoot: BodyBuilderItemable?
     private var hasInstalledGTKHierarchy = false
     private let desiredConfiguration = GTKWindowDesiredConfiguration()
-    private let stateBindingHolder = TempStatesHolder()
+    private let stateBindingHolder = TempStatesHolder.stateBindingOwner()
     private var nativeWindow: GTKWindow?
     private var runtime: GTKMainActorRuntime?
     private var attachBindings: [(GTKMainActorRuntime) -> Void] = []

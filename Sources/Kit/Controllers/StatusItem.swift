@@ -17,7 +17,7 @@ public class StatusItem: AppBuilderContent {
     lazy var _tintState: State<UColor> = .init(wrappedValue: .init(item.button?.contentTintColor ?? .cyan))
     lazy var _hiddenState: State<Bool> = .init(wrappedValue: !item.isVisible)
 
-    private let _stateBindingHolder = TempStatesHolder()
+    private let _stateBindingHolder = TempStatesHolder.stateBindingOwner()
 
     var stateBindingHolder: TempStatesHolder {
         _stateBindingHolder

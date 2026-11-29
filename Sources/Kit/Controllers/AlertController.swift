@@ -35,7 +35,7 @@ extension UIAlertController: _Messageable, _UIAlertViewControllerable {
 }
 
 open class ActionSheet: UIAlertController {
-    private let _stateBindingHolder = TempStatesHolder()
+    private let _stateBindingHolder = TempStatesHolder.stateBindingOwner()
 
     var stateBindingHolder: TempStatesHolder {
         _stateBindingHolder
@@ -47,7 +47,7 @@ open class ActionSheet: UIAlertController {
 }
 
 open class AlertController: UIAlertController {
-    private let _stateBindingHolder = TempStatesHolder()
+    private let _stateBindingHolder = TempStatesHolder.stateBindingOwner()
 
     var stateBindingHolder: TempStatesHolder {
         _stateBindingHolder

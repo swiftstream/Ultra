@@ -105,6 +105,10 @@ extension UView {
         retainedRuntime?.frameSink.frames.count ?? 0
     }
 
+    package var retainedRuntimeStateCallbackDepthForTesting: Int {
+        retainedRuntime?.stateCallbackDepth ?? 0
+    }
+
     package var retainedRuntimePendingInvalidationForTesting: Bool {
         retainedRuntime?.pendingInvalidation ?? false
     }

@@ -78,7 +78,7 @@ open class UActivityIndicator: GTKSpinner, DeclarativeProtocol {
     public var declarativeView: UActivityIndicator { self }
 
     private let desiredState = GTKActivityIndicatorDesiredState()
-    private let stateBindingHolder = TempStatesHolder()
+    private let stateBindingHolder = TempStatesHolder.stateBindingOwner()
     private var attachedRuntime: GTKMainActorRuntime?
     private var startedBindings: [LinuxGTKFluentPropertyBinding<GTKActivityIndicatorPublicationToken>] = []
 

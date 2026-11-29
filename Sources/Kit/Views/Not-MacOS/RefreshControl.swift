@@ -12,7 +12,7 @@ extension UIRefreshControl {
 public typealias RefreshControl = URefreshControl
 
 open class URefreshControl: UIRefreshControl {
-    private let _stateBindingHolder = TempStatesHolder()
+    private let _stateBindingHolder = TempStatesHolder.stateBindingOwner()
 
     var stateBindingHolder: TempStatesHolder {
         _stateBindingHolder

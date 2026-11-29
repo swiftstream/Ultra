@@ -7,7 +7,7 @@ import UIKit
 #endif
 
 public class PropertiesInternal {
-    let stateBindingHolder = TempStatesHolder()
+    let stateBindingHolder = TempStatesHolder.stateBindingOwner()
 
     var circleCorners: Bool = false
     #if !os(macOS)

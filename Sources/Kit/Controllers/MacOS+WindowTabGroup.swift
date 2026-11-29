@@ -42,7 +42,7 @@ public final class WindowTabGroup<Id: Hashable>: AppBuilderContent, AnyWindowTab
     public let layoutState: UState<WindowTabLayout<Id>>
 
     private let rootTabbingIdentifier = "com.swiftstream.Ultra.WindowTabGroup.\(UUID().uuidString)"
-    private let stateBindingHolder = TempStatesHolder()
+    private let stateBindingHolder = TempStatesHolder.stateBindingOwner()
     private var collections: [AnyWindowTabCollection] = []
     private var tabs: [AnyHashable: AnyWindowTab] = [:]
     private var tabRegistrationOrder: [AnyHashable] = []

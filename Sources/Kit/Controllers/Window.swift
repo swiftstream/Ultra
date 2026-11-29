@@ -18,7 +18,7 @@ public class Window: AppBuilderContent {
     
     public let window: NSWindow
     
-    private let _stateBindingHolder = TempStatesHolder()
+    private let _stateBindingHolder = TempStatesHolder.stateBindingOwner()
     private struct ManagedTabbingPolicy {
         let identifier: NSWindow.TabbingIdentifier
         let mode: NSWindow.TabbingMode
@@ -143,9 +143,10 @@ public class Window: AppBuilderContent {
     /// Binds the displayed window title to a string state.
     ///
     /// The current value is applied immediately, and later assignments update
-    /// the same window one way. Repeated calls add independent bindings. The
-    /// `Window` retains each listener token, not its source state; a binding
-    /// ends when either object is released or the source removes its listeners.
+    /// the same window one way. Repeated calls add independent bindings. The live
+    /// binding holder retains the exact bound state for each registration;
+    /// the callback captures `Window` weakly. Holder teardown, token
+    /// cancellation, or source listener removal ends the binding.
     /// For a newly created window, install this binding after initial
     /// presentation methods when its initial value must override AppKit's
     /// default application title.
@@ -431,9 +432,10 @@ public class Window: AppBuilderContent {
     /// Binds mouse-moved event acceptance to a Boolean state.
     ///
     /// The current value is applied immediately, and later assignments update
-    /// the same window one way. Repeated calls add independent bindings. The
-    /// `Window` retains each listener token, not its source state; a binding
-    /// ends when either object is released or the source removes its listeners.
+    /// the same window one way. Repeated calls add independent bindings. The live
+    /// binding holder retains the exact bound state for each registration;
+    /// the callback captures `Window` weakly. Holder teardown, token
+    /// cancellation, or source listener removal ends the binding.
     /// - Parameter state: The `UState<Bool>` that controls whether the window
     ///   receives mouse-moved events.
     public func acceptsMouseMovedEvents(_ state: UState<Bool>) -> Self {

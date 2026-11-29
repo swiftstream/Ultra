@@ -77,9 +77,27 @@ the migration in `.agent/STATE_VNEXT_PLAN.md` is deferred.
 
 ## Mapping and Binding Semantics
 
-- `map(expression)` creates derived states recalculated on source updates.
-- Bidirectional mapping updates source state from mapped state writes (`expressionFrom`).
-- `TextBindable` and similar APIs should be treated as synchronization hooks, not ownership transfer.
+- `map(expression)` creates a derived `State` recalculated from its source. The
+  derived state does not strongly retain its upstream authoritative state.
+- The authoritative upstream state therefore still requires a real owner whose
+  lifetime covers the binding. An owner-backed expression such as
+  `viewModel.progress.map { ... }` is valid; constructing an otherwise
+  unowned upstream `State(...).map { ... }` does not gain upstream ownership
+  merely because the mapped result is bound to UI.
+- Bidirectional mapping updates source state from mapped state writes
+  (`expressionFrom`) without changing that upstream ownership rule.
+- Generic listeners and ordinary `TempStatesHolder` registrations keep their
+  weak-source lifecycle semantics.
+- A true UI/runtime binding owner is the explicit exception: its binding holder
+  strongly retains the exact bound `State` expression for the registration
+  lifetime. This makes idiomatic inline derivations such as
+  `UText(progress.map { ... })` safe after the mapped temporary leaves lexical
+  scope.
+- Cancellation, source removal, binding-owner invalidation, or owner teardown
+  must release that binding-only strong edge deterministically.
+- Retaining the exact bound expression is not a global ownership transfer:
+  `State.map` remains non-retaining toward its upstream source, and ordinary
+  listener graphs remain weak.
 
 ## InnerState Semantics
 

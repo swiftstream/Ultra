@@ -10,7 +10,7 @@ public final class OpenPanel {
     /// The native panel owned by this wrapper.
     public let panel: NSOpenPanel
 
-    private let stateBindingHolder = TempStatesHolder()
+    private let stateBindingHolder = TempStatesHolder.stateBindingOwner()
 
     /// Creates an open panel wrapper.
     public init(_ panel: NSOpenPanel = NSOpenPanel()) {

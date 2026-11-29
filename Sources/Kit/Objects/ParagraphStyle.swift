@@ -20,7 +20,7 @@ protocol ParagraphStyleDelegate: AnyObject {
 public class ParagraphStyle: NSMutableParagraphStyle {
     weak var delegate: ParagraphStyleDelegate?
 
-    private let _stateBindingHolder = TempStatesHolder()
+    private let _stateBindingHolder = TempStatesHolder.stateBindingOwner()
 
     var stateBindingHolder: TempStatesHolder {
         _stateBindingHolder

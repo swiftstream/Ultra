@@ -128,7 +128,7 @@ public final class WindowTab<Id: Hashable>: _GTKWindowTab, WindowTabBuilderConte
     private var contentFactory: BodyBuilder.SingleView?
     private var retainedRoot: BodyBuilderItemable?
     private var runtime: GTKMainActorRuntime?
-    private let stateBindingHolder = TempStatesHolder()
+    private let stateBindingHolder = TempStatesHolder.stateBindingOwner()
     private var attachBindings: [(GTKMainActorRuntime) -> Void] = []
     private var detachBindings: [() -> Void] = []
     private var isReleased = false

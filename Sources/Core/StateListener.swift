@@ -5,6 +5,7 @@ public final class StateListener {
     let sourceID: UUID
 
     private weak var state: AnyState?
+    private var retainedState: AnyState?
     private var holderBoxes: [WeakStatesHolderValuesBox] = []
     private var isCancelled = false
 
@@ -23,6 +24,10 @@ public final class StateListener {
         guard !values.isInvalidated else {
             cancel()
             return self
+        }
+
+        if values.retainsListenerSource {
+            retainedState = state
         }
 
         values.heldListeners[id] = self
@@ -48,6 +53,7 @@ public final class StateListener {
 
         isCancelled = true
         state = nil
+        retainedState = nil
 
         let boxes = holderBoxes
         holderBoxes.removeAll()

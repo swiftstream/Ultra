@@ -235,34 +235,54 @@ final class OwnerAdoptionTests: XCTestCase {
 
     #if os(macOS)
     @MainActor
-    func testMacOSCornersBindingDoesNotRetainSourceStateWhileViewLives() {
-        let view = UView()
+    func testMacOSCornersBindingRetainsSourceStateUntilViewTeardown() {
+        weak var weakView: UView?
+        weak var weakToken: StateListener?
+        weak var weakState: State<CGFloat>?
 
-        var state: State<CGFloat>? = .init(wrappedValue: 4)
-        let weakState = WeakBox(state)
+        autoreleasepool {
+            var view: UView? = UView()
+            weakView = view
 
-        view.corners(state!)
+            var state: State<CGFloat>? = .init(wrappedValue: 4)
+            weakState = state
 
-        XCTAssertEqual(
-            view._properties
+            view?.corners(state!)
+
+            XCTAssertEqual(
+                view?._properties
+                    .stateBindingHolder
+                    .statesValues
+                    .heldListeners
+                    .count,
+                1
+            )
+            weakToken = view?._properties
                 .stateBindingHolder
                 .statesValues
                 .heldListeners
-                .count,
-            1
-        )
+                .values
+                .first
 
-        state = nil
+            state = nil
 
-        XCTAssertNil(weakState.value)
-        XCTAssertEqual(
-            view._properties
-                .stateBindingHolder
-                .statesValues
-                .heldListeners
-                .count,
-            0
-        )
+            XCTAssertNotNil(weakState)
+            XCTAssertNotNil(weakToken)
+            XCTAssertEqual(
+                view?._properties
+                    .stateBindingHolder
+                    .statesValues
+                    .heldListeners
+                    .count,
+                1
+            )
+
+            view = nil
+        }
+
+        XCTAssertNil(weakView)
+        XCTAssertNil(weakToken)
+        XCTAssertNil(weakState)
     }
     #endif
 

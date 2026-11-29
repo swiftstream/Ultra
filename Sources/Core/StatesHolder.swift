@@ -8,8 +8,15 @@ public final class StatesHolderValuesBox {
     package var heldListeners: [UUID: StateListener] = [:]
     var callbacks: [() -> Void] = []
     var isInvalidated = false
+    package let retainsListenerSource: Bool
 
-    public init() {}
+    public convenience init() {
+        self.init(retainsListenerSource: false)
+    }
+
+    package init(retainsListenerSource: Bool) {
+        self.retainsListenerSource = retainsListenerSource
+    }
 }
 
 final class WeakStatesHolderValuesBox {
@@ -72,9 +79,19 @@ public extension StatesHolder {
 }
 
 public final class TempStatesHolder: StatesHolder {
-    public let statesValues = StatesHolderValuesBox()
+    public let statesValues: StatesHolderValuesBox
 
-    public init() {}
+    public convenience init() {
+        self.init(retainsListenerSource: false)
+    }
+
+    private init(retainsListenerSource: Bool) {
+        statesValues = StatesHolderValuesBox(retainsListenerSource: retainsListenerSource)
+    }
+
+    package static func stateBindingOwner() -> TempStatesHolder {
+        TempStatesHolder(retainsListenerSource: true)
+    }
 
     deinit {
         invalidateStates()

@@ -23,7 +23,7 @@ extension ViewController: _Menuable {
 #endif
 
 open class ViewController: BaseViewController {
-    private let _stateBindingHolder = TempStatesHolder()
+    private let _stateBindingHolder = TempStatesHolder.stateBindingOwner()
 
     var stateBindingHolder: TempStatesHolder {
         _stateBindingHolder

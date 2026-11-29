@@ -110,7 +110,7 @@ public final class WindowTab<Id: Hashable>: AnyWindowTab, WindowTabBuilderConten
 
     private var contentFactory: (() -> UIViewController)?
     private var retainedController: UIViewController?
-    private let stateBindingHolder = TempStatesHolder()
+    private let stateBindingHolder = TempStatesHolder.stateBindingOwner()
 
     public init(id: Id) {
         self.id = id

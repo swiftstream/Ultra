@@ -317,7 +317,7 @@ extension UView: _GTKRuntimeAttachable {
 open class UButton: GTKButton {
     private let actionStorage = GTKButtonActionStorage()
     private let desiredTitle = GTKDesiredString("")
-    private let stateBindingHolder = TempStatesHolder()
+    private let stateBindingHolder = TempStatesHolder.stateBindingOwner()
     private var attachedRuntime: GTKMainActorRuntime?
     private var signalConnection: GTKSignalConnection?
     private var titleBindings: [LinuxGTKFluentPropertyBinding<GTKStringPublicationToken>] = []
@@ -405,7 +405,7 @@ open class UButton: GTKButton {
 @MainActor
 open class UText: GTKLabel {
     private let desiredText = GTKDesiredString("")
-    private let stateBindingHolder = TempStatesHolder()
+    private let stateBindingHolder = TempStatesHolder.stateBindingOwner()
     private var attachedRuntime: GTKMainActorRuntime?
     private var textBindings: [LinuxGTKFluentPropertyBinding<GTKStringPublicationToken>] = []
 
@@ -483,7 +483,7 @@ public typealias ULabel = UText
 @MainActor
 open class UTextField: GTKEntry {
     private let desiredText = GTKDesiredString("")
-    private let stateBindingHolder = TempStatesHolder()
+    private let stateBindingHolder = TempStatesHolder.stateBindingOwner()
     private var attachedRuntime: GTKMainActorRuntime?
     private var signalConnection: GTKSignalConnection?
     private var textBindings: [LinuxGTKFluentPropertyBinding<GTKStringPublicationToken>] = []
@@ -625,7 +625,7 @@ open class UTextField: GTKEntry {
 @MainActor
 open class UStackView: GTKBox {
     private let desiredConfiguration = GTKStackDesiredConfiguration()
-    private let stateBindingHolder = TempStatesHolder()
+    private let stateBindingHolder = TempStatesHolder.stateBindingOwner()
     private var attachedRuntime: GTKMainActorRuntime?
     private var spacingBindings: [LinuxGTKFluentPropertyBinding<GTKStackPublicationToken>] = []
     private var marginBindings: [LinuxGTKFluentPropertyBinding<GTKStackPublicationToken>] = []

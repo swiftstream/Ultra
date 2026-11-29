@@ -9,7 +9,7 @@ public final class Alert {
     /// The native alert owned by this wrapper.
     public let alert: NSAlert
 
-    private let stateBindingHolder = TempStatesHolder()
+    private let stateBindingHolder = TempStatesHolder.stateBindingOwner()
 
     /// Creates an alert with optional initial message and informative text.
     public init(

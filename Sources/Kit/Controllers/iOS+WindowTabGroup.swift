@@ -43,7 +43,7 @@ public final class WindowTabGroup<Id: Hashable>: AppBuilderContent, AnyWindowTab
     public let layoutState: UState<WindowTabLayout<Id>>
     public private(set) var materializationStates: [UUID: WindowTabMaterializationState] = [:]
 
-    private let stateBindingHolder = TempStatesHolder()
+    private let stateBindingHolder = TempStatesHolder.stateBindingOwner()
     private var tabs: [AnyHashable: AnyWindowTab] = [:]
     private var tabRegistrationOrder: [AnyHashable] = []
     private var tabOwnership = _WindowTabOwnershipRegistry()
