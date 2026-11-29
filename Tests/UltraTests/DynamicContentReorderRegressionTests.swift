@@ -22,16 +22,16 @@ import UIKit
 
 // MARK: - Test-local semantic models (Section 8 matrix inputs)
 
-/// Same-ID payload changes: `==` compares identity of the payload, while
+/// Same-Id payload changes: `==` compares identity of the payload, while
 /// `Identable.hash(into:)` (framework default) combines only the `id` key, so
-/// a payload-only change is detectable exclusively through the same-ID phase.
+/// a payload-only change is detectable exclusively through the same-Id phase.
 private struct IdentifiableRow: Identable {
-    typealias ID = Int
+    typealias Id = Int
 
     let id: Int
     let payload: String
 
-    static var idKey: IDKey { \Self.id }
+    static var idKey: IdKey { \Self.id }
 
     static func == (lhs: IdentifiableRow, rhs: IdentifiableRow) -> Bool {
         lhs.id == rhs.id && lhs.payload == rhs.payload
@@ -53,7 +53,7 @@ private struct CollisionRow: Hashable {
 }
 
 /// Non-Identable `Hashable` with a normal hash: a payload change can never be
-/// reported as a same-ID modification (Section 6.4 requires `AnyIdentable`).
+/// reported as a same-Id modification (Section 6.4 requires `AnyIdentable`).
 private struct OpaqueRow: Hashable {
     let id: Int
     let version: Int
@@ -70,12 +70,12 @@ private final class ReferencePayload: Hashable {
 }
 
 private struct PayloadBearingItem: Identable {
-    typealias ID = Int
+    typealias Id = Int
 
     let id: Int
     let payload: ReferencePayload
 
-    static var idKey: IDKey { \Self.id }
+    static var idKey: IdKey { \Self.id }
 
     static func == (lhs: PayloadBearingItem, rhs: PayloadBearingItem) -> Bool {
         lhs.id == rhs.id && lhs.payload === rhs.payload
@@ -655,7 +655,7 @@ final class DynamicContentReorderRegressionTests: XCTestCase {
         XCTAssertEqual(structuralReplay(old: [1, 2, 3], new: [1, 3], delta: channel.latest ?? .empty), [1, 3])
     }
 
-    func testA03StandaloneSameIDPayloadModification() {
+    func testA03StandaloneSameIdPayloadModification() {
         let channel = PublicChannel(initial: [IdentifiableRow(id: 1, payload: "a")])
         channel.mutate([IdentifiableRow(id: 1, payload: "b")])
 
@@ -700,7 +700,7 @@ final class DynamicContentReorderRegressionTests: XCTestCase {
         )
     }
 
-    func testA06ReorderAfterPriorSameIDModification() {
+    func testA06ReorderAfterPriorSameIdModification() {
         let first = [
             IdentifiableRow(id: 1, payload: "a"),
             IdentifiableRow(id: 2, payload: "b"),
@@ -723,7 +723,7 @@ final class DynamicContentReorderRegressionTests: XCTestCase {
         XCTAssertEqual(structuralReplay(old: second, new: third, delta: channel.latest ?? .empty), third)
     }
 
-    func testA07ReorderPlusSameIDPayloadChangeInOneAssignment() {
+    func testA07ReorderPlusSameIdPayloadChangeInOneAssignment() {
         let old = [
             IdentifiableRow(id: 1, payload: "a"),
             IdentifiableRow(id: 2, payload: "b"),
@@ -737,7 +737,7 @@ final class DynamicContentReorderRegressionTests: XCTestCase {
         let channel = PublicChannel(initial: old)
         channel.mutate(new)
 
-        // The changed same-ID pair is structurally replaced and its new index
+        // The changed same-Id pair is structurally replaced and its new index
         // (1) must be absent from modifications.
         XCTAssertEqual(channel.latest, Delta(deletions: [0, 1], insertions: [1, 2], modifications: []))
         XCTAssertEqual(structuralReplay(old: old, new: new, delta: channel.latest ?? .empty), new)
@@ -833,7 +833,7 @@ final class DynamicContentReorderRegressionTests: XCTestCase {
         )
     }
 
-    func testA14DuplicateIdentableIDsMatchExactEqualityFirstThenSameID() {
+    func testA14DuplicateIdentableIDsMatchExactEqualityFirstThenSameId() {
         let old = [
             IdentifiableRow(id: 1, payload: "a"),
             IdentifiableRow(id: 1, payload: "b"),
@@ -845,7 +845,7 @@ final class DynamicContentReorderRegressionTests: XCTestCase {
         let channel = PublicChannel(initial: old)
         channel.mutate(new)
 
-        // exact-equality pairs old 0 with new 1; the same-ID phase then pairs
+        // exact-equality pairs old 0 with new 1; the same-Id phase then pairs
         // old 1 with new 0, which becomes a mandatory structural replacement.
         XCTAssertEqual(channel.latest, Delta(deletions: [1], insertions: [0], modifications: []))
         XCTAssertEqual(structuralReplay(old: old, new: new, delta: channel.latest ?? .empty), new)
@@ -1459,7 +1459,7 @@ final class DynamicContentReorderRegressionTests: XCTestCase {
         XCTAssertEqual(stackLabels(stack), ["3:c", "1:a2", "2:b"])
     }
 
-    func testST07StandaloneSameIDModificationKeepsCurrentBehavior() {
+    func testST07StandaloneSameIdModificationKeepsCurrentBehavior() {
         let old = [
             IdentifiableRow(id: 1, payload: "a"),
             IdentifiableRow(id: 2, payload: "b"),
@@ -1613,7 +1613,7 @@ final class DynamicContentReorderRegressionTests: XCTestCase {
         XCTAssertEqual(listTextValues(in: list), ["1", "3"])
     }
 
-    func testMacOSUListStandaloneSameIDModificationReloadsOnlyThatRow() {
+    func testMacOSUListStandaloneSameIdModificationReloadsOnlyThatRow() {
         ensureMacApplication()
         let old = [IdentifiableRow(id: 1, payload: "a")]
         let new = [IdentifiableRow(id: 1, payload: "b")]
@@ -2363,7 +2363,7 @@ final class DynamicContentReorderRegressionTests: XCTestCase {
         XCTAssertEqual(listMaterial(fixture.list), ["1", "3"])
     }
 
-    func testIOSUListStandaloneSameIDModification() {
+    func testIOSUListStandaloneSameIdModification() {
         let old = [IdentifiableRow(id: 1, payload: "a")]
         let new = [IdentifiableRow(id: 1, payload: "b")]
         let fixture = makeListFixture(initial: old) { row in MarkerView(label: row.payload) }

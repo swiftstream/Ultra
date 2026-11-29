@@ -90,6 +90,13 @@ public class ForEach<Item>: StatesHolder where Item: Hashable {
 
     let items: State<[Item]>
     let block: BuildViewHandler
+
+    #if !os(macOS) || !ULTRA_TUI_BACKEND
+    @MainActor var _windowTabBuilderCollection: AnyWindowTabCollection?
+    #endif
+    #if os(macOS) && !ULTRA_TUI_BACKEND
+    @MainActor var _appBuilderForEachCollection: _AnyAppBuilderForEach?
+    #endif
     
     #if os(macOS)
     public var orientation: NSUserInterfaceLayoutOrientation? { nil }
@@ -209,7 +216,7 @@ extension ForEach: AnyForEach {
 
 private enum _ForEachReorderPairKind {
     case unchangedCommon
-    case sameIDModified
+    case sameIdModified
 }
 
 private struct _ForEachReorderPair {
@@ -250,7 +257,7 @@ extension ForEach {
                 guard oldIdentable.identValue() == target else { continue }
                 oldUsed[oldIndex] = true
                 newUsed[newIndex] = true
-                pairs.append(.init(oldIndex: oldIndex, newIndex: newIndex, kind: .sameIDModified))
+                pairs.append(.init(oldIndex: oldIndex, newIndex: newIndex, kind: .sameIdModified))
                 break
             }
         }
@@ -315,7 +322,7 @@ extension ForEach {
         var replacementOldIndexes: [Int] = []
         var replacementNewIndexes: [Int] = []
 
-        for pair in orderedPairs where pair.kind == .sameIDModified {
+        for pair in orderedPairs where pair.kind == .sameIdModified {
             replacementOldIndexes.append(pair.oldIndex)
             replacementNewIndexes.append(pair.newIndex)
         }

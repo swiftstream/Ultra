@@ -216,6 +216,12 @@ public final class Window: AppBuilderContent {
         hasInstalledGTKHierarchy = false
     }
 
+    package func _deactivateGTKRoot() {
+        let nativeWindow = self.nativeWindow
+        _teardownGTKHierarchy()
+        nativeWindow?.destroy()
+    }
+
     private func size(_ width: Int32, _ height: Int32) -> Self {
         desiredConfiguration.setSize(width: width, height: height)
         applySizeIfInstalled(width: width, height: height)

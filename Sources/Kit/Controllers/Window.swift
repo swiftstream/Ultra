@@ -19,6 +19,11 @@ public class Window: AppBuilderContent {
     public let window: NSWindow
     
     private let _stateBindingHolder = TempStatesHolder()
+    private struct ManagedTabbingPolicy {
+        let identifier: NSWindow.TabbingIdentifier
+        let mode: NSWindow.TabbingMode
+    }
+    private var managedTabbingPolicy: ManagedTabbingPolicy?
 
     var stateBindingHolder: TempStatesHolder {
         _stateBindingHolder
@@ -618,10 +623,23 @@ public class Window: AppBuilderContent {
     
     // MARK: Tabbing Mode
 
+    private func writeTabbingMode(_ value: NSWindow.TabbingMode) {
+        window.tabbingMode = managedTabbingPolicy?.mode ?? value
+    }
+
+    func _installManagedTabbingPolicy(
+        identifier: NSWindow.TabbingIdentifier,
+        mode: NSWindow.TabbingMode
+    ) {
+        managedTabbingPolicy = ManagedTabbingPolicy(identifier: identifier, mode: mode)
+        writeTabbingIdentifier(identifier)
+        writeTabbingMode(mode)
+    }
+
     /// Sets the AppKit tabbing mode used when this window is shown.
     @discardableResult
     public func tabbingMode(_ value: NSWindow.TabbingMode) -> Self {
-        window.tabbingMode = value
+        writeTabbingMode(value)
         return self
     }
 
@@ -632,18 +650,22 @@ public class Window: AppBuilderContent {
     /// by the window's state-binding holder until teardown.
     @discardableResult
     public func tabbingMode(_ state: UState<NSWindow.TabbingMode>) -> Self {
-        _ = tabbingMode(state.wrappedValue)
-        state.listen { [weak self] in _ = self?.tabbingMode($0) }
+        writeTabbingMode(state.wrappedValue)
+        state.listen { [weak self] in self?.writeTabbingMode($0) }
             .hold(in: stateBindingHolder)
         return self
     }
 
     // MARK: Tabbing Identifier
 
+    private func writeTabbingIdentifier(_ value: NSWindow.TabbingIdentifier) {
+        window.tabbingIdentifier = managedTabbingPolicy?.identifier ?? value
+    }
+
     /// Sets the identifier used by AppKit to associate compatible windows.
     @discardableResult
     public func tabbingIdentifier(_ value: NSWindow.TabbingIdentifier) -> Self {
-        window.tabbingIdentifier = value
+        writeTabbingIdentifier(value)
         return self
     }
 
@@ -653,8 +675,8 @@ public class Window: AppBuilderContent {
     /// state-binding holder until teardown.
     @discardableResult
     public func tabbingIdentifier(_ state: UState<NSWindow.TabbingIdentifier>) -> Self {
-        _ = tabbingIdentifier(state.wrappedValue)
-        state.listen { [weak self] in _ = self?.tabbingIdentifier($0) }
+        writeTabbingIdentifier(state.wrappedValue)
+        state.listen { [weak self] in self?.writeTabbingIdentifier($0) }
             .hold(in: stateBindingHolder)
         return self
     }

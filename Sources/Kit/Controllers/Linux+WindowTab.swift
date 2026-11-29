@@ -12,7 +12,7 @@ private struct _GTKWindowTabContent: WindowTabBuilderContent {
 /// A lazy GTK tab with stable logical identity and stable native page metadata.
 @MainActor
 public protocol AnyWindowTab: AnyObject {
-    var anyID: AnyHashable { get }
+    var anyId: AnyHashable { get }
     var titleValue: String? { get }
     var isMaterialized: Bool { get }
     var closeAllowed: Bool { get }
@@ -35,8 +35,8 @@ public protocol WindowTabGroupRuntime: AnyObject {
     func attach(collection: AnyWindowTabCollection)
     func collectionDidChange(
         _ collection: AnyWindowTabCollection,
-        oldIDs: [AnyHashable],
-        newIDs: [AnyHashable],
+        oldIds: [AnyHashable],
+        newIds: [AnyHashable],
         moves: [WindowTabMove]
     )
 }
@@ -48,7 +48,7 @@ public protocol WindowTabBuilderContent {
 }
 
 @MainActor
-func _gtkWindowTabSourceHasUniqueIDs<Item: Identable>(_ items: [Item]) -> Bool {
+func _gtkWindowTabSourceHasUniqueIds<Item: Identable>(_ items: [Item]) -> Bool {
     let ids = items.map { AnyHashable($0[keyPath: Item.idKey]) }
     return Set(ids).count == ids.count
 }
@@ -67,6 +67,21 @@ public enum WindowTabBuilderItem {
 @MainActor
 public struct WindowTabBuilder {
     public typealias Block = () -> WindowTabBuilderContent
+
+    public static func buildExpression(
+        _ expression: WindowTabBuilderContent
+    ) -> WindowTabBuilderContent {
+        expression
+    }
+
+    public static func buildExpression<Item: Identable>(
+        _ expression: ForEach<Item>
+    ) -> WindowTabBuilderContent {
+        guard let collection = expression._windowTabBuilderCollection else {
+            preconditionFailure("ForEach in WindowTabBuilder must use WindowTab content")
+        }
+        return _GTKWindowTabContent(item: .collection(collection))
+    }
 
     public static func buildBlock() -> WindowTabBuilderContent {
         _GTKWindowTabContent(item: .none)
@@ -100,9 +115,9 @@ protocol _GTKWindowTab: AnyWindowTab {
 
 /// A lazy GTK content page with stable identity, host, and tab label.
 @MainActor
-public final class WindowTab<ID: Hashable>: _GTKWindowTab, WindowTabBuilderContent {
-    public let id: ID
-    public var anyID: AnyHashable { AnyHashable(id) }
+public final class WindowTab<Id: Hashable>: _GTKWindowTab, WindowTabBuilderContent {
+    public let id: Id
+    public var anyId: AnyHashable { AnyHashable(id) }
     public private(set) var titleValue: String?
     public private(set) var isMaterialized = false
     public private(set) var closeAllowed = true
@@ -118,11 +133,11 @@ public final class WindowTab<ID: Hashable>: _GTKWindowTab, WindowTabBuilderConte
     private var detachBindings: [() -> Void] = []
     private var isReleased = false
 
-    public init(id: ID) {
+    public init(id: Id) {
         self.id = id
     }
 
-    public init(id: ID, @BodyBuilder content: @escaping BodyBuilder.SingleView) {
+    public init(id: Id, @BodyBuilder content: @escaping BodyBuilder.SingleView) {
         self.id = id
         self.contentFactory = content
     }
@@ -291,22 +306,24 @@ public final class WindowTab<ID: Hashable>: _GTKWindowTab, WindowTabBuilderConte
 
 /// A state-backed collection that preserves one tab per stable item identity.
 @MainActor
-public final class WindowTabForEach<Item: Identable>: AnyWindowTabCollection, WindowTabBuilderContent {
-    public typealias ConfigureHandler = (Item, WindowTab<Item.ID>) -> WindowTab<Item.ID>
-    public typealias UpdateHandler = (Item, WindowTab<Item.ID>) -> Void
+final class WindowTabForEach<Item: Identable>: AnyWindowTabCollection, WindowTabBuilderContent {
+    typealias ConfigureHandler = (Item, WindowTab<Item.Id>) -> WindowTab<Item.Id>
+    typealias UpdateHandler = (Item, WindowTab<Item.Id>) -> Void
+    typealias TabFactory = (Item) -> WindowTab<Item.Id>
 
     private let items: UState<[Item]>
-    private let configure: ConfigureHandler
+    private let configure: ConfigureHandler?
+    private let buildTab: TabFactory?
     private let update: UpdateHandler?
     private let stateHolder = TempStatesHolder()
-    private var tabs: [AnyHashable: WindowTab<Item.ID>] = [:]
-    private var configuredIDs: Set<AnyHashable> = []
+    private var tabs: [AnyHashable: WindowTab<Item.Id>] = [:]
+    private var configuredIds: Set<AnyHashable> = []
     private weak var runtime: (any WindowTabGroupRuntime)?
     private var isInstalled = false
     private var isTerminal = false
     private var suppressSourceCallback = false
 
-    public convenience init(
+    convenience init(
         _ items: [Item],
         configure: @escaping ConfigureHandler,
         update: UpdateHandler? = nil
@@ -314,25 +331,45 @@ public final class WindowTabForEach<Item: Identable>: AnyWindowTabCollection, Wi
         self.init(UState(wrappedValue: items), configure: configure, update: update)
     }
 
-    public init(
+    init(
         _ items: UState<[Item]>,
         configure: @escaping ConfigureHandler,
         update: UpdateHandler? = nil
     ) {
         self.items = items
         self.configure = configure
+        self.buildTab = nil
         self.update = update
     }
 
-    public var currentTabs: [(AnyHashable, AnyWindowTab)] {
-        validateUniqueIDs(in: items.wrappedValue)
+    convenience init(
+        _ items: [Item],
+        buildTab: @escaping TabFactory,
+        update: UpdateHandler? = nil
+    ) {
+        self.init(UState(wrappedValue: items), buildTab: buildTab, update: update)
+    }
+
+    init(
+        _ items: UState<[Item]>,
+        buildTab: @escaping TabFactory,
+        update: UpdateHandler? = nil
+    ) {
+        self.items = items
+        self.configure = nil
+        self.buildTab = buildTab
+        self.update = update
+    }
+
+    var currentTabs: [(AnyHashable, AnyWindowTab)] {
+        validateUniqueIds(in: items.wrappedValue)
         return items.wrappedValue.map { item in
             let id = AnyHashable(item[keyPath: Item.idKey])
             return (id, makeOrConfigureTab(for: item))
         }
     }
 
-    public func install(into runtime: any WindowTabGroupRuntime) {
+    func install(into runtime: any WindowTabGroupRuntime) {
         precondition(!isTerminal, "A released GTK WindowTabForEach cannot be installed again")
         guard !isInstalled else {
             precondition(self.runtime === runtime, "GTK WindowTabForEach installed into a different runtime")
@@ -347,42 +384,42 @@ public final class WindowTabForEach<Item: Identable>: AnyWindowTabCollection, Wi
         items.listen { [weak self] old, new in
             guard let self, !self.isTerminal, !self.suppressSourceCallback,
                   let runtime = self.runtime else { return }
-            self.validateUniqueIDs(in: old)
-            self.validateUniqueIDs(in: new)
-            let oldIDs = old.map { AnyHashable($0[keyPath: Item.idKey]) }
-            let newIDs = new.map { AnyHashable($0[keyPath: Item.idKey]) }
+            self.validateUniqueIds(in: old)
+            self.validateUniqueIds(in: new)
+            let oldIds = old.map { AnyHashable($0[keyPath: Item.idKey]) }
+            let newIds = new.map { AnyHashable($0[keyPath: Item.idKey]) }
             new.forEach { item in
                 self.update?(item, self.makeOrConfigureTab(for: item))
             }
-            let oldIndexes = Dictionary(uniqueKeysWithValues: oldIDs.enumerated().map { ($0.element, $0.offset) })
-            let newIndexes = Dictionary(uniqueKeysWithValues: newIDs.enumerated().map { ($0.element, $0.offset) })
-            let moves = newIDs.compactMap { id -> WindowTabMove? in
+            let oldIndexes = Dictionary(uniqueKeysWithValues: oldIds.enumerated().map { ($0.element, $0.offset) })
+            let newIndexes = Dictionary(uniqueKeysWithValues: newIds.enumerated().map { ($0.element, $0.offset) })
+            let moves = newIds.compactMap { id -> WindowTabMove? in
                 guard let fromIndex = oldIndexes[id], let toIndex = newIndexes[id], fromIndex != toIndex else {
                     return nil
                 }
                 return WindowTabMove(id: id, fromIndex: fromIndex, toIndex: toIndex)
             }
-            runtime.collectionDidChange(self, oldIDs: oldIDs, newIDs: newIDs, moves: moves)
-            let newSet = Set(newIDs)
+            runtime.collectionDidChange(self, oldIds: oldIds, newIds: newIds, moves: moves)
+            let newSet = Set(newIds)
             self.tabs = self.tabs.filter { newSet.contains($0.key) }
-            self.configuredIDs = self.configuredIDs.filter { newSet.contains($0) }
+            self.configuredIds = self.configuredIds.filter { newSet.contains($0) }
         }.hold(in: stateHolder)
     }
 
-    public func reorderSource(to ids: [AnyHashable]) {
+    func reorderSource(to ids: [AnyHashable]) {
         guard !isTerminal else { return }
         let oldItems = items.wrappedValue
-        validateUniqueIDs(in: oldItems)
-        let byID = Dictionary(uniqueKeysWithValues: oldItems.map {
+        validateUniqueIds(in: oldItems)
+        let byId = Dictionary(uniqueKeysWithValues: oldItems.map {
             (AnyHashable($0[keyPath: Item.idKey]), $0)
         })
-        guard ids.count == oldItems.count, Set(ids) == Set(byID.keys) else { return }
+        guard ids.count == oldItems.count, Set(ids) == Set(byId.keys) else { return }
         suppressSourceCallback = true
-        items.wrappedValue = ids.compactMap { byID[$0] }
+        items.wrappedValue = ids.compactMap { byId[$0] }
         suppressSourceCallback = false
     }
 
-    public func removeSourceItem(with id: AnyHashable) {
+    func removeSourceItem(with id: AnyHashable) {
         guard !isTerminal,
               let index = items.wrappedValue.firstIndex(where: {
                   AnyHashable($0[keyPath: Item.idKey]) == id
@@ -393,10 +430,10 @@ public final class WindowTabForEach<Item: Identable>: AnyWindowTabCollection, Wi
         items.wrappedValue = next
         suppressSourceCallback = false
         tabs.removeValue(forKey: id)
-        configuredIDs.remove(id)
+        configuredIds.remove(id)
     }
 
-    public var windowTabBuilderItem: WindowTabBuilderItem { .collection(self) }
+    var windowTabBuilderItem: WindowTabBuilderItem { .collection(self) }
 
     func _teardownGTKWindowTabCollection() {
         guard !isTerminal else { return }
@@ -405,25 +442,38 @@ public final class WindowTabForEach<Item: Identable>: AnyWindowTabCollection, Wi
         runtime = nil
         stateHolder.invalidateStates()
         tabs.removeAll(keepingCapacity: false)
-        configuredIDs.removeAll(keepingCapacity: false)
+        configuredIds.removeAll(keepingCapacity: false)
     }
 
-    private func makeOrConfigureTab(for item: Item) -> WindowTab<Item.ID> {
+    private func makeOrConfigureTab(for item: Item) -> WindowTab<Item.Id> {
         let id = item[keyPath: Item.idKey]
-        let anyID = AnyHashable(id)
-        let tab = tabs[anyID] ?? WindowTab(id: id)
-        if configuredIDs.insert(anyID).inserted {
-            let configured = configure(item, tab)
-            precondition(configured === tab, "WindowTabForEach configuration must preserve tab identity")
+        let anyId = AnyHashable(id)
+        let tab: WindowTab<Item.Id>
+        if let retained = tabs[anyId] {
+            tab = retained
+        } else if let buildTab {
+            tab = buildTab(item)
+            precondition(
+                AnyHashable(tab.id) == anyId,
+                "ForEach tab content must preserve the source item's Identable Id"
+            )
+        } else {
+            tab = WindowTab(id: id)
         }
-        tabs[anyID] = tab
+        if configuredIds.insert(anyId).inserted {
+            if let configure {
+                let configured = configure(item, tab)
+                precondition(configured === tab, "WindowTabForEach configuration must preserve tab identity")
+            }
+        }
+        tabs[anyId] = tab
         return tab
     }
 
-    private func validateUniqueIDs(in items: [Item]) {
+    private func validateUniqueIds(in items: [Item]) {
         precondition(
-            _gtkWindowTabSourceHasUniqueIDs(items),
-            "WindowTabForEach source items must have unique Identable IDs"
+            _gtkWindowTabSourceHasUniqueIds(items),
+            "WindowTabForEach source items must have unique Identable Ids"
         )
     }
 }

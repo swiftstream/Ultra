@@ -54,10 +54,14 @@ Default max active architecture docs: `3`.
 - Ultra application architecture:
   - `.agent/architecture/APPLICATION_STATE_OWNERSHIP.md`
 
-- macOS native window tabs, lazy content, native detach/reattach, topology
-  state, source-array moves, and concrete state-binding overloads:
+- Cross-backend tabbed-window application model, dynamic tabs, persistence,
+  logical windows, profile/root isolation, and portable WindowTab content:
+  - `.agent/architecture/WINDOW_TABS.md`
+
+- macOS native window-tab lowering, lazy content, native detach/reattach,
+  AppKit-specific behavior, and concrete state-binding overloads:
   - `.agent/architecture/MACOS_WINDOW_TABS.md` (implementation is split across
-    `MacOS+WindowTabTopology.swift`, `MacOS+WindowTabRuntime.swift`,
+    `WindowTabLayout.swift`, `MacOS+WindowTabRuntime.swift`,
     `MacOS+WindowTab.swift`, `MacOS+WindowTabForEach.swift`, and
     `MacOS+WindowTabGroup.swift`)
 
@@ -165,6 +169,7 @@ Default max active architecture docs: `3`.
 - `RT*` -> `RUNTIME_MODEL.md`
 - `MU*` -> `MUTATION_MODEL.md`
 - `AO*` -> `APPLICATION_STATE_OWNERSHIP.md`
+- `WG*` -> `WINDOW_TABS.md`
 - `UL*` -> `MACOS_ULIST_NSTABLEVIEW.md`
 - `UTK*` -> `MACOS_ULIST_TEXTKIT2.md`
 - `WT*` -> `MACOS_WINDOW_TABS.md`

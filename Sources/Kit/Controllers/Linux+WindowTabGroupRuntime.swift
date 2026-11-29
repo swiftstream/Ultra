@@ -20,32 +20,47 @@ extension WindowTabForEach: _GTKWindowTabCollectionTeardown {
 }
 
 @MainActor
-struct _GTKWindowTabGroupSnapshot<ID: Hashable> {
-    struct Group {
+struct _GTKWindowTabGroupSnapshot<Id: Hashable> {
+    struct Window {
         let id: UUID
-        let tabIDs: [AnyHashable]
-        let selectedTabID: AnyHashable
+        let tabIds: [AnyHashable]
+        let selectedTabId: AnyHashable?
     }
-    let groups: [Group]
-    let activeGroupID: UUID?
+    let windows: [Window]
+    let activeWindowId: UUID?
     let tabs: [AnyHashable: AnyWindowTab]
 }
 
-/// GTK windows and notebooks are a reconciliation projection of one logical topology.
+/// GTK windows and notebooks are a reconciliation projection of one logical layout.
 @MainActor
-final class _GTKWindowTabGroupRuntime<ID: Hashable> {
+final class _GTKWindowTabGroupRuntime<Id: Hashable> {
     private final class Presentation {
-        let groupID: UUID
+        let windowId: UUID
         let window: GTKWindow
         let notebook: GTKNotebook
+        var emptyWindowRoot: BodyBuilderItemable?
+        var emptyWindowView: GTKView?
+        var didResolveEmptyWindowContent = false
+        var isShowingEmptyWindow = false
         var signalConnections: [GTKNotebookSignalConnection] = []
         var tearOutConnection: GTKNotebookTearOutConnection?
         var provisionalToken: UUID?
 
-        init(groupID: UUID, window: GTKWindow, notebook: GTKNotebook, provisionalToken: UUID? = nil) {
-            self.groupID = groupID
+        init(
+            windowId: UUID,
+            window: GTKWindow,
+            notebook: GTKNotebook,
+            emptyWindowRoot: BodyBuilderItemable? = nil,
+            emptyWindowView: GTKView? = nil,
+            isShowingEmptyWindow: Bool = false,
+            provisionalToken: UUID? = nil
+        ) {
+            self.windowId = windowId
             self.window = window
             self.notebook = notebook
+            self.emptyWindowRoot = emptyWindowRoot
+            self.emptyWindowView = emptyWindowView
+            self.isShowingEmptyWindow = isShowingEmptyWindow
             self.provisionalToken = provisionalToken
         }
 
@@ -62,8 +77,8 @@ final class _GTKWindowTabGroupRuntime<ID: Hashable> {
         let runtimeGeneration: UUID
         let pageGeneration: UInt64
         let page: OpaquePointer
-        let tabID: AnyHashable
-        let sourceGroupID: UUID
+        let tabId: AnyHashable
+        let sourceWindowId: UUID
         let capturedDesiredGeneration: UInt64
         var removed = false
         var added = false
@@ -75,9 +90,9 @@ final class _GTKWindowTabGroupRuntime<ID: Hashable> {
     private final class PendingTearout {
         let token: UUID
         let runtimeGeneration: UUID
-        let reservedGroupID: UUID
-        let sourceGroupID: UUID
-        let tabID: AnyHashable
+        let reservedWindowId: UUID
+        let sourceWindowId: UUID
+        let tabId: AnyHashable
         let page: OpaquePointer
         let capturedDesiredGeneration: UInt64
         let pageGeneration: UInt64
@@ -88,9 +103,9 @@ final class _GTKWindowTabGroupRuntime<ID: Hashable> {
         init(
             token: UUID,
             runtimeGeneration: UUID,
-            reservedGroupID: UUID,
-            sourceGroupID: UUID,
-            tabID: AnyHashable,
+            reservedWindowId: UUID,
+            sourceWindowId: UUID,
+            tabId: AnyHashable,
             page: OpaquePointer,
             capturedDesiredGeneration: UInt64,
             pageGeneration: UInt64,
@@ -98,9 +113,9 @@ final class _GTKWindowTabGroupRuntime<ID: Hashable> {
         ) {
             self.token = token
             self.runtimeGeneration = runtimeGeneration
-            self.reservedGroupID = reservedGroupID
-            self.sourceGroupID = sourceGroupID
-            self.tabID = tabID
+            self.reservedWindowId = reservedWindowId
+            self.sourceWindowId = sourceWindowId
+            self.tabId = tabId
             self.page = page
             self.capturedDesiredGeneration = capturedDesiredGeneration
             self.pageGeneration = pageGeneration
@@ -108,7 +123,7 @@ final class _GTKWindowTabGroupRuntime<ID: Hashable> {
         }
     }
 
-    private weak var owner: WindowTabGroup<ID>?
+    private weak var owner: WindowTabGroup<Id>?
     private var application: GTKApplication?
     private let notebookGroupName = "Ultra.WindowTabGroup.\(UUID().uuidString)"
     private let runtimeGeneration = UUID()
@@ -119,13 +134,13 @@ final class _GTKWindowTabGroupRuntime<ID: Hashable> {
     private var pageGenerations: [AnyHashable: UInt64] = [:]
     private var presentations: [UUID: Presentation] = [:]
     private var pendingTearouts: [UUID: PendingTearout] = [:]
-    private var pendingTearoutByTabID: [AnyHashable: UUID] = [:]
-    private var orderedTabIDs: [UUID: [AnyHashable]] = [:]
+    private var pendingTearoutByTabId: [AnyHashable: UUID] = [:]
+    private var orderedTabIds: [UUID: [AnyHashable]] = [:]
     private var transfers: [AnyHashable: NativeTransfer] = [:]
     private var nativeTransferIdle: GTKNativeIdle?
     private var pendingCloseIdles: [UUID: GTKNativeIdle] = [:]
     private var isReconciling = false
-    private var pendingSnapshot: _GTKWindowTabGroupSnapshot<ID>?
+    private var pendingSnapshot: _GTKWindowTabGroupSnapshot<Id>?
     private var nativeMutationDepth = 0
     private var isTerminal = false
     package private(set) var _gtkNativeEventTrace: [String] = []
@@ -137,8 +152,9 @@ final class _GTKWindowTabGroupRuntime<ID: Hashable> {
 
     var presentationCount: Int { presentations.count }
     var presentationAllocations: Int { presentationAllocationCount }
+    package var _gtkNotebookGroupNameForTesting: String { notebookGroupName }
 
-    init(owner: WindowTabGroup<ID>, application: GTKApplication) {
+    init(owner: WindowTabGroup<Id>, application: GTKApplication) {
         self.owner = owner
         self.application = application
     }
@@ -150,23 +166,36 @@ final class _GTKWindowTabGroupRuntime<ID: Hashable> {
         desiredGeneration &+= 1
     }
 
-    func reconcile(snapshot: _GTKWindowTabGroupSnapshot<ID>) {
+    func reconcile(snapshot: _GTKWindowTabGroupSnapshot<Id>) {
         guard !isTerminal, application != nil else { return }
         if isReconciling {
             pendingSnapshot = snapshot
             return
         }
         isReconciling = true
+        defer {
+            if isTerminal { pendingSnapshot = nil }
+            isReconciling = false
+        }
         var next = snapshot
-        repeat {
+        while true {
+            guard !isTerminal else {
+                pendingSnapshot = nil
+                break
+            }
             pendingSnapshot = nil
             nativeMutationDepth += 1
-            reconcileOnce(next)
-            nativeMutationDepth -= 1
-            guard let pendingSnapshot else { break }
-            next = pendingSnapshot
-        } while true
-        isReconciling = false
+            do {
+                defer { nativeMutationDepth -= 1 }
+                reconcileOnce(next)
+            }
+            guard !isTerminal else {
+                pendingSnapshot = nil
+                break
+            }
+            guard let pending = pendingSnapshot else { break }
+            next = pending
+        }
     }
 
     func removeTab(id: AnyHashable, tab: AnyWindowTab) {
@@ -178,7 +207,7 @@ final class _GTKWindowTabGroupRuntime<ID: Hashable> {
             let index = presentation.notebook.index(of: gtkTab.pageHost)
             if index >= 0 {
                 presentation.notebook.removePage(at: index)
-                orderedTabIDs[presentation.groupID]?.removeAll { $0 == id }
+                orderedTabIds[presentation.windowId]?.removeAll { $0 == id }
             }
         }
         for pending in pendingTearouts.values {
@@ -189,56 +218,62 @@ final class _GTKWindowTabGroupRuntime<ID: Hashable> {
         gtkTab._detachGTKRuntime()
     }
 
-    func tabIDs(in groupID: UUID) -> [AnyHashable] { orderedTabIDs[groupID] ?? [] }
+    func tabIds(in windowId: UUID) -> [AnyHashable] { orderedTabIds[windowId] ?? [] }
 
-    func selectedTabID(in groupID: UUID) -> AnyHashable? {
-        guard let presentation = presentations[groupID] else { return nil }
+    func selectedTabId(in windowId: UUID) -> AnyHashable? {
+        guard let presentation = presentations[windowId] else { return nil }
         let index = Int(presentation.notebook.currentPageIndex)
-        let ids = orderedTabIDs[groupID] ?? []
+        let ids = orderedTabIds[windowId] ?? []
         guard ids.indices.contains(index) else { return nil }
         return ids[index]
     }
 
-    func notebook(for groupID: UUID) -> GTKNotebook? { presentations[groupID]?.notebook }
-    func window(for groupID: UUID) -> GTKWindow? { presentations[groupID]?.window }
+    func notebook(for windowId: UUID) -> GTKNotebook? { presentations[windowId]?.notebook }
+    func window(for windowId: UUID) -> GTKWindow? { presentations[windowId]?.window }
+    func isShowingEmptyWindowContent(for windowId: UUID) -> Bool {
+        presentations[windowId]?.isShowingEmptyWindow ?? false
+    }
+    func emptyWindowView(for windowId: UUID) -> GTKView? {
+        presentations[windowId]?.emptyWindowView
+    }
     func nativePage(for id: AnyHashable) -> GTKBox? {
         (owner?._gtkRegisteredTab(for: id) as? _GTKWindowTab)?.pageHost
     }
 
-    func provisionalGroupID(for id: AnyHashable) -> UUID? {
-        guard let token = pendingTearoutByTabID[id] else { return nil }
-        return pendingTearouts[token]?.reservedGroupID
+    func provisionalWindowId(for id: AnyHashable) -> UUID? {
+        guard let token = pendingTearoutByTabId[id] else { return nil }
+        return pendingTearouts[token]?.reservedWindowId
     }
 
     func provisionalNotebook(for id: AnyHashable) -> GTKNotebook? {
-        guard let token = pendingTearoutByTabID[id] else { return nil }
+        guard let token = pendingTearoutByTabId[id] else { return nil }
         return pendingTearouts[token]?.presentation.notebook
     }
 
-    func requestTearoutForTesting(tabID: AnyHashable) -> UUID? {
-        guard let tab = owner?._gtkRegisteredTab(for: tabID) as? _GTKWindowTab,
-              let typedID = tabID.base as? ID,
-              let groupID = owner?.topologyState.wrappedValue.group(containing: typedID)?.id else { return nil }
-        guard requestTearout(page: tab.pageHost.withNativeWidget { $0 }, sourceGroupID: groupID) != nil,
-              let token = pendingTearoutByTabID[tabID] else { return nil }
-        return pendingTearouts[token]?.reservedGroupID
+    func requestTearoutForTesting(tabId: AnyHashable) -> UUID? {
+        guard let tab = owner?._gtkRegisteredTab(for: tabId) as? _GTKWindowTab,
+              let typedId = tabId.base as? Id,
+              let windowId = owner?.layoutState.wrappedValue.window(containing: typedId)?.id else { return nil }
+        guard requestTearout(page: tab.pageHost.withNativeWidget { $0 }, sourceWindowId: windowId) != nil,
+              let token = pendingTearoutByTabId[tabId] else { return nil }
+        return pendingTearouts[token]?.reservedWindowId
     }
 
-    func tearoutTokenForTesting(tabID: AnyHashable) -> UUID? {
-        pendingTearoutByTabID[tabID]
+    func tearoutTokenForTesting(tabId: AnyHashable) -> UUID? {
+        pendingTearoutByTabId[tabId]
     }
 
     func replayTearoutSettlementForTesting(token: UUID) {
         settleTearout(token: token)
     }
 
-    func nativeSignalConnections(for groupID: UUID) -> Int {
-        presentations[groupID]?.signalConnections.count ?? 0
+    func nativeSignalConnections(for windowId: UUID) -> Int {
+        presentations[windowId]?.signalConnections.count ?? 0
     }
 
-    func replaySignalOrderForTesting(tabID: AnyHashable, signals: [String], groupID: UUID) {
-        guard let tab = owner?._gtkRegisteredTab(for: tabID) as? _GTKWindowTab else { return }
-        retireTransfer(for: tabID)
+    func replaySignalOrderForTesting(tabId: AnyHashable, signals: [String], windowId: UUID) {
+        guard let tab = owner?._gtkRegisteredTab(for: tabId) as? _GTKWindowTab else { return }
+        retireTransfer(for: tabId)
         let page = tab.pageHost.withNativeWidget { $0 }
         for signal in signals {
             let kind: NativeSignalKind
@@ -249,13 +284,14 @@ final class _GTKWindowTabGroupRuntime<ID: Hashable> {
             case "switch-page": kind = .selected
             default: continue
             }
-            observeNativeSignal(kind, page: page, index: 0, groupID: groupID)
+            observeNativeSignal(kind, page: page, index: 0, windowId: windowId)
         }
     }
 
     func teardown() {
         guard !isTerminal else { return }
         isTerminal = true
+        pendingSnapshot = nil
 
         // Retire tokens and callbacks before releasing any native presentation.
         nativeTransferIdle?.cancel()
@@ -265,7 +301,7 @@ final class _GTKWindowTabGroupRuntime<ID: Hashable> {
         pendingCloseIdles.removeAll(keepingCapacity: false)
         let pending = Array(pendingTearouts.values)
         pendingTearouts.removeAll(keepingCapacity: false)
-        pendingTearoutByTabID.removeAll(keepingCapacity: false)
+        pendingTearoutByTabId.removeAll(keepingCapacity: false)
         pending.forEach { $0.idle?.cancel(); $0.presentation.disconnect() }
         presentations.values.forEach { $0.disconnect() }
 
@@ -273,10 +309,10 @@ final class _GTKWindowTabGroupRuntime<ID: Hashable> {
         // destroying the provisional destination. Deleted tabs are simply retired.
         nativeMutationDepth += 1
         for item in pending {
-            if let tab = owner?._gtkRegisteredTab(for: item.tabID) as? _GTKWindowTab,
-               let typedID = item.tabID.base as? ID,
-               let groupID = owner?.topologyState.wrappedValue.group(containing: typedID)?.id,
-               let target = presentations[groupID],
+            if let tab = owner?._gtkRegisteredTab(for: item.tabId) as? _GTKWindowTab,
+               let typedId = item.tabId.base as? Id,
+               let windowId = owner?.layoutState.wrappedValue.window(containing: typedId)?.id,
+               let target = presentations[windowId],
                item.presentation.notebook.index(of: tab.pageHost) >= 0 {
                 item.presentation.notebook.detachTab(tab.pageHost)
                 if target.notebook.index(of: tab.pageHost) < 0 {
@@ -285,6 +321,7 @@ final class _GTKWindowTabGroupRuntime<ID: Hashable> {
             } else if item.presentation.notebook.pageCount > 0 {
                 item.presentation.notebook.removePage(at: 0)
             }
+            detachEmptyWindowView(item.presentation)
             item.presentation.window.setChild(nil)
             item.presentation.window.destroy()
         }
@@ -300,43 +337,62 @@ final class _GTKWindowTabGroupRuntime<ID: Hashable> {
         }
         nativeMutationDepth -= 1
         for presentation in presentations.values {
+            detachEmptyWindowView(presentation)
             presentation.window.setChild(nil)
             presentation.window.destroy()
         }
         presentations.removeAll(keepingCapacity: false)
-        orderedTabIDs.removeAll(keepingCapacity: false)
+        orderedTabIds.removeAll(keepingCapacity: false)
         pageGenerations.removeAll(keepingCapacity: false)
         application = nil
         owner = nil
     }
 
-    private func reconcileOnce(_ snapshot: _GTKWindowTabGroupSnapshot<ID>) {
+    private func reconcileOnce(_ snapshot: _GTKWindowTabGroupSnapshot<Id>) {
         guard let application else { return }
-        let desiredGroupIDs = Set(snapshot.groups.map(\.id))
+        let desiredWindowIds = Set(snapshot.windows.map(\.id))
 
         // Root every target presentation before moving any stable page host.
-        for group in snapshot.groups where presentations[group.id] == nil {
-            let presentation = makePresentation(groupID: group.id, application: application)
-            presentations[group.id] = presentation
-            orderedTabIDs[group.id] = []
+        for group in snapshot.windows {
+            guard isActive(in: application) else { return }
+            guard presentations[group.id] == nil else { continue }
+            let presentation = makePresentation(
+                windowId: group.id,
+                application: application,
+                showEmptyWindow: group.tabIds.isEmpty
+            )
+            guard isActive(in: application) else { return }
             connectCommittedPresentation(presentation)
             owner?._gtkSetMaterializationState(.materializedNative(connection: .connected), for: group.id)
+            guard isActive(in: application) else { return }
         }
 
-        for id in snapshot.tabs.keys where snapshot.groups.contains(where: { $0.tabIDs.contains(id) }) {
+        guard isActive(in: application) else { return }
+        for id in snapshot.tabs.keys where snapshot.windows.contains(where: { $0.tabIds.contains(id) }) {
+            guard isActive(in: application) else { return }
             guard let tab = snapshot.tabs[id] as? _GTKWindowTab else {
                 preconditionFailure("GTK WindowTabGroup contains a non-GTK tab")
             }
             tab._attachGTKRuntime(application.runtime)
+            guard isActive(in: application) else { return }
         }
 
-        for group in snapshot.groups {
+        for group in snapshot.windows {
+            guard isActive(in: application) else { return }
             guard let target = presentations[group.id] else { continue }
-            for (desiredIndex, id) in group.tabIDs.enumerated() {
+            if group.tabIds.isEmpty {
+                showEmptyWindowContent(in: target)
+            } else {
+                showNotebook(in: target)
+            }
+            guard isActive(in: application) else { return }
+            for (desiredIndex, id) in group.tabIds.enumerated() {
+                guard isActive(in: application) else { return }
                 guard let tab = snapshot.tabs[id] as? _GTKWindowTab else { continue }
                 let page = tab.pageHost
                 if let source = presentation(containing: page), source.notebook !== target.notebook {
-                    source.notebook.detachTab(page)
+                    let sourceIndex = source.notebook.index(of: page)
+                    if sourceIndex >= 0 { source.notebook.removePage(at: sourceIndex) }
                 }
                 let currentIndex = target.notebook.index(of: page)
                 if currentIndex < 0 {
@@ -349,37 +405,128 @@ final class _GTKWindowTabGroupRuntime<ID: Hashable> {
                 target.notebook.setTabReorderable(true, for: page)
                 target.notebook.setTabDetachable(true, for: page)
             }
-            if let selected = snapshot.tabs[group.selectedTabID] as? _GTKWindowTab {
+            if let selectedTabId = group.selectedTabId,
+               let selected = snapshot.tabs[selectedTabId] as? _GTKWindowTab {
                 selected.materialize()
+                guard isActive(in: application) else { return }
                 let index = target.notebook.index(of: selected.pageHost)
                 if index >= 0 { target.notebook.currentPageIndex = index }
             }
-            orderedTabIDs[group.id] = group.tabIDs
+            orderedTabIds[group.id] = group.tabIds
         }
 
-        let retiredIDs = Set(presentations.keys).subtracting(desiredGroupIDs)
-        for id in retiredIDs {
+        guard isActive(in: application) else { return }
+        let retiredIds = Set(presentations.keys).subtracting(desiredWindowIds)
+        for id in retiredIds {
+            guard isActive(in: application) else { return }
             guard let presentation = presentations[id] else { continue }
-            precondition(presentation.notebook.pageCount == 0,
-                         "GTK WindowTabGroup cannot destroy a presentation that still owns desired pages")
+            precondition(
+                presentation.notebook.pageCount == 0,
+                "GTK WindowTabGroup cannot destroy retired presentation \(id) with \(presentation.notebook.pageCount) page(s)"
+            )
             presentation.disconnect()
+            detachEmptyWindowView(presentation)
             presentation.window.setChild(nil)
             presentation.window.destroy()
             presentations.removeValue(forKey: id)
-            orderedTabIDs.removeValue(forKey: id)
-            owner?._gtkGroupDidDiscard(id)
+            orderedTabIds.removeValue(forKey: id)
+            owner?._gtkWindowDidDiscard(id)
+            guard isActive(in: application) else { return }
         }
-        for group in snapshot.groups { presentations[group.id]?.window.present() }
-        if let activeID = snapshot.activeGroupID { presentations[activeID]?.window.present() }
+        for group in snapshot.windows {
+            guard isActive(in: application) else { return }
+            presentations[group.id]?.window.present()
+        }
+        guard isActive(in: application) else { return }
+        if let activeId = snapshot.activeWindowId {
+            presentations[activeId]?.window.present()
+        }
     }
 
-    private func makePresentation(groupID: UUID, application: GTKApplication, token: UUID? = nil) -> Presentation {
+    private func makePresentation(
+        windowId: UUID,
+        application: GTKApplication,
+        token: UUID? = nil,
+        showEmptyWindow: Bool = false
+    ) -> Presentation {
         presentationAllocationCount += 1
         let window = application.makeWindow()
         let notebook = GTKNotebook()
         notebook.groupName = notebookGroupName
-        window.setChild(notebook)
-        return Presentation(groupID: groupID, window: window, notebook: notebook, provisionalToken: token)
+        let presentation = Presentation(
+            windowId: windowId,
+            window: window,
+            notebook: notebook,
+            provisionalToken: token
+        )
+        if token == nil {
+            // A committed emptyWindow builder can synchronously retire this runtime.
+            // Publish ownership first so teardown can destroy this just-created window.
+            presentations[windowId] = presentation
+            orderedTabIds[windowId] = []
+            resolveEmptyWindowContent(for: presentation)
+            guard isActive(in: application) else { return presentation }
+        }
+        let shouldShowEmptyWindow = showEmptyWindow && presentation.emptyWindowView != nil
+        presentation.isShowingEmptyWindow = shouldShowEmptyWindow
+        if shouldShowEmptyWindow, let emptyWindowView = presentation.emptyWindowView {
+            window.setChild(emptyWindowView)
+            (emptyWindowView as? any _GTKLayoutConstraintHost)?._layoutNotifyHierarchyChanged()
+            (emptyWindowView as? _GTKRuntimeAttachable)?._attachGTKRuntime(application.runtime)
+        } else {
+            window.setChild(notebook)
+        }
+        return presentation
+    }
+
+    private func resolveEmptyWindowContent(for presentation: Presentation) {
+        guard !presentation.didResolveEmptyWindowContent,
+              presentation.provisionalToken == nil else { return }
+        presentation.didResolveEmptyWindowContent = true
+        guard let built = owner?._gtkMakeEmptyWindowRoot(for: presentation.windowId) else { return }
+        guard !isTerminal else { return }
+        let roots = built.bodyBuilderItem._flatten()
+        precondition(roots.count <= 1, "Ultra GTK emptyWindow requires at most one effective root view")
+        if let root = roots.first {
+            guard let view = root as? GTKView else {
+                preconditionFailure("Unsupported Ultra GTK emptyWindow root view")
+            }
+            presentation.emptyWindowRoot = root
+            presentation.emptyWindowView = view
+        }
+    }
+
+    private func isActive(in application: GTKApplication) -> Bool {
+        !isTerminal && self.application === application
+    }
+
+    private func showEmptyWindowContent(in presentation: Presentation) {
+        guard !presentation.isShowingEmptyWindow,
+              let emptyWindowView = presentation.emptyWindowView else { return }
+        presentation.window.setChild(emptyWindowView)
+        (emptyWindowView as? any _GTKLayoutConstraintHost)?._layoutNotifyHierarchyChanged()
+        (emptyWindowView as? _GTKRuntimeAttachable)?._attachGTKRuntime(applicationRuntime)
+        presentation.isShowingEmptyWindow = true
+    }
+
+    private func showNotebook(in presentation: Presentation) {
+        guard presentation.isShowingEmptyWindow else { return }
+        if let emptyWindowView = presentation.emptyWindowView {
+            (emptyWindowView as? _GTKRuntimeAttachable)?._detachGTKRuntime()
+            (emptyWindowView as? any _GTKLayoutConstraintHost)?._layoutNotifyHierarchyChanged()
+        }
+        presentation.window.setChild(presentation.notebook)
+        presentation.isShowingEmptyWindow = false
+        connectTearOutIfNeeded(presentation)
+    }
+
+    private func detachEmptyWindowView(_ presentation: Presentation) {
+        guard presentation.isShowingEmptyWindow else { return }
+        if let emptyWindowView = presentation.emptyWindowView {
+            (emptyWindowView as? _GTKRuntimeAttachable)?._detachGTKRuntime()
+            (emptyWindowView as? any _GTKLayoutConstraintHost)?._layoutNotifyHierarchyChanged()
+        }
+        presentation.isShowingEmptyWindow = false
     }
 
     private func presentation(containing page: GTKView) -> Presentation? {
@@ -388,7 +535,7 @@ final class _GTKWindowTabGroupRuntime<ID: Hashable> {
     }
 
     private func connectCommittedPresentation(_ presentation: Presentation) {
-        let groupID = presentation.groupID
+        let windowId = presentation.windowId
         let notebook = presentation.notebook
         let runtime = applicationRuntime
         func required(_ connection: GTKNotebookSignalConnection?) -> GTKNotebookSignalConnection {
@@ -397,28 +544,39 @@ final class _GTKWindowTabGroupRuntime<ID: Hashable> {
         }
         presentation.signalConnections = [
             required(.connectPageAdded(to: notebook, runtime: runtime) { [weak self] page, index in
-                self?.observeNativeSignal(.added, page: page, index: index, groupID: groupID)
+                self?.observeNativeSignal(.added, page: page, index: index, windowId: windowId)
             }),
             required(.connectPageRemoved(to: notebook, runtime: runtime) { [weak self] page, index in
-                self?.observeNativeSignal(.removed, page: page, index: index, groupID: groupID)
+                self?.observeNativeSignal(.removed, page: page, index: index, windowId: windowId)
             }),
             required(.connectPageReordered(to: notebook, runtime: runtime) { [weak self] page, index in
-                self?.observeNativeSignal(.reordered, page: page, index: index, groupID: groupID)
+                self?.observeNativeSignal(.reordered, page: page, index: index, windowId: windowId)
             }),
             required(.connectSwitchPage(to: notebook, runtime: runtime) { [weak self] page, index in
-                self?.observeNativeSignal(.selected, page: page, index: index, groupID: groupID)
+                self?.observeNativeSignal(.selected, page: page, index: index, windowId: windowId)
             }),
             required(.connectCloseRequest(to: presentation.window, runtime: runtime) { [weak self] in
-                self?.requestNativeWindowClose(groupID: groupID) ?? true
+                self?.requestNativeWindowClose(windowId: windowId) ?? true
             })
         ]
+        _gtkNativeEventTrace.append(
+            "committed-signals-connected:\(windowId.uuidString):\(presentation.signalConnections.count)"
+        )
+        connectTearOutIfNeeded(presentation)
+    }
+
+    private func connectTearOutIfNeeded(_ presentation: Presentation) {
+        guard presentation.tearOutConnection == nil,
+              !presentation.isShowingEmptyWindow else { return }
+        let windowId = presentation.windowId
         presentation.tearOutConnection = GTKNotebookTearOutConnection.connect(
-            to: notebook,
-            runtime: runtime
-        ) { [weak self] page in self?.requestTearout(page: page, sourceGroupID: groupID) }
+            to: presentation.notebook,
+            runtime: applicationRuntime
+        ) { [weak self] page in self?.requestTearout(page: page, sourceWindowId: windowId) }
         guard presentation.tearOutConnection != nil else {
             preconditionFailure("GTK notebook semantic tear-out connection failed")
         }
+        _gtkNativeEventTrace.append("tearout-connected:\(windowId.uuidString)")
     }
 
     private func connectProvisionalPresentation(_ pending: PendingTearout) {
@@ -454,21 +612,21 @@ final class _GTKWindowTabGroupRuntime<ID: Hashable> {
         _gtkNativeEventTrace.append("provisional-page-added:\(token.uuidString)")
     }
 
-    private func observeNativeSignal(_ kind: NativeSignalKind, page: OpaquePointer, index: UInt32, groupID: UUID) {
+    private func observeNativeSignal(_ kind: NativeSignalKind, page: OpaquePointer, index: UInt32, windowId: UUID) {
         guard !isTerminal else { return }
         _gtkNativeEventTrace.append("signal-enter:\(kind.rawValue):\(index)")
         defer { _gtkNativeEventTrace.append("signal-exit:\(kind.rawValue):\(index)") }
-        guard nativeMutationDepth == 0, let (tabID, _) = registeredTab(for: page),
-              let typedID = tabID.base as? ID,
-              owner?.topologyState.wrappedValue.group(containing: typedID)?.id != nil else { return }
-        if let pendingToken = pendingTearoutByTabID[tabID],
+        guard nativeMutationDepth == 0, let (tabId, _) = registeredTab(for: page),
+              let typedId = tabId.base as? Id,
+              owner?.layoutState.wrappedValue.window(containing: typedId)?.id != nil else { return }
+        if let pendingToken = pendingTearoutByTabId[tabId],
            let pending = pendingTearouts[pendingToken], pending.page == page {
-            _gtkNativeEventTrace.append("signal-observed-during-tearout:\(kind.rawValue):\(groupID.uuidString)")
+            _gtkNativeEventTrace.append("signal-observed-during-tearout:\(kind.rawValue):\(windowId.uuidString)")
             return
         }
 
         var transfer: NativeTransfer
-        if var current = transfers[tabID], current.page == page,
+        if var current = transfers[tabId], current.page == page,
            current.runtimeGeneration == runtimeGeneration {
             switch kind {
             case .added: current.added = true
@@ -481,17 +639,17 @@ final class _GTKWindowTabGroupRuntime<ID: Hashable> {
             }
             transfer = current
         } else {
-            retireTransfer(for: tabID)
-            guard let sourceID = owner?.topologyState.wrappedValue.group(containing: typedID)?.id else { return }
+            retireTransfer(for: tabId)
+            guard let sourceId = owner?.layoutState.wrappedValue.window(containing: typedId)?.id else { return }
             nextTransferToken &+= 1
-            pageGenerations[tabID, default: 0] &+= 1
+            pageGenerations[tabId, default: 0] &+= 1
             transfer = NativeTransfer(
                 token: nextTransferToken,
                 runtimeGeneration: runtimeGeneration,
-                pageGeneration: pageGenerations[tabID]!,
+                pageGeneration: pageGenerations[tabId]!,
                 page: page,
-                tabID: tabID,
-                sourceGroupID: sourceID,
+                tabId: tabId,
+                sourceWindowId: sourceId,
                 capturedDesiredGeneration: desiredGeneration
             )
             switch kind {
@@ -505,18 +663,18 @@ final class _GTKWindowTabGroupRuntime<ID: Hashable> {
             }
         }
 
-        transfers[tabID] = transfer
+        transfers[tabId] = transfer
         if nativeTransferIdle == nil {
             guard let idle = applicationRuntime.scheduleNativeIdle({ [weak self] in
                 self?.settleNativeTransfers()
             }) else {
-                transfers.removeValue(forKey: tabID)
-                reconcileCurrentDesiredTopology()
+                transfers.removeValue(forKey: tabId)
+                reconcileCurrentDesiredLayout()
                 return
             }
             nativeTransferIdle = idle
         }
-        _ = groupID
+        _ = windowId
     }
 
     private func registeredTab(for page: OpaquePointer) -> (AnyHashable, _GTKWindowTab)? {
@@ -529,9 +687,9 @@ final class _GTKWindowTabGroupRuntime<ID: Hashable> {
         return nil
     }
 
-    private func retireTransfer(for tabID: AnyHashable) {
-        guard transfers.removeValue(forKey: tabID) != nil else { return }
-        pageGenerations[tabID, default: 0] &+= 1
+    private func retireTransfer(for tabId: AnyHashable) {
+        guard transfers.removeValue(forKey: tabId) != nil else { return }
+        pageGenerations[tabId, default: 0] &+= 1
         if transfers.isEmpty {
             nativeTransferIdle?.cancel()
             nativeTransferIdle = nil
@@ -569,41 +727,41 @@ final class _GTKWindowTabGroupRuntime<ID: Hashable> {
         _ transfer: NativeTransfer,
         supersededSelectionSequence: UInt64? = nil
     ) -> UInt64? {
-        let tabID = transfer.tabID
+        let tabId = transfer.tabId
         guard !isTerminal, transfer.runtimeGeneration == runtimeGeneration,
-              pageGenerations[tabID] == transfer.pageGeneration else { return nil }
+              pageGenerations[tabId] == transfer.pageGeneration else { return nil }
         _gtkNativeEventTrace.append("native-idle:\(transfer.token)")
 
-        if let pendingToken = pendingTearoutByTabID[tabID],
+        if let pendingToken = pendingTearoutByTabId[tabId],
            let pending = pendingTearouts[pendingToken], pending.page == transfer.page,
-           let tab = owner?._gtkRegisteredTab(for: tabID) as? _GTKWindowTab,
+           let tab = owner?._gtkRegisteredTab(for: tabId) as? _GTKWindowTab,
            pending.presentation.notebook.index(of: tab.pageHost) >= 0 { return nil }
 
-        guard let owner, let (resolvedID, tab) = registeredTab(for: transfer.page), resolvedID == tabID,
-              let typedID = resolvedID.base as? ID,
+        guard let owner, let (resolvedId, tab) = registeredTab(for: transfer.page), resolvedId == tabId,
+              let typedId = resolvedId.base as? Id,
               desiredGeneration == transfer.capturedDesiredGeneration,
               let destination = committedPresentation(containing: tab.pageHost) else {
-            reconcileCurrentDesiredTopology()
+            reconcileCurrentDesiredLayout()
             return nil
         }
-        let current = owner.topologyState.wrappedValue
-        guard current.group(containing: typedID)?.id == transfer.sourceGroupID else {
-            reconcileCurrentDesiredTopology()
+        let current = owner.layoutState.wrappedValue
+        guard current.window(containing: typedId)?.id == transfer.sourceWindowId else {
+            reconcileCurrentDesiredLayout()
             return nil
         }
-        guard current.groups.contains(where: { $0.id == destination.groupID }) else {
-            reconcileCurrentDesiredTopology()
+        guard current.windows.contains(where: { $0.id == destination.windowId }) else {
+            reconcileCurrentDesiredLayout()
             return nil
         }
 
-        let moved = transfer.sourceGroupID == destination.groupID
+        let moved = transfer.sourceWindowId == destination.windowId
             ? current
-            : current.moving(typedID, to: destination.groupID, at: Int(destination.notebook.index(of: tab.pageHost)))
-        let updated: WindowTabTopology<ID>
+            : current.moving(typedId, to: destination.windowId, at: Int(destination.notebook.index(of: tab.pageHost)))
+        let updated: WindowTabLayout<Id>
         if transfer.added || transfer.removed || transfer.reordered {
-            updated = topologyMatchingNativePages(
+            updated = layoutMatchingNativePages(
                 moved,
-                selectedGroupID: transfer.selected ? destination.groupID : nil
+                selectedWindowId: transfer.selected ? destination.windowId : nil
             )
         } else if transfer.selected {
             // Selection-only signals keep their normal effect after any structural
@@ -613,9 +771,9 @@ final class _GTKWindowTabGroupRuntime<ID: Hashable> {
             if let supersededSelectionSequence,
                let selectionSequence = transfer.selectionSequence,
                selectionSequence < supersededSelectionSequence {
-                updated = selectingWithoutActivating(typedID, in: current)
+                updated = selectingWithoutActivating(typedId, in: current)
             } else {
-                updated = current.selecting(typedID)
+                updated = current.selecting(typedId)
             }
         } else {
             updated = current
@@ -624,103 +782,108 @@ final class _GTKWindowTabGroupRuntime<ID: Hashable> {
             ? transfer.selectionSequence
             : nil
         guard updated != current else { return acceptedStructuralSelection }
-        owner._gtkApplyNativeTopology(updated)
-        owner._gtkReorderSources(to: updated.tabIDs.map { AnyHashable($0) })
-        reconcileCurrentDesiredTopology()
+        owner._gtkApplyNativeLayout(updated)
+        owner._gtkReorderSources(to: updated.tabIds.map { AnyHashable($0) })
+        reconcileCurrentDesiredLayout()
         return acceptedStructuralSelection
     }
 
     private func selectingWithoutActivating(
-        _ tabID: ID,
-        in topology: WindowTabTopology<ID>
-    ) -> WindowTabTopology<ID> {
-        guard let index = topology.groups.firstIndex(where: { $0.tabIDs.contains(tabID) }) else {
-            return topology
+        _ tabId: Id,
+        in layout: WindowTabLayout<Id>
+    ) -> WindowTabLayout<Id> {
+        guard let index = layout.windows.firstIndex(where: { $0.tabIds.contains(tabId) }) else {
+            return layout
         }
-        var groups = topology.groups
-        let group = groups[index]
-        guard group.selectedTabID != tabID else { return topology }
-        groups[index] = .init(id: group.id, tabIDs: group.tabIDs, selectedTabID: tabID)
-        return .init(groups: groups, activeGroupID: topology.activeGroupID)
+        var windows = layout.windows
+        let group = windows[index]
+        guard group.selectedTabId != tabId else { return layout }
+        windows[index] = .init(id: group.id, tabIds: group.tabIds, selectedTabId: tabId)
+        return .init(windows: windows, activeWindowId: layout.activeWindowId)
     }
 
     private func committedPresentation(containing page: GTKView) -> Presentation? {
         presentations.values.first { $0.notebook.index(of: page) >= 0 }
     }
 
-    private func topologyMatchingNativePages(
-        _ topology: WindowTabTopology<ID>,
-        selectedGroupID: UUID?
-    ) -> WindowTabTopology<ID> {
-        var groups: [WindowTabTopology<ID>.Group] = []
+    private func layoutMatchingNativePages(
+        _ layout: WindowTabLayout<Id>,
+        selectedWindowId: UUID?
+    ) -> WindowTabLayout<Id> {
+        var windows: [WindowTabLayout<Id>.Window] = []
         var seen: Set<AnyHashable> = []
-        for group in topology.groups {
+        for group in layout.windows {
             guard let presentation = presentations[group.id] else { continue }
-            var nativeIDs: [ID] = []
+            var nativeIds: [Id] = []
             if presentation.notebook.pageCount > 0 {
                 for index in 0..<Int(presentation.notebook.pageCount) {
                     guard let pointer = presentation.notebook.page(at: Int32(index)),
-                          let (anyID, _) = registeredTab(for: pointer),
-                          let id = anyID.base as? ID,
-                          group.tabIDs.contains(id), seen.insert(anyID).inserted else { continue }
-                    nativeIDs.append(id)
+                          let (anyId, _) = registeredTab(for: pointer),
+                          let id = anyId.base as? Id,
+                          group.tabIds.contains(id), seen.insert(anyId).inserted else { continue }
+                    nativeIds.append(id)
                 }
             }
-            for id in group.tabIDs where !nativeIDs.contains(id) {
-                if seen.insert(AnyHashable(id)).inserted { nativeIDs.append(id) }
+            for id in group.tabIds where !nativeIds.contains(id) {
+                if seen.insert(AnyHashable(id)).inserted { nativeIds.append(id) }
             }
-            guard !nativeIDs.isEmpty else { continue }
+            guard !nativeIds.isEmpty else {
+                if group.tabIds.isEmpty {
+                    windows.append(.init(id: group.id, tabIds: [], selectedTabId: nil))
+                }
+                continue
+            }
             let currentIndex = Int(presentation.notebook.currentPageIndex)
-            let nativeSelection: ID? = (0..<Int(presentation.notebook.pageCount)).contains(currentIndex)
-                ? presentation.notebook.page(at: Int32(currentIndex)).flatMap { registeredTab(for: $0)?.0.base as? ID }
+            let nativeSelection: Id? = (0..<Int(presentation.notebook.pageCount)).contains(currentIndex)
+                ? presentation.notebook.page(at: Int32(currentIndex)).flatMap { registeredTab(for: $0)?.0.base as? Id }
                 : nil
-            let selected = selectedGroupID == group.id
-                ? (nativeSelection ?? group.selectedTabID)
-                : (nativeIDs.contains(group.selectedTabID) ? group.selectedTabID : nativeIDs[0])
-            groups.append(.init(id: group.id, tabIDs: nativeIDs, selectedTabID: selected))
+            let selected = selectedWindowId == group.id
+                ? (nativeSelection ?? group.selectedTabId ?? nativeIds[0])
+                : (group.selectedTabId.flatMap { nativeIds.contains($0) ? $0 : nil } ?? nativeIds[0])
+            windows.append(.init(id: group.id, tabIds: nativeIds, selectedTabId: selected))
         }
-        let active = selectedGroupID.flatMap { id in groups.contains(where: { $0.id == id }) ? id : nil }
-            ?? topology.activeGroupID.flatMap { id in groups.contains(where: { $0.id == id }) ? id : nil }
-            ?? groups.first?.id
-        return WindowTabTopology(groups: groups, activeGroupID: active)
+        let active = selectedWindowId.flatMap { id in windows.contains(where: { $0.id == id }) ? id : nil }
+            ?? layout.activeWindowId.flatMap { id in windows.contains(where: { $0.id == id }) ? id : nil }
+            ?? windows.first?.id
+        return WindowTabLayout(windows: windows, activeWindowId: active)
     }
 
-    private func reconcileCurrentDesiredTopology() {
+    private func reconcileCurrentDesiredLayout() {
         guard let owner else { return }
         reconcile(snapshot: owner._gtkRuntimeSnapshot)
     }
 
-    private func requestTearout(page: OpaquePointer, sourceGroupID: UUID) -> GTKNotebook? {
+    private func requestTearout(page: OpaquePointer, sourceWindowId: UUID) -> GTKNotebook? {
         guard !isTerminal, let owner, let application,
-              let (tabID, _) = registeredTab(for: page),
-              let typedID = tabID.base as? ID,
-              let source = owner.topologyState.wrappedValue.group(containing: typedID),
-              source.id == sourceGroupID, source.tabIDs.count > 1 else { return nil }
+              let (tabId, _) = registeredTab(for: page),
+              let typedId = tabId.base as? Id,
+              let source = owner.layoutState.wrappedValue.window(containing: typedId),
+              source.id == sourceWindowId, source.tabIds.count > 1 else { return nil }
 
-        if let token = pendingTearoutByTabID[tabID], let existing = pendingTearouts[token],
+        if let token = pendingTearoutByTabId[tabId], let existing = pendingTearouts[token],
            existing.page == page, existing.runtimeGeneration == runtimeGeneration,
            existing.capturedDesiredGeneration == desiredGeneration {
             return existing.presentation.notebook
         }
-        if let stale = pendingTearoutByTabID[tabID] { abortTearout(token: stale, converge: true) }
+        if let stale = pendingTearoutByTabId[tabId] { abortTearout(token: stale, converge: true) }
 
         let token = UUID()
-        let reservedID = UUID()
-        let presentation = makePresentation(groupID: reservedID, application: application, token: token)
+        let reservedId = UUID()
+        let presentation = makePresentation(windowId: reservedId, application: application, token: token)
         let pending = PendingTearout(
             token: token,
             runtimeGeneration: runtimeGeneration,
-            reservedGroupID: reservedID,
-            sourceGroupID: sourceGroupID,
-            tabID: tabID,
+            reservedWindowId: reservedId,
+            sourceWindowId: sourceWindowId,
+            tabId: tabId,
             page: page,
             capturedDesiredGeneration: desiredGeneration,
-            pageGeneration: pageGenerations[tabID, default: 0] + 1,
+            pageGeneration: pageGenerations[tabId, default: 0] + 1,
             presentation: presentation
         )
-        pageGenerations[tabID] = pending.pageGeneration
+        pageGenerations[tabId] = pending.pageGeneration
         pendingTearouts[token] = pending
-        pendingTearoutByTabID[tabID] = token
+        pendingTearoutByTabId[tabId] = token
         connectProvisionalPresentation(pending)
         pending.idle = applicationRuntime.scheduleNativeIdle { [weak self] in self?.settleTearout(token: token) }
         guard pending.idle != nil else {
@@ -736,50 +899,54 @@ final class _GTKWindowTabGroupRuntime<ID: Hashable> {
               pending.runtimeGeneration == runtimeGeneration else { return }
         pending.idle = nil
         guard let owner,
-              let tab = owner._gtkRegisteredTab(for: pending.tabID) as? _GTKWindowTab,
-              let typedID = pending.tabID.base as? ID,
+              let tab = owner._gtkRegisteredTab(for: pending.tabId) as? _GTKWindowTab,
+              let typedId = pending.tabId.base as? Id,
               pending.pageAddedObserved,
               pending.presentation.notebook.index(of: tab.pageHost) >= 0,
               desiredGeneration == pending.capturedDesiredGeneration,
-              pageGenerations[pending.tabID] == pending.pageGeneration,
-              let source = owner.topologyState.wrappedValue.group(containing: typedID),
-              source.id == pending.sourceGroupID, source.tabIDs.count > 1 else {
+              pageGenerations[pending.tabId] == pending.pageGeneration,
+              let source = owner.layoutState.wrappedValue.window(containing: typedId),
+              source.id == pending.sourceWindowId, source.tabIds.count > 1 else {
             abortTearout(token: token, converge: true)
             return
         }
-        let next = owner.topologyState.wrappedValue.detaching(typedID, newGroupID: pending.reservedGroupID)
-        guard next.groups.contains(where: { $0.id == pending.reservedGroupID && $0.tabIDs == [typedID] }) else {
+        let next = owner.layoutState.wrappedValue.detaching(typedId, newWindowId: pending.reservedWindowId)
+        guard next.windows.contains(where: { $0.id == pending.reservedWindowId && $0.tabIds == [typedId] }) else {
             abortTearout(token: token, converge: true)
             return
         }
 
         // Promotion follows exact settled page arrival; the same provisional pair is retained.
         pendingTearouts.removeValue(forKey: token)
-        pendingTearoutByTabID.removeValue(forKey: pending.tabID)
+        pendingTearoutByTabId.removeValue(forKey: pending.tabId)
         pending.presentation.disconnect()
         pending.presentation.provisionalToken = nil
-        presentations[pending.reservedGroupID] = pending.presentation
-        orderedTabIDs[pending.reservedGroupID] = [pending.tabID]
+        presentations[pending.reservedWindowId] = pending.presentation
+        orderedTabIds[pending.reservedWindowId] = [pending.tabId]
         connectCommittedPresentation(pending.presentation)
-        owner._gtkApplyNativeTopology(next)
-        reconcileCurrentDesiredTopology()
-        owner._gtkSetMaterializationState(.materializedNative(connection: .connected), for: pending.reservedGroupID)
+        owner._gtkApplyNativeLayout(next)
+        guard !isTerminal else { return }
+        reconcileCurrentDesiredLayout()
+        guard !isTerminal else { return }
+        resolveEmptyWindowContent(for: pending.presentation)
+        owner._gtkSetMaterializationState(.materializedNative(connection: .connected), for: pending.reservedWindowId)
+        guard !isTerminal else { return }
         pending.presentation.window.present()
     }
 
     private func abortTearout(token: UUID, converge: Bool) {
         guard let pending = pendingTearouts[token] else { return }
-        pageGenerations[pending.tabID] = max(pageGenerations[pending.tabID, default: 0], pending.pageGeneration) &+ 1
+        pageGenerations[pending.tabId] = max(pageGenerations[pending.tabId, default: 0], pending.pageGeneration) &+ 1
         pending.idle?.cancel()
         pending.idle = nil
         // Keep the provisional map live during convergence so the exact page can be
         // located and returned to its current committed group before destination teardown.
         if converge, let owner { reconcile(snapshot: owner._gtkRuntimeSnapshot) }
-        if let tab = owner?._gtkRegisteredTab(for: pending.tabID) as? _GTKWindowTab,
-           let typedID = pending.tabID.base as? ID {
+        if let tab = owner?._gtkRegisteredTab(for: pending.tabId) as? _GTKWindowTab,
+           let typedId = pending.tabId.base as? Id {
             let index = pending.presentation.notebook.index(of: tab.pageHost)
             if index >= 0 {
-                if converge, owner?.topologyState.wrappedValue.group(containing: typedID) != nil,
+                if converge, owner?.layoutState.wrappedValue.window(containing: typedId) != nil,
                    let owner {
                     reconcile(snapshot: owner._gtkRuntimeSnapshot)
                 } else {
@@ -790,7 +957,7 @@ final class _GTKWindowTabGroupRuntime<ID: Hashable> {
             pending.presentation.notebook.removePage(at: 0)
         }
         pendingTearouts.removeValue(forKey: token)
-        if pendingTearoutByTabID[pending.tabID] == token { pendingTearoutByTabID.removeValue(forKey: pending.tabID) }
+        if pendingTearoutByTabId[pending.tabId] == token { pendingTearoutByTabId.removeValue(forKey: pending.tabId) }
         pending.presentation.disconnect()
         pending.presentation.window.setChild(nil)
         pending.presentation.window.destroy()
@@ -801,20 +968,20 @@ final class _GTKWindowTabGroupRuntime<ID: Hashable> {
         _ = applicationRuntime.scheduleNativeIdle { [weak self] in self?.abortTearout(token: token, converge: true) }
     }
 
-    private func requestNativeWindowClose(groupID: UUID) -> Bool {
+    private func requestNativeWindowClose(windowId: UUID) -> Bool {
         guard !isTerminal, let owner,
-              let closeToken = owner._gtkPrepareGroupClose(groupID) else { return true }
-        let idleID = UUID()
+              let closeToken = owner._gtkPrepareWindowClose(windowId) else { return true }
+        let idleId = UUID()
         guard let idle = applicationRuntime.scheduleNativeIdle({ [weak self] in
             guard let self else { return }
-            self.pendingCloseIdles.removeValue(forKey: idleID)
+            self.pendingCloseIdles.removeValue(forKey: idleId)
             guard !self.isTerminal else { return }
-            _ = self.owner?._gtkCommitPreparedGroupClose(closeToken)
+            _ = self.owner?._gtkCommitPreparedWindowClose(closeToken)
         }) else {
-            owner._gtkCancelPreparedGroupClose(closeToken)
+            owner._gtkCancelPreparedWindowClose(closeToken)
             return true
         }
-        pendingCloseIdles[idleID] = idle
+        pendingCloseIdles[idleId] = idle
         return true
     }
 }

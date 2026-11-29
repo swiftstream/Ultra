@@ -17,20 +17,20 @@ Active governance-tracked work items.
 - Non-scope: `Sources/Kit/**`, `Tests/**`, public API, source behavior, push
 - Guardrails: preserve the current native AppKit width/reuse/automatic-height graph; no speculative dual-root, forced-layout, responsive-scrolling, cache, or row-height-engine changes
 
-### MACOS-TABS-001 — Native window tabs with declarative topology
+### MACOS-TABS-001 — Native window tabs with declarative layout
 
 - Status: IMPLEMENTED — source, focused tests, and architecture synchronization
   complete; native rendered-app acceptance belongs to the consuming Vortegy
   task
-- Scope: `MacOS+WindowTabTopology.swift`,
+- Scope: `WindowTabLayout.swift`,
   `MacOS+WindowTabRuntime.swift`, `MacOS+WindowTab.swift`,
   `MacOS+WindowTabForEach.swift`, `MacOS+WindowTabGroup.swift`,
   `MacOS+OpenPanel.swift`, `MacOS+Alert.swift`, `Window.swift`, `MacApp.swift`,
   and focused tests/docs
 - Contract: `architecture/MACOS_WINDOW_TABS.md` (`WT-001`–`WT-007`)
 - Guardrails: use native `NSWindowTabGroup` behavior, keep tab content lazy,
-  preserve source/topology state invariants, keep `ConfigureHandler` one-shot
-  and same-ID metadata changes in the explicit `UpdateHandler`, forward all
+  preserve source/layout state invariants, keep `ConfigureHandler` one-shot
+  and same-Id metadata changes in the explicit `UpdateHandler`, forward all
   non-owned window-delegate selectors, expose concrete autocomplete overloads
   with per-overload DocC, and do not touch `.artifacts` or the Xcode project
 
@@ -132,18 +132,52 @@ Active governance-tracked work items.
 ### APPLE-WINDOWTABGROUP-MULTISCENE-001 — Universal Apple App root + WindowTabGroup multi-scene
 
 - Status: COMPLETE / FINAL EXTERNAL SOL CLEAN / PRIMARY COMMITTED — common/macOS topology promotion is committed as `6c84491630b1e8a7c49f36c3810f1bbde6c42c22` (`🧩 Share Apple window tab topology`), followed by the iOS/iPadOS universal App + multi-scene implementation as `f9dd7bf6ced39dd6db3d81f9831ec546967a3184` (`🪟 Add Apple multi-scene window tabs`). Final independent GPT-5.6 Sol implementation/evidence audit is CLEAN with 0 findings; report SHA-256 `4a39b7d7cfc20469566f45b27d1f8eab82a595d58eb9e18bdb7d46a8a96fdcb9`.
-- Accepted common semantics: one logical `WindowTabTopology` authority with stable Group.id/tab identities; portable select/move/detach/merge/close operations; common typed materialization state/events/retry; singleton detach remains historical no-op; same logical `@main final class ...: App` source compiles for macOS and iOS without consumer platform conditionals.
+- Historical Apple milestone semantics are preserved under the current common
+  `WindowTabLayout` authority: stable logical window/tab identities; portable
+  select/move/detach/merge/close operations; common typed materialization
+  state/events/retry; singleton detach remains historical no-op; the same
+  logical `@main final class ...: App` source compiles for macOS and iOS
+  without consumer platform conditionals.
 - macOS preservation: real `NSWindow` / `NSWindowTabGroup` remain native authority; reorder/detach/reattach/cross-group move and controller identity are preserved; portable `onCloseRequest` is additive and does not bypass existing `onLastTabClose`; macOS materialization reports honest `materializedNative` state with no fake scene identifier.
-- iOS/iPadOS semantics: one logical topology Group maps to one `UISceneSession` / `UIWindowScene`; activation is pending-before-request and fenced; deterministic initial bootstrap is one-shot; restoration carries Group.id; disconnect is non-destructive; reconnect preserves identity; permanent discard removes exactly that presentation group/source ownership; orphan/late callbacks cannot resurrect removed topology; explicit retry is bounded; iOS 12 retains one-window fallback and marks extra groups unsupported.
+- iOS/iPadOS semantics: one logical layout Window maps to one
+  `UISceneSession` / `UIWindowScene`; activation is pending-before-request
+  and fenced; deterministic initial bootstrap is one-shot; restoration carries
+  windowId; disconnect is non-destructive; reconnect preserves identity;
+  permanent discard removes exactly that presentation window/source ownership;
+  orphan/late callbacks cannot resurrect removed layout; explicit retry is
+  bounded; iOS 12 retains one-window fallback and marks extra windows
+  unsupported.
 - Qualification: macOS Swift 6.3.3/6.4 focused suites 19/0 each; iOS scene suite 6/0; iOS 12 compile PASS; byte-identical `SharedProbe.swift` compiles on macOS+iOS; real iPad evidence proves two distinct sessions, same-session restoration after relaunch, and settled permanent discard. GP-F01/F02/F03 corrections are independently CLOSED.
-- Backend parity next: GTK `GtkNotebook` WindowTabGroup is now complete; Qt tabs/tear-out is the next planned parity slice. Detailed Qt/WinUI deferred parity contracts remain in `.agent/TODO.md`; WinUI first requires its production App/Window zero/one/N shell. Push/tag/publication remain separate explicit maintainer gates.
+- Backend parity status: FINAL CLEAN. The NEW SEPARATE GTK R01/F08 closure
+  re-audit closed the last remaining blocker; R02/F03 and R03 remain closed,
+  F01/F02/F04/F05/F06/F07 plus source-vs-layout authority remain preserved,
+  and no additional implementation/recovery/validation loop is required. Final
+  GTK evidence includes two focused terminal regressions, 34/34 native
+  integration tests, and one full UltraGTK suite at 389 tests / 2 unchanged
+  reserved skips / 0 failures on real Wayland with explicit Swift 6.3.3. The
+  common milestone now waits only on the explicit Git staging/commit gate. Qt
+  WindowTabGroup planning/implementation remains HOLD until the common milestone
+  is actually committed. Detailed Qt/WinUI deferred parity contracts remain in
+  `.agent/TODO.md`; WinUI first requires its production App/Window zero/one/N
+  shell. Push/tag/publication remain separate explicit maintainer gates.
 
-### GTK-WINDOWTABGROUP-001 — GTK WindowTabGroup native topology
+### GTK-WINDOWTABGROUP-001 — GTK WindowTabGroup native tabs
 
 - Status: COMPLETE / G1+G2+G3 ACCEPTED / PRIMARY LANDED — `UltraGTK@3.0.0-alpha.17` publishes the accepted native `GtkNotebook` substrate and canonical Ultra pins it in `81abee5555fa80f61ff37fbf84fcc8bb09573471`.
-- Semantics: the shared authoritative `WindowTabTopology` remains the desired-state authority; each GTK presentation group is one native top-level window + notebook; native reorder, compatible cross-window move, tear-out, selection, close/rejoin and lifecycle reconcile back to the common topology without a shadow GTK state model.
+- Historical accepted G3 semantics were proven against the then-current common
+  topology vocabulary. The active portable API is now `WindowTabLayout`; GTK
+  preserves the same accepted native identity,
+  reorder, compatible cross-window move, tear-out, selection, close/rejoin and
+  lifecycle behavior while reconciling to the new logical-window vocabulary,
+  without a shadow GTK desired-state model.
 - Qualification: deterministic GTK suite 375 executed / 2 established skips / 0 failures; focused native 23/23; G3 physical evidence 15/15 phases and 282/282 checks. P04/F1 successor-selection correction and P05 oracle correction are accepted; final independent G3 evidence audit is CLEAN.
-- Boundaries: no broad GTK control-parity claim, no replay of accepted physical evidence, and direct Ubuntu-to-GitHub access is not a product requirement. Next parity slice is Qt WindowTabGroup / native tabs and tear-out.
+- Boundaries: no broad GTK control-parity claim, no replay of accepted physical
+  evidence, and direct Ubuntu-to-GitHub access is not a product requirement.
+  Canonical Ultra-side GTK substrate source is landed at
+  `ba57174c4bb9cd2f048018b81d95f54b97cb8a3b`. The current uncommitted common
+  API correction adds source-authoritative layout, root-local dynamic-tab
+  ownership, empty-to-notebook tear-out connection repair, and exact dynamic
+  AppBuilder root teardown without reopening accepted GTK substrate evidence.
 
 ### TUI-G3-DOGFOOD-T2 — Canonical TUI layout runtime
 

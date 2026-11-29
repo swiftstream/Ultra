@@ -5,9 +5,9 @@ import AppKit
 
 /// A lazy native window that participates in a `WindowTabGroup`.
 @MainActor
-public final class WindowTab<ID: Hashable>: Window, AnyWindowTab, WindowTabBuilderContent {
-    /// Stable identity used by topology and source-array reconciliation.
-    public let id: ID
+public final class WindowTab<Id: Hashable>: Window, AnyWindowTab, WindowTabBuilderContent {
+    /// Stable identity used by layout and source-array reconciliation.
+    public let id: Id
 
     private var contentFactory: (() -> NSViewController)?
     /// Whether this tab's lazy content controller has been created.
@@ -15,10 +15,10 @@ public final class WindowTab<ID: Hashable>: Window, AnyWindowTab, WindowTabBuild
     /// Whether AppKit close actions may close this tab.
     private(set) public var closeAllowed = true
 
-    /// Creates a native window tab without constructing its content controller.
-    public init(id: ID, content: (() -> NSViewController)? = nil) {
+    /// Creates a native window tab without constructing its content.
+    public init(id: Id) {
         self.id = id
-        self.contentFactory = content
+        self.contentFactory = nil
         super.init()
         // WindowTab keeps the NSWindow object in the declarative runtime after
         // AppKit closes its native presentation. AppKit must not release the
@@ -27,13 +27,46 @@ public final class WindowTab<ID: Hashable>: Window, AnyWindowTab, WindowTabBuild
         window.tabbingMode = .preferred
     }
 
-    /// The type-erased stable identity used by a containing group.
-    public var anyID: AnyHashable { AnyHashable(id) }
+    /// Creates a tab with lazy portable Ultra content.
+    public convenience init(
+        id: Id,
+        @BodyBuilder content: @escaping BodyBuilder.SingleView
+    ) {
+        self.init(id: id)
+        _ = self.content(content)
+    }
 
-    /// Installs or replaces the lazy content factory before first materialization.
-    /// Once materialized, repeated calls preserve the existing controller and UI state.
+    /// Creates a tab with an AppKit-native controller factory.
+    ///
+    /// This overload is backend-specific. Prefer the BodyBuilder initializer
+    /// for source that must compile unchanged on every Ultra backend.
+    public convenience init(
+        id: Id,
+        nativeContent: @escaping () -> NSViewController
+    ) {
+        self.init(id: id)
+        _ = self.nativeContent(nativeContent)
+    }
+
+    /// The type-erased stable identity used by a containing group.
+    public var anyId: AnyHashable { AnyHashable(id) }
+
+    /// Installs or replaces portable lazy Ultra content before first materialization.
     @discardableResult
-    public func content(_ factory: @escaping () -> NSViewController) -> Self {
+    public func content(@BodyBuilder _ factory: @escaping BodyBuilder.SingleView) -> Self {
+        nativeContent {
+            ViewController {
+                factory()
+            }
+        }
+    }
+
+    /// Installs or replaces an AppKit-native controller factory before first materialization.
+    ///
+    /// This is a backend-specific escape hatch. Portable application code should
+    /// use `content { ... }`.
+    @discardableResult
+    public func nativeContent(_ factory: @escaping () -> NSViewController) -> Self {
         if !isMaterialized {
             contentFactory = factory
         }

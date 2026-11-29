@@ -4,7 +4,7 @@ Non-negotiable operational and engineering rules for Ultra agent work.
 
 1. Architecture is frozen by default. Contract-changing architecture work requires explicit maintainer approval.
 2. Use the `PLAN -> IMPLEMENT -> AUDIT` development cycle; commit and push are separate explicit Git gates.
-3. Preserve fluent `Self` chain semantics.
+3. Preserve fluent `Self` chain semantics. Every Ultra-owned fluent/configuration method declared as `func ... -> Self` MUST carry `@discardableResult` at every Ultra-owned declaration layer where that signature appears, including protocol requirements, underscored/internal companion protocols, protocol extensions/default implementations, and concrete/conforming implementations.
 4. Keep state/listener mutations explicit and auditable.
 5. Keep extension behavior domain-scoped and composable.
 6. Do not introduce hidden runtime lifecycle side effects.

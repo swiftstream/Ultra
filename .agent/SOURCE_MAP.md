@@ -169,28 +169,28 @@ Manager is the maintained package-distribution path.
   bridge follows dynamic `UColor` theme updates under `App`, safely falling
   back to the light value outside that host, and is not a stable AppKit
   hierarchy contract. [PA1][PA3][FC1][FC6][FC11][FC12][ST8]
-- `MacOS+WindowTabTopology.swift` — common Apple logical group/tab topology,
-  portable close/move/detach/merge vocabulary, and typed materialization/event/retry
-  contracts shared by macOS and iOS. `Group.id` is Ultra logical identity, not native
-  window/scene identity. Contract remains compatible with
-  `architecture/MACOS_WINDOW_TABS.md`. [PA1][FC1][FC11][WT-001][WT-003]
+- `WindowTabLayout.swift` — common cross-backend logical window/tab layout,
+  portable close/move/detach/merge vocabulary, empty-window semantics, and typed
+  materialization/event/retry contracts shared by Apple and GTK and owned for future
+  Qt/WinUI lowering. `Window.id` is Ultra logical identity, not native window/scene
+  identity. [PA1][FC1][FC11][WT-001][WT-003][WG2][WG8]
 - `MacOS+WindowTabRuntime.swift` — type-erased tab runtime protocols and
   result-builder support. [PA1][FC1][FC2][WT-001][WT-004]
 - `MacOS+WindowTab.swift` — lazy `WindowTab` native window wrapper and the
   complete `NSWindowTab` metadata surface with concrete state overloads.
   [PA1][FC1][FC11][FC12][ST8][WT-002][WT-006]
-- `MacOS+WindowTabForEach.swift` — identity-preserving source-array
-  reconciliation, explicit move reporting, and configure/update lifecycle.
-  [PA1][FC1][FC5][FC11][FC12][ST8][RT5][MU2][WT-004]
-- `MacOS+WindowTabGroup.swift` — AppKit-authoritative native group activation,
-  detach/reattach/reorder, common group-aware select/move/detach/merge/close API,
-  typed native materialization projection/retry, additive portable close policy plus
-  preserved `onLastTabClose`, delegate forwarding, native group access, and overview
-  controls. [PA1][FC1][FC2][FC5][FC11][FC12][ST8][WT-001][WT-005][WT-006]
+- `MacOS+WindowTabForEach.swift` — backend-internal identity-preserving dynamic-tab
+  collection lowering used by the public builder-context `ForEach` API, with explicit
+  move reporting and configure/update lifecycle. [PA1][FC1][FC5][FC11][FC12][ST8][RT5][MU2][WT-004][WG4]
+- `MacOS+WindowTabGroup.swift` — AppKit-authoritative native tabbed-window activation,
+  empty logical-window presentation, detach/reattach/reorder, common window-aware
+  select/move/detach/merge/close API, typed native materialization projection/retry,
+  additive portable close policy plus preserved `onLastTabClose`, delegate forwarding,
+  native group access, and overview controls. [PA1][FC1][FC2][FC5][FC11][FC12][ST8][WT-001][WT-005][WT-006]
 - `BaseApp/BaseApp+WindowTabScenes.swift` — iOS/iPadOS WindowTabGroup scene-routing
-  state machine: logical Group.id/session mapping, activation fencing, bootstrap,
+  state machine: logical windowId/session mapping, activation fencing, bootstrap,
   restoration, disconnect/reconnect, orphan handling, permanent discard, and bounded
-  retry while keeping topology as desired-state authority.
+  retry while keeping WindowTabLayout as desired-state authority.
 - `iOS+App.swift` — iOS/tvOS `App` compatibility facade over `BaseApp`, enabling the
   same logical `@main ...: App` declaration used on macOS without a synthetic shared
   native application superclass.
@@ -198,10 +198,12 @@ Manager is the maintained package-distribution path.
   controller materialization, portable title/close metadata, and source compatibility
   with the common WindowTab vocabulary.
 - `iOS+WindowTabGroup.swift` — UIKit WindowTabGroup runtime and common operations;
-  maps one logical topology group to one scene presentation group, exposes typed
-  materialization/retry state, and reconciles source/topology/native lifecycle.
+  maps one logical `WindowTabLayout.Window` to one scene presentation,
+  exposes typed materialization/retry state, preserves the historical
+  `Ultra.WindowTabGroup.groupID` restoration wire key while accepting the
+  transitional `windowId` key, and reconciles source/layout/native lifecycle.
 - `iOS+WindowTabHost.swift` — Ultra-owned UIKit tab-host controller for one logical
-  group/scene; native UIKit hierarchy remains presentation authority.
+  window/scene; native UIKit hierarchy remains presentation authority.
 - `MacOS+OpenPanel.swift` — declarative `NSOpenPanel` wrapper with concrete
   and state-bound configuration plus modal URL results. [PA1][FC11][FC12][ST8][WT-007]
 - `MacOS+Alert.swift` — declarative `NSAlert` wrapper with concrete and
@@ -211,6 +213,12 @@ Manager is the maintained package-distribution path.
   cycle-free helper ownership. [RT7][PA1][PA3]
 - `LinuxApp.swift` — public Linux application façade owned by the M2 GTK slice.
 - `LinuxWindow.swift` — public Linux window façade owned by the M2 GTK slice.
+- `Linux+WindowTabGroup.swift` — GTK WindowTabGroup root, root-local dynamic-tab
+  ownership, source-authoritative layout normalization, close/source reconciliation,
+  and runtime binding for logical `WindowTabLayout.Window` presentation.
+- `Linux+WindowTabGroupRuntime.swift` — GTKWindow + GtkNotebook/empty-window
+  presentation reconciliation, native selection/reorder/move/tear-out, provisional
+  tear-out commit/abort, private notebook transfer-domain grouping, and lifecycle.
 
 ### Sources/Kit/Views/Universal/**
 
@@ -392,19 +400,30 @@ generator artifacts remain historical evidence and must not be rewritten.
 - `MacOSWindowDeclarativeTests.swift` — verifies toolbar creation, fluent
   identity, preservation of native `toolbar(nil)` clearing semantics, and
   owner-scoped titlebar background bindings. [PA1][PA3][FC1][FC6][FC11][FC12][ST8]
-- `MacOSWindowTabsDeclarativeTests.swift` — verifies native-tab topology
+- `MacOSWindowTabsDeclarativeTests.swift` — verifies native-tab layout
   invariants, lazy materialization, live tab state bindings, identity-preserving
   source replacement/moves, delegate forwarding, native group/overview access,
   programmatic close-policy chaining, native identity across detach/move/merge,
   and common native materialization projection/retry. [WT-001][WT-006][ST8]
-- `AppleWindowTabTopologyTests.swift` — common Apple topology/source-identity
-  compatibility coverage for group-aware operations, singleton/duplicate-ID detach
-  no-ops, stable WindowTabForEach identity, and portable title/lazy content behavior.
+- `AppleWindowTabLayoutTests.swift` — common Apple layout/source-identity compatibility
+  coverage for window-aware operations, empty logical windows, singleton/duplicate-Id
+  detach no-ops, stable dynamic-tab identity, and portable title/lazy content behavior.
 - `iOSWindowTabSceneTests.swift` — focused typed iOS scene materialization lifecycle,
   retry/failure/unsupported, restoration/bootstrap/orphan, disconnect/reconnect, and
   permanent-discard reconciliation coverage.
 - `UniversalAppRootCompileTests.swift` — compile/source-shape guard for the universal
-  Apple `App` root and portable WindowTabGroup vocabulary.
+  Apple `App` root, ordinary builder-context `ForEach`, application-owned
+  `UState<WindowTabLayout<...>>`, `emptyWindow`, and portable WindowTabGroup vocabulary.
+- `MacOSWindowTabNativeIsolationTests.swift` — AppKit regressions for
+  root-private tabbing identifiers, fail-closed cross-root native membership,
+  duplicate tab Id values across independent roots, and stable logical-window
+  identity when native tear-out coexists with a retained empty logical window.
+- `GTKWindowTabLayoutTests.swift` — GTK/common logical-layout, dynamic-tab
+  ownership, source identity, and root-local duplicate-Id contract coverage.
+- `GTKWindowTabNativeIntegrationTests.swift` — real GTK runtime coverage for
+  empty-window presentation, native selection/reorder/move/tear-out/close,
+  root isolation, direct-layout/source authority, and flat/nested dynamic
+  AppBuilder root lifecycle.
 - `MacOSViewControllerWindowNotificationTests.swift` — verifies notification
   filtering by the attached window, pre-attachment registration, payload
   delivery, and additive callback registration. [PA1][PA3][FC5][MU3]

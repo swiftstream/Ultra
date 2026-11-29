@@ -28,41 +28,59 @@ private final class _WindowTabReconciliationRelay: @unchecked Sendable {
     }
 }
 
-/// A native AppKit group with declarative topology and lazy tab content.
 @MainActor
-public final class WindowTabGroup<ID: Hashable>: AppBuilderContent, AnyWindowTabGroup, WindowTabGroupRuntime {
+private protocol _WindowTabForeignMembershipRuntime: AnyObject {
+    func requestLayoutRestoreAfterForeignMembership()
+}
+
+/// A native AppKit group with declarative layout and lazy tab content.
+@MainActor
+public final class WindowTabGroup<Id: Hashable>: AppBuilderContent, AnyWindowTabGroup, WindowTabGroupRuntime {
     /// The app-builder item that activates this native tab group.
     public var appBuilderContent: AppBuilderItem { .windowTabGroups([self]) }
-    /// Two-way logical topology state for ordering, groups, and selection.
-    public let topologyState: UState<WindowTabTopology<ID>>
+    /// Two-way logical layout state for ordering, windows, and selection.
+    public let layoutState: UState<WindowTabLayout<Id>>
 
+    private let rootTabbingIdentifier = "com.swiftstream.Ultra.WindowTabGroup.\(UUID().uuidString)"
     private let stateBindingHolder = TempStatesHolder()
     private var collections: [AnyWindowTabCollection] = []
     private var tabs: [AnyHashable: AnyWindowTab] = [:]
     private var tabRegistrationOrder: [AnyHashable] = []
+    private var tabOwnership = _WindowTabOwnershipRegistry()
     private var groupObservers: [NSKeyValueObservation] = []
     private var windowObservers: [_WindowTabNotificationToken] = []
     private var windowConfigurations: [(Window) -> Window] = []
     private var windowProxies: [ObjectIdentifier: WindowProxy] = [:]
     private var delegateProxies: [ObjectIdentifier: _WindowTabDelegateProxy] = [:]
+    private var emptyPresentations: [UUID: NSWindow] = [:]
+    private var emptyWindowContent: ((UUID) -> BodyBuilder.Result)?
+    private var pendingEmptyWindowFrames: [UUID: NSRect] = [:]
     private struct PendingClosedTab {
         let tab: AnyWindowTab
         let windowProxy: WindowProxy?
         let delegateProxy: _WindowTabDelegateProxy?
     }
+    private struct PendingClosedPresentation {
+        let window: NSWindow
+        let windowProxy: WindowProxy?
+        let delegateProxy: _WindowTabDelegateProxy?
+    }
     private var pendingClosedTabs: [AnyHashable: PendingClosedTab] = [:]
+    private var pendingClosedPresentations: [UUID: PendingClosedPresentation] = [:]
     private var programmaticCloseAuthorizations: Set<ObjectIdentifier> = []
     private var materializationStates: [UUID: WindowTabMaterializationState] = [:]
     private var materializationEventHandler: ((WindowTabGroupEvent) -> Void)?
-    private var nativePresentationGroupIDs: [UUID: ObjectIdentifier] = [:]
+    private var nativePresentationWindowIds: [UUID: ObjectIdentifier] = [:]
     private lazy var reconciliationRelay = _WindowTabReconciliationRelay(owner: self)
-    private var isApplyingTopology = false
+    private var isApplyingLayout = false
+    private var isRepairingMixedNativeGroups = false
+    private var needsLayoutRestoreAfterForeignMembership = false
     private var activationCompleted = false
     private var pendingNativeReconciliation = false
     private var onNewTabHandler: ((UUID?) -> Void)?
-    private var onCloseRequestHandler: ((ID, UUID) -> WindowTabCloseDecision)?
+    private var onCloseRequestHandler: ((Id, UUID) -> WindowTabCloseDecision)?
     private var onLastTabCloseHandler:
-        ((ID, UUID, NSWindow) -> WindowTabCloseDecision)?
+        ((Id, UUID, NSWindow) -> WindowTabCloseDecision)?
     private var requestedTabOverviewVisibility: Bool?
 
     deinit {
@@ -70,41 +88,100 @@ public final class WindowTabGroup<ID: Hashable>: AppBuilderContent, AnyWindowTab
         windowObservers.forEach { NotificationCenter.default.removeObserver($0.value) }
     }
 
-    /// Creates a group with an internally retained topology state.
-    public init(
-        _ topology: WindowTabTopology<ID>,
-        @WindowTabBuilder content: @escaping WindowTabBuilder.Block
+    private init(
+        _ layout: UState<WindowTabLayout<Id>>,
+        content: @escaping WindowTabBuilder.Block,
+        emptyWindowContent: ((UUID) -> BodyBuilder.Result)?
     ) {
-        topologyState = UState(wrappedValue: topology)
+        layoutState = layout
+        self.emptyWindowContent = emptyWindowContent
         process(content().windowTabBuilderItem)
-        installTopologyListener()
+        installLayoutListener()
     }
 
-    /// Creates a group bound to the supplied two-way topology state.
-    public init(
-        _ topology: UState<WindowTabTopology<ID>>,
+    /// Creates a group with an internally retained layout state.
+    public convenience init(
+        _ layout: WindowTabLayout<Id>,
         @WindowTabBuilder content: @escaping WindowTabBuilder.Block
     ) {
-        topologyState = topology
-        process(content().windowTabBuilderItem)
-        installTopologyListener()
+        self.init(UState(wrappedValue: layout), content: content, emptyWindowContent: nil)
+    }
+
+    /// Creates a group bound to the supplied two-way layout state.
+    public convenience init(
+        _ layout: UState<WindowTabLayout<Id>>,
+        @WindowTabBuilder content: @escaping WindowTabBuilder.Block
+    ) {
+        self.init(layout, content: content, emptyWindowContent: nil)
+    }
+
+    /// Creates a group with BodyBuilder content for every empty logical window.
+    public convenience init(
+        _ layout: WindowTabLayout<Id>,
+        @WindowTabBuilder content: @escaping WindowTabBuilder.Block,
+        @BodyBuilder emptyWindow: @escaping (UUID) -> BodyBuilder.Result
+    ) {
+        self.init(
+            UState(wrappedValue: layout),
+            content: content,
+            emptyWindowContent: emptyWindow
+        )
+    }
+
+    /// Creates a bound group with BodyBuilder content for every empty logical window.
+    public convenience init(
+        _ layout: UState<WindowTabLayout<Id>>,
+        @WindowTabBuilder content: @escaping WindowTabBuilder.Block,
+        @BodyBuilder emptyWindow: @escaping (UUID) -> BodyBuilder.Result
+    ) {
+        self.init(layout, content: content, emptyWindowContent: emptyWindow)
     }
 
     /// Installs the group into Ultra `AppBuilder` and materializes its native windows.
     public func activate() {
         guard !activationCompleted else { return }
         activationCompleted = true
-        normalizeTopologyToRegisteredTabs()
-        applyTopologyToNative(topologyState.wrappedValue, presentSelection: true)
+        normalizeLayoutToRegisteredTabs()
+        guard activationCompleted else { return }
+        applyLayoutToNative(layoutState.wrappedValue, presentSelection: true)
+        guard activationCompleted else { return }
         observeNativeGroups()
     }
 
-    /// Returns the AppKit presentation state for a logical group.
-    public func materializationState(for groupID: UUID) -> WindowTabMaterializationState? {
-        guard topologyState.wrappedValue.groups.contains(where: { $0.id == groupID }) else {
+    func _deactivateMacAppBuilderRoot() {
+        guard activationCompleted else { return }
+        activationCompleted = false
+        groupObservers.forEach { $0.invalidate() }
+        groupObservers.removeAll(keepingCapacity: false)
+        windowObservers.forEach { NotificationCenter.default.removeObserver($0.value) }
+        windowObservers.removeAll(keepingCapacity: false)
+        collections.forEach { ($0 as? _WindowTabCollectionTeardown)?._teardownWindowTabCollection() }
+        stateBindingHolder.invalidateStates()
+
+        for (id, tab) in tabs {
+            let ownership = detachWindowOwnership(from: tab.window, restoreDelegate: false)
+            retainPendingClose(id, tab: tab, ownership: ownership)
+            tab.window.close()
+        }
+        for windowId in Array(emptyPresentations.keys) {
+            retireEmptyPresentation(for: windowId, transferringFrameTo: nil)
+        }
+
+        materializationStates.removeAll(keepingCapacity: false)
+        nativePresentationWindowIds.removeAll(keepingCapacity: false)
+        tabs.removeAll(keepingCapacity: false)
+        tabRegistrationOrder.removeAll(keepingCapacity: false)
+        tabOwnership.removeAll()
+        collections.removeAll(keepingCapacity: false)
+        pendingNativeReconciliation = false
+    }
+
+    /// Returns the AppKit presentation state for a logical window.
+    public func materializationState(for windowId: UUID) -> WindowTabMaterializationState? {
+        guard layoutState.wrappedValue.windows.contains(where: { $0.id == windowId }) else {
             return nil
         }
-        return materializationStates[groupID] ?? .unrequested
+        return materializationStates[windowId] ?? .unrequested
     }
 
     /// Observes typed presentation lifecycle changes without exposing AppKit types.
@@ -118,8 +195,8 @@ public final class WindowTabGroup<ID: Hashable>: AppBuilderContent, AnyWindowTab
 
     /// Synchronously activates or reconciles a valid, unmaterialized group.
     @discardableResult
-    public func retryMaterialization(for groupID: UUID) -> WindowTabRetryOutcome {
-        guard let state = materializationState(for: groupID) else { return .groupNotFound }
+    public func retryMaterialization(for windowId: UUID) -> WindowTabRetryOutcome {
+        guard let state = materializationState(for: windowId) else { return .windowNotFound }
         switch state {
         case .pending:
             return .alreadyPending
@@ -127,7 +204,7 @@ public final class WindowTabGroup<ID: Hashable>: AppBuilderContent, AnyWindowTab
             return .alreadyMaterialized
         case .unrequested, .failed, .unsupported:
             if activationCompleted {
-                applyTopologyToNative(topologyState.wrappedValue, presentSelection: true)
+                applyLayoutToNative(layoutState.wrappedValue, presentSelection: true)
             } else {
                 activate()
             }
@@ -139,29 +216,30 @@ public final class WindowTabGroup<ID: Hashable>: AppBuilderContent, AnyWindowTab
     ///
     /// The closure is applied immediately to existing windows and to every
     /// subsequently registered window. State-backed modifiers remain live for
-    /// the lifetime of the tab group, including after a tab changes groups.
+    /// the lifetime of the tab group, including after a tab changes windows.
     @discardableResult
     public func configureEachWindow(_ configure: @escaping (Window) -> Window) -> Self {
         windowConfigurations.append(configure)
         tabs.values.forEach { applyWindowConfiguration(to: $0) }
+        emptyPresentations.values.forEach { applyWindowConfiguration(to: $0) }
         return self
     }
 
     /// Handles the native tab-bar plus button and `newWindowForTab(_:)` responder action.
     @discardableResult
-    public func onNewTab(_ handler: @escaping (_ groupID: UUID?) -> Void) -> Self {
+    public func onNewTab(_ handler: @escaping (_ windowId: UUID?) -> Void) -> Self {
         onNewTabHandler = handler
         return self
     }
 
     /// Applies portable close policy before AppKit's native close operation.
     ///
-    /// The handler receives only stable tab and logical group identities.
+    /// The handler receives only stable tab and logical window identities.
     /// Keep `onLastTabClose(_:)` for macOS-specific decisions that need the
     /// native `NSWindow`.
     @discardableResult
     public func onCloseRequest(
-        _ handler: @escaping (_ tabID: ID, _ groupID: UUID) -> WindowTabCloseDecision
+        _ handler: @escaping (_ tabId: Id, _ windowId: UUID) -> WindowTabCloseDecision
     ) -> Self {
         onCloseRequestHandler = handler
         return self
@@ -179,8 +257,8 @@ public final class WindowTabGroup<ID: Hashable>: AppBuilderContent, AnyWindowTab
     @discardableResult
     public func onLastTabClose(
         _ handler: @escaping (
-            _ tabID: ID,
-            _ groupID: UUID,
+            _ tabId: Id,
+            _ windowId: UUID,
             _ window: NSWindow
         ) -> WindowTabCloseDecision
     ) -> Self {
@@ -188,38 +266,38 @@ public final class WindowTabGroup<ID: Hashable>: AppBuilderContent, AnyWindowTab
         return self
     }
 
-    /// Selects a registered tab and updates the bound topology.
+    /// Selects a registered tab and updates the bound layout.
     @discardableResult
-    public func selectTab(_ id: ID) -> Self {
-        topologyState.wrappedValue = topologyState.wrappedValue.selecting(id)
+    public func selectTab(_ id: Id) -> Self {
+        layoutState.wrappedValue = layoutState.wrappedValue.selecting(id)
         return self
     }
 
-    /// Selects a tab only when it belongs to the supplied logical group.
+    /// Selects a tab only when it belongs to the supplied logical window.
     @discardableResult
-    public func selectTab(_ id: ID, in groupID: UUID) -> Self {
-        guard topologyState.wrappedValue.groups.contains(where: {
-            $0.id == groupID && $0.tabIDs.contains(id)
+    public func selectTab(_ id: Id, in windowId: UUID) -> Self {
+        guard layoutState.wrappedValue.windows.contains(where: {
+            $0.id == windowId && $0.tabIds.contains(id)
         }) else { return self }
         return selectTab(id)
     }
 
     /// Requests a tab close through its current close policy.
     @discardableResult
-    public func requestCloseTab(_ id: ID) -> Self {
-        let anyID = AnyHashable(id)
-        guard let tab = tabs[anyID] else { return self }
+    public func requestCloseTab(_ id: Id) -> Self {
+        let anyId = AnyHashable(id)
+        guard let tab = tabs[anyId] else { return self }
 
         guard tab.closeAllowed else {
             NSSound.beep()
             return self
         }
 
-        guard let groupID = topologyState.wrappedValue.group(containing: id)?.id else {
+        guard let windowId = layoutState.wrappedValue.window(containing: id)?.id else {
             tab.window.performClose(nil)
             return self
         }
-        if let decision = onCloseRequestHandler?(id, groupID) {
+        if let decision = onCloseRequestHandler?(id, windowId) {
             switch decision {
             case .handled:
                 return self
@@ -231,10 +309,10 @@ public final class WindowTabGroup<ID: Hashable>: AppBuilderContent, AnyWindowTab
             }
         }
 
-        let windowID = ObjectIdentifier(tab.window)
-        programmaticCloseAuthorizations.insert(windowID)
+        let nativeWindowId = ObjectIdentifier(tab.window)
+        programmaticCloseAuthorizations.insert(nativeWindowId)
         DispatchQueue.main.async { [weak self] in
-            self?.programmaticCloseAuthorizations.remove(windowID)
+            self?.programmaticCloseAuthorizations.remove(nativeWindowId)
         }
         tab.window.performClose(nil)
         return self
@@ -242,60 +320,60 @@ public final class WindowTabGroup<ID: Hashable>: AppBuilderContent, AnyWindowTab
 
     /// Requests a close only when the tab belongs to the supplied group.
     @discardableResult
-    public func requestCloseTab(_ id: ID, in groupID: UUID) -> Self {
-        guard topologyState.wrappedValue.groups.contains(where: {
-            $0.id == groupID && $0.tabIDs.contains(id)
+    public func requestCloseTab(_ id: Id, in windowId: UUID) -> Self {
+        guard layoutState.wrappedValue.windows.contains(where: {
+            $0.id == windowId && $0.tabIds.contains(id)
         }) else { return self }
         return requestCloseTab(id)
     }
 
-    /// Moves a tab to a target logical group and index.
+    /// Moves a tab to a target logical window and index.
     @discardableResult
-    public func moveTab(_ id: ID, to groupID: UUID, at index: Int) -> Self {
-        topologyState.wrappedValue = topologyState.wrappedValue.moving(id, to: groupID, at: index)
+    public func moveTab(_ id: Id, to windowId: UUID, at index: Int) -> Self {
+        layoutState.wrappedValue = layoutState.wrappedValue.moving(id, to: windowId, at: index)
         return self
     }
 
     /// Moves a tab only when it currently belongs to the supplied source group.
     @discardableResult
     public func moveTab(
-        _ id: ID,
-        from sourceGroupID: UUID,
-        to targetGroupID: UUID,
+        _ id: Id,
+        from sourceWindowId: UUID,
+        to targetWindowId: UUID,
         at index: Int
     ) -> Self {
-        guard topologyState.wrappedValue.groups.contains(where: {
-            $0.id == sourceGroupID && $0.tabIDs.contains(id)
+        guard layoutState.wrappedValue.windows.contains(where: {
+            $0.id == sourceWindowId && $0.tabIds.contains(id)
         }) else { return self }
-        return moveTab(id, to: targetGroupID, at: index)
+        return moveTab(id, to: targetWindowId, at: index)
     }
 
     /// Detaches a tab into a new logical native group.
     @discardableResult
-    public func detachTab(_ id: ID, into newGroupID: UUID = UUID()) -> Self {
-        topologyState.wrappedValue = topologyState.wrappedValue.detaching(id, newGroupID: newGroupID)
+    public func detachTab(_ id: Id, into newWindowId: UUID = UUID()) -> Self {
+        layoutState.wrappedValue = layoutState.wrappedValue.detaching(id, newWindowId: newWindowId)
         return self
     }
 
     /// Detaches a tab only when it belongs to the supplied source group.
     @discardableResult
     public func detachTab(
-        _ id: ID,
-        from sourceGroupID: UUID,
-        into newGroupID: UUID = UUID()
+        _ id: Id,
+        from sourceWindowId: UUID,
+        into newWindowId: UUID = UUID()
     ) -> Self {
-        guard topologyState.wrappedValue.groups.contains(where: {
-            $0.id == sourceGroupID && $0.tabIDs.contains(id)
+        guard layoutState.wrappedValue.windows.contains(where: {
+            $0.id == sourceWindowId && $0.tabIds.contains(id)
         }) else { return self }
-        return detachTab(id, into: newGroupID)
+        return detachTab(id, into: newWindowId)
     }
 
-    /// Merges one logical group into another and reattaches its native tabs.
+    /// Merges one logical window into another and reattaches its native tabs.
     @discardableResult
-    public func mergeGroup(_ groupID: UUID, into targetGroupID: UUID) -> Self {
-        topologyState.wrappedValue = topologyState.wrappedValue.merging(
-            group: groupID,
-            into: targetGroupID
+    public func mergeWindow(_ windowId: UUID, into targetWindowId: UUID) -> Self {
+        layoutState.wrappedValue = layoutState.wrappedValue.merging(
+            window: windowId,
+            into: targetWindowId
         )
         return self
     }
@@ -312,7 +390,7 @@ public final class WindowTabGroup<ID: Hashable>: AppBuilderContent, AnyWindowTab
     /// AppKit hides the native bar automatically when a group contains one
     /// window. This idempotent counterpart to `toggleTabBar()` keeps the
     /// discoverable tab affordance (including the plus button) available for
-    /// singleton groups and detached project windows.
+    /// singleton windows and detached project windows.
     @discardableResult
     public func showTabBar() -> Self {
         if let window = activeWindow {
@@ -350,19 +428,22 @@ public final class WindowTabGroup<ID: Hashable>: AppBuilderContent, AnyWindowTab
         return self
     }
 
-    /// The native window currently selected in the active logical group.
+    /// The native window currently selected in the active logical window.
     public var activeWindow: NSWindow? {
-        guard let activeID = topologyState.wrappedValue.activeGroupID,
-              let group = topologyState.wrappedValue.groups.first(where: { $0.id == activeID }) else {
+        guard let activeId = layoutState.wrappedValue.activeWindowId,
+              let window = layoutState.wrappedValue.windows.first(where: { $0.id == activeId }) else {
             return nil
         }
-        return tabs[AnyHashable(group.selectedTabID)]?.window
+        if let selectedTabId = window.selectedTabId {
+            return tabs[AnyHashable(selectedTabId)]?.window
+        }
+        return emptyPresentations[activeId]
     }
 
     /// The active AppKit tab group, when the logical active group is native.
     ///
     /// This is a read-only escape hatch for AppKit APIs that Ultra does
-    /// not reinterpret. Use the topology modifiers for membership, ordering,
+    /// not reinterpret. Use the layout modifiers for membership, ordering,
     /// and selection changes so the caller-owned state remains authoritative.
     public var activeNativeGroup: NSWindowTabGroup? {
         activeWindow?.tabGroup
@@ -392,18 +473,21 @@ public final class WindowTabGroup<ID: Hashable>: AppBuilderContent, AnyWindowTab
     /// AppKit window. The lookup uses the current native group membership, so
     /// it remains correct immediately after a tab is detached or reattached,
     /// before the deferred KVO reconciliation pass runs.
-    public func nativeGroupID(for window: NSWindow?) -> UUID? {
-        guard let window else { return topologyState.wrappedValue.activeGroupID }
+    public func logicalWindowId(for window: NSWindow?) -> UUID? {
+        guard let window else { return layoutState.wrappedValue.activeWindowId }
+        if let emptyWindowId = emptyPresentations.first(where: { $0.value === window })?.key {
+            return emptyWindowId
+        }
         let nativeWindows = window.tabGroup?.windows ?? [window]
-        let nativeIDs = Set(nativeWindows.compactMap { nativeTabID(for: $0) })
-        guard !nativeIDs.isEmpty else { return topologyState.wrappedValue.activeGroupID }
+        let nativeIds = Set(nativeWindows.compactMap { nativeTabId(for: $0) })
+        guard !nativeIds.isEmpty else { return layoutState.wrappedValue.activeWindowId }
 
-        return topologyState.wrappedValue.groups.first { group in
-            Set(group.tabIDs.map { AnyHashable($0) }) == nativeIDs
+        return layoutState.wrappedValue.windows.first { logicalWindow in
+            Set(logicalWindow.tabIds.map { AnyHashable($0) }) == nativeIds
         }?.id
     }
 
-    /// Reconciles declarative topology with AppKit immediately.
+    /// Reconciles declarative layout with AppKit immediately.
     ///
     /// Native tab actions are delivered before the next queued KVO pass. Call
     /// this at command-routing boundaries (for example, Cmd+T) when the
@@ -412,7 +496,7 @@ public final class WindowTabGroup<ID: Hashable>: AppBuilderContent, AnyWindowTab
     /// preserves the detached group's identity even before key-window KVO is
     /// delivered.
     @discardableResult
-    public func synchronizeNativeTopology(preferredWindow: NSWindow? = nil) -> Self {
+    public func synchronizeNativeLayout(preferredWindow: NSWindow? = nil) -> Self {
         guard activationCompleted else { return self }
         pendingNativeReconciliation = false
         reconcileFromNative(preferredWindow: preferredWindow)
@@ -423,9 +507,19 @@ public final class WindowTabGroup<ID: Hashable>: AppBuilderContent, AnyWindowTab
 
     /// Registers one concrete tab and installs its close/plus delegate proxy.
     public func register(tab: AnyWindowTab) {
-        let id = tab.anyID
-        precondition(tabs[id] == nil, "WindowTabGroup received a duplicate tab ID")
+        let id = tab.anyId
+        do {
+            try tabOwnership.validateDirectRegistration(id)
+        } catch {
+            preconditionFailure("WindowTabGroup received a tab Id already owned in this root: \(error)")
+        }
+        register(tab: tab, ownedBy: .direct)
+    }
+
+    private func register(tab: AnyWindowTab, ownedBy owner: _WindowTabOwnershipRegistry.Owner) {
+        let id = tab.anyId
         tabs[id] = tab
+        tabOwnership.claim(id, for: owner)
         tabRegistrationOrder.append(id)
         let proxy = _WindowTabDelegateProxy(
             group: self,
@@ -440,43 +534,63 @@ public final class WindowTabGroup<ID: Hashable>: AppBuilderContent, AnyWindowTab
     /// Attaches a dynamic collection and registers its current tabs.
     public func attach(collection: AnyWindowTabCollection) {
         guard !collections.contains(where: { $0 === collection }) else { return }
+        let snapshot = collection.currentTabs
+        do {
+            try tabOwnership.validateCollectionSnapshot(snapshot, from: collection, registeredTabs: tabs)
+        } catch {
+            preconditionFailure("WindowTabGroup rejected a collection tab ownership conflict: \(error)")
+        }
         collections.append(collection)
-        collection.currentTabs.forEach { register(tab: $0.1) }
+        let owner = _WindowTabOwnershipRegistry.Owner.collection(ObjectIdentifier(collection))
+        for (id, tab) in snapshot where tabOwnership.owner(for: id) == nil {
+            register(tab: tab, ownedBy: owner)
+        }
     }
 
     /// Applies a source identity change to the native group.
     public func collectionDidChange(
         _ collection: AnyWindowTabCollection,
-        oldIDs: [AnyHashable],
-        newIDs: [AnyHashable]
+        oldIds: [AnyHashable],
+        newIds: [AnyHashable]
     ) {
-        collectionDidChange(collection, oldIDs: oldIDs, newIDs: newIDs, moves: [])
+        collectionDidChange(collection, oldIds: oldIds, newIds: newIds, moves: [])
     }
 
     /// Applies a source identity change and its explicit move diff.
     public func collectionDidChange(
         _ collection: AnyWindowTabCollection,
-        oldIDs: [AnyHashable],
-        newIDs: [AnyHashable],
+        oldIds: [AnyHashable],
+        newIds: [AnyHashable],
         moves: [WindowTabMove]
     ) {
-        // The move diff is computed by WindowTabForEach before this callback;
-        // the complete new identity order is also required to reconcile adds
-        // and removals in one pass.
+        // The current identity/tab snapshot is the preflight boundary for the
+        // complete update; do not mutate any root registration before it passes.
+        _ = newIds
         _ = moves
-        let oldSet = Set(oldIDs)
-        let newSet = Set(newIDs)
-        oldSet.subtracting(newSet).forEach { closeTab($0, force: true) }
-        collection.currentTabs.forEach { pair in
-            if tabs[pair.0] == nil { register(tab: pair.1) }
+        let snapshot = collection.currentTabs
+        do {
+            try tabOwnership.validateCollectionSnapshot(snapshot, from: collection, registeredTabs: tabs)
+        } catch {
+            preconditionFailure("WindowTabGroup rejected a collection tab ownership conflict: \(error)")
         }
-        normalizeTopologyToRegisteredTabs()
+
+        let owner = _WindowTabOwnershipRegistry.Owner.collection(ObjectIdentifier(collection))
+        let currentIds = snapshot.map(\.0)
+        let oldSet = Set(oldIds)
+        let newSet = Set(currentIds)
+        for id in oldSet.subtracting(newSet) where tabOwnership.owner(for: id) == owner {
+            closeTab(id, force: true, expectedOwner: owner, removeSource: false)
+        }
+        for (id, tab) in snapshot where tabOwnership.owner(for: id) == nil {
+            register(tab: tab, ownedBy: owner)
+        }
+        normalizeLayoutToRegisteredTabs()
         // Normalize first so source additions receive stable logical slots;
         // then fill every existing collection slot with the exact new order.
-        reorderTopology(for: newIDs)
-        normalizeTopologyToRegisteredTabs()
+        reorderLayout(for: currentIds)
+        normalizeLayoutToRegisteredTabs()
         if activationCompleted {
-            applyTopologyToNative(topologyState.wrappedValue, presentSelection: false)
+            applyLayoutToNative(layoutState.wrappedValue, presentSelection: false)
         }
     }
 
@@ -496,121 +610,191 @@ public final class WindowTabGroup<ID: Hashable>: AppBuilderContent, AnyWindowTab
     }
 
     private func applyWindowConfiguration(to tab: AnyWindowTab) {
+        let window = windowProxy(for: tab.window, managesTabbing: true)
+        windowConfigurations.forEach { _ = $0(window) }
+        enforceRootTabbingIdentity(on: tab.window)
+    }
+
+    private func applyWindowConfiguration(to nativeWindow: NSWindow) {
         guard !windowConfigurations.isEmpty else { return }
-        let key = ObjectIdentifier(tab.window)
-        let window = windowProxies[key] ?? WindowProxy(window: tab.window)
-        windowProxies[key] = window
+        let window = windowProxy(for: nativeWindow, managesTabbing: false)
         windowConfigurations.forEach { _ = $0(window) }
     }
 
-    private func installTopologyListener() {
-        topologyState.listen { [weak self] _, new in
-            guard let self, !self.isApplyingTopology else { return }
-            self.normalizeTopologyToRegisteredTabs()
+    private func windowProxy(for nativeWindow: NSWindow, managesTabbing: Bool) -> WindowProxy {
+        let key = ObjectIdentifier(nativeWindow)
+        let window = windowProxies[key] ?? WindowProxy(window: nativeWindow)
+        windowProxies[key] = window
+        if managesTabbing {
+            window._installManagedTabbingPolicy(
+                identifier: rootTabbingIdentifier,
+                mode: .preferred
+            )
+        }
+        return window
+    }
+
+    private func enforceRootTabbingIdentity(on window: NSWindow) {
+        window.tabbingIdentifier = rootTabbingIdentifier
+        window.tabbingMode = .preferred
+    }
+
+    private func ensureEmptyPresentation(for windowId: UUID) {
+        guard emptyPresentations[windowId] == nil else { return }
+        let preferredFrame = pendingEmptyWindowFrames.removeValue(forKey: windowId)
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "Window"
+        window.tabbingMode = .disallowed
+        window.isReleasedWhenClosed = false
+        emptyPresentations[windowId] = window
+        applyWindowConfiguration(to: window)
+        if let preferredFrame {
+            window.setFrame(preferredFrame, display: false)
+        } else {
+            window.center()
+        }
+
+        if let emptyWindowContent {
+            let presentationFrame = window.frame
+            window.contentViewController = ViewController {
+                emptyWindowContent(windowId)
+            }
+            window.contentView?.layoutSubtreeIfNeeded()
+            window.setFrame(presentationFrame, display: false)
+            window.contentView?.layoutSubtreeIfNeeded()
+        }
+
+        let proxy = _WindowTabDelegateProxy(
+            group: self,
+            sourceWindow: window,
+            forward: window.delegate
+        )
+        delegateProxies[ObjectIdentifier(window)] = proxy
+        window.delegate = proxy
+        window.orderFront(nil)
+    }
+
+    private func reconcileEmptyPresentations(for layout: WindowTabLayout<Id>) {
+        for (windowId, presentation) in Array(emptyPresentations) {
+            guard let model = layout.windows.first(where: { $0.id == windowId }),
+                  model.tabIds.isEmpty else {
+                let destination = layout.windows.first(where: { $0.id == windowId })?
+                    .tabIds.compactMap { tabs[AnyHashable($0)]?.window }.first
+                retireEmptyPresentation(for: windowId, transferringFrameTo: destination)
+                continue
+            }
+            _ = presentation
+        }
+
+        for window in layout.windows where window.tabIds.isEmpty {
+            ensureEmptyPresentation(for: window.id)
+        }
+    }
+
+    private func retireEmptyPresentation(
+        for windowId: UUID,
+        transferringFrameTo destination: NSWindow?
+    ) {
+        guard let window = emptyPresentations.removeValue(forKey: windowId) else { return }
+        destination?.setFrame(window.frame, display: false)
+        retainPendingClosedPresentation(windowId, window: window)
+        window.close()
+    }
+
+    private func retainPendingClosedPresentation(_ id: UUID, window: NSWindow) {
+        let ownership = detachWindowOwnership(from: window)
+        pendingClosedPresentations[id] = .init(
+            window: window,
+            windowProxy: ownership.windowProxy,
+            delegateProxy: ownership.delegateProxy
+        )
+        DispatchQueue.main.async { [weak self] in
+            self?.pendingClosedPresentations.removeValue(forKey: id)
+        }
+    }
+
+    private func installLayoutListener() {
+        layoutState.listen { [weak self] _, new in
+            guard let self, !self.isApplyingLayout else { return }
+            self.normalizeLayoutToRegisteredTabs()
             guard self.activationCompleted else { return }
-            self.applyTopologyToNative(new, presentSelection: true)
+            self.applyLayoutToNative(self.layoutState.wrappedValue, presentSelection: true)
         }.hold(in: stateBindingHolder)
     }
 
-    private func normalizeTopologyToRegisteredTabs() {
-        let registered = tabRegistrationOrder.filter { tabs[$0] != nil }
-        guard !registered.isEmpty else {
-            if !topologyState.wrappedValue.groups.isEmpty {
-                topologyState.wrappedValue = .empty
-            }
-            return
+    private func normalizeLayoutToRegisteredTabs() {
+        let current = layoutState.wrappedValue
+        let registered = tabRegistrationOrder.compactMap { id -> Id? in
+            guard tabs[id] != nil else { return nil }
+            return id.base as? Id
         }
-
-        let current = topologyState.wrappedValue
-        var groups: [WindowTabTopology<ID>.Group] = []
-        var seen: Set<AnyHashable> = []
-
-        for group in current.groups {
-            let ids = group.tabIDs.compactMap { id -> ID? in
-                let any = AnyHashable(id)
-                guard registered.contains(any), !seen.contains(any) else { return nil }
-                seen.insert(any)
-                return id
-            }
-            guard !ids.isEmpty else { continue }
-            let selected = ids.contains(group.selectedTabID) ? group.selectedTabID : ids[0]
-            groups.append(.init(id: group.id, tabIDs: ids, selectedTabID: selected))
-        }
-
-        let missing = registered.filter { !seen.contains($0) }
-        if groups.isEmpty {
-            let typed = missing.compactMap { $0.base as? ID }
-            groups = typed.isEmpty ? [] : [
-                .init(id: UUID(), tabIDs: typed, selectedTabID: typed[0])
-            ]
-        } else if !missing.isEmpty {
-            let typed = missing.compactMap { $0.base as? ID }
-            if let first = groups.first, !typed.isEmpty {
-                groups[0] = .init(
-                    id: first.id,
-                    tabIDs: first.tabIDs + typed,
-                    selectedTabID: first.selectedTabID
-                )
-            }
-        }
-
-        let active = current.activeGroupID.flatMap { id in groups.contains { $0.id == id } ? id : nil }
-            ?? groups.first?.id
-        let normalized = WindowTabTopology<ID>(groups: groups, activeGroupID: active)
+        let normalized = current.normalizingRegisteredTabs(registered)
         if normalized != current {
-            isApplyingTopology = true
-            topologyState.wrappedValue = normalized
-            isApplyingTopology = false
+            isApplyingLayout = true
+            layoutState.wrappedValue = normalized
+            isApplyingLayout = false
         }
     }
 
-    private func reorderTopology(for collectionIDs: [AnyHashable]) {
-        guard !collectionIDs.isEmpty else { return }
+    private func reorderLayout(for collectionIds: [AnyHashable]) {
+        guard !collectionIds.isEmpty else { return }
         let sourceOrder = Dictionary(
-            uniqueKeysWithValues: collectionIDs.enumerated().map { ($0.element, $0.offset) }
+            uniqueKeysWithValues: collectionIds.enumerated().map { ($0.element, $0.offset) }
         )
-        let current = topologyState.wrappedValue
-        let groups = current.groups.map { group -> WindowTabTopology<ID>.Group in
-            // Source-array updates must not flatten native groups. Reorder
+        let current = layoutState.wrappedValue
+        let windows = current.windows.map { window -> WindowTabLayout<Id>.Window in
+            // Source-array updates must not flatten native windows. Reorder
             // only the tabs that already belong to this group; group
-            // membership is owned by WindowTabTopology and native detach/
+            // membership is owned by WindowTabLayout and native detach/
             // reattach reconciliation, not by the collection's flat order.
-            let ids = group.tabIDs.sorted {
+            let ids = window.tabIds.sorted {
                 (sourceOrder[AnyHashable($0)] ?? Int.max)
                     < (sourceOrder[AnyHashable($1)] ?? Int.max)
             }
-            return .init(id: group.id, tabIDs: ids, selectedTabID: ids.contains(group.selectedTabID) ? group.selectedTabID : ids[0])
+            let selectedTabId = window.selectedTabId.flatMap { ids.contains($0) ? $0 : nil } ?? ids.first
+            return .init(id: window.id, tabIds: ids, selectedTabId: selectedTabId)
         }
-        guard groups != current.groups else { return }
-        isApplyingTopology = true
-        topologyState.wrappedValue = .init(groups: groups, activeGroupID: current.activeGroupID)
-        isApplyingTopology = false
+        guard windows != current.windows else { return }
+        isApplyingLayout = true
+        layoutState.wrappedValue = .init(windows: windows, activeWindowId: current.activeWindowId)
+        isApplyingLayout = false
     }
 
-    private func applyTopologyToNative(
-        _ topology: WindowTabTopology<ID>,
+    private func applyLayoutToNative(
+        _ layout: WindowTabLayout<Id>,
         presentSelection: Bool
     ) {
-        guard !tabs.isEmpty else {
-            updateMaterializationProjection()
+        guard activationCompleted else { return }
+        tabs.values.forEach { enforceRootTabbingIdentity(on: $0.window) }
+        if !isRepairingMixedNativeGroups, repairMixedNativeGroupsIfNeeded() {
             return
         }
-        isApplyingTopology = true
+        isApplyingLayout = true
+        defer { isApplyingLayout = false }
+
+        reconcileEmptyPresentations(for: layout)
+        guard activationCompleted else { return }
 
         // Materialize selected content before AppKit changes the visible
         // native selection. The selected tab can otherwise draw its empty
         // pre-materialization window while the controller is being built.
-        materializeSelections(in: topology)
+        materializeSelections(in: layout)
+        guard activationCompleted else { return }
 
-        // Keep already-detached native groups intact. Removing every window
+        // Keep already-detached native windows intact. Removing every window
         // from every group first looks deterministic, but AppKit may reuse a
         // just-emptied NSWindowTabGroup when the next window is inserted; a
         // detached singleton then gets merged back into the source group.
-        // Instead, each desired logical group claims one existing native group
+        // Instead, each desired logical window claims one existing native group
         // and only windows that actually move are removed.
-        let desiredGroups: [(model: WindowTabTopology<ID>.Group, windows: [NSWindow])] =
-            topology.groups.compactMap { model in
-                let windows = model.tabIDs.compactMap { tabs[AnyHashable($0)]?.window }
+        let desiredGroups: [(model: WindowTabLayout<Id>.Window, windows: [NSWindow])] =
+            layout.windows.compactMap { model in
+                let windows = model.tabIds.compactMap { tabs[AnyHashable($0)]?.window }
                 guard !windows.isEmpty else { return nil }
                 return (model, windows)
             }
@@ -626,6 +810,7 @@ public final class WindowTabGroup<ID: Hashable>: AppBuilderContent, AnyWindowTab
             }
         }
         for desired in desiredGroups {
+            guard activationCompleted else { return }
             let windows = desired.windows
             guard let first = windows.first else { continue }
             first.tabbingMode = .preferred
@@ -634,9 +819,12 @@ public final class WindowTabGroup<ID: Hashable>: AppBuilderContent, AnyWindowTab
 
             if let group {
                 let desiredSet = Set(windows.map(ObjectIdentifier.init))
-                group.windows
-                    .filter { !desiredSet.contains(ObjectIdentifier($0)) }
-                    .forEach { group.removeWindow($0) }
+                let localSet = Set(tabs.values.map { ObjectIdentifier($0.window) })
+                for extra in Array(group.windows)
+                where localSet.contains(ObjectIdentifier(extra))
+                    && !desiredSet.contains(ObjectIdentifier(extra)) {
+                    group.removeWindow(extra)
+                }
 
                 for (index, window) in windows.enumerated() {
                     if window.tabGroup !== group {
@@ -649,8 +837,8 @@ public final class WindowTabGroup<ID: Hashable>: AppBuilderContent, AnyWindowTab
                     }
                 }
             } else {
-                // No existing group can be reused (the logical topology split
-                // one old group into multiple groups). Explicitly ungroup the
+                // No existing group can be reused (the logical layout split
+                // one old group into multiple windows). Explicitly ungroup the
                 // desired windows, then let AppKit create a fresh group from
                 // the first window.
                 windows.forEach { $0.tabGroup?.removeWindow($0) }
@@ -663,77 +851,130 @@ public final class WindowTabGroup<ID: Hashable>: AppBuilderContent, AnyWindowTab
                 }
             }
 
-            if let selected = tabs[AnyHashable(desired.model.selectedTabID)]?.window,
+            if let selected = tabs[AnyHashable(desired.model.selectedTabId)]?.window,
                let nativeGroup = first.tabGroup {
                 nativeGroup.selectedWindow = selected
             }
 
-            if desired.model.tabIDs.count == 1 {
+            if desired.model.tabIds.count == 1 {
                 ensureTabBarVisible(for: first)
                 first.orderFront(nil)
             }
         }
 
+        guard activationCompleted else { return }
         if presentSelection,
-           let activeID = topology.activeGroupID,
-           let activeGroup = topology.groups.first(where: { $0.id == activeID }),
-           let selected = tabs[AnyHashable(activeGroup.selectedTabID)]?.window {
-            selected.makeKeyAndOrderFront(nil)
+           let activeId = layout.activeWindowId,
+           let activeWindow = layout.windows.first(where: { $0.id == activeId }) {
+            if let selectedTabId = activeWindow.selectedTabId,
+               let selected = tabs[AnyHashable(selectedTabId)]?.window {
+                selected.makeKeyAndOrderFront(nil)
+            } else {
+                emptyPresentations[activeId]?.makeKeyAndOrderFront(nil)
+            }
         }
 
         applyRequestedTabOverviewVisibility()
 
         // A source-array insertion can create the first native group after
-        // activation; refresh KVO coverage after every native topology write.
+        // activation; refresh KVO coverage after every native layout write.
         observeNativeGroups()
-        isApplyingTopology = false
+        guard activationCompleted else { return }
+        isApplyingLayout = false
         updateMaterializationProjection()
+    }
+
+    /// Repairs an AppKit group that contains windows owned by another root.
+    /// Only local windows are detached; the foreign root is asked to restore
+    /// its own unchanged declarative layout on its next reconciliation pass.
+    private func repairMixedNativeGroupsIfNeeded() -> Bool {
+        guard !isRepairingMixedNativeGroups else { return false }
+        let localWindows = tabs.values.map(\.window)
+        let localIds = Set(localWindows.map(ObjectIdentifier.init))
+        var seenGroups: Set<ObjectIdentifier> = []
+        let mixedGroups = localWindows.compactMap(\.tabGroup).filter { group in
+            seenGroups.insert(ObjectIdentifier(group)).inserted
+                && group.windows.contains { !localIds.contains(ObjectIdentifier($0)) }
+        }
+        guard !mixedGroups.isEmpty else { return false }
+
+        isRepairingMixedNativeGroups = true
+        defer { isRepairingMixedNativeGroups = false }
+
+        for group in mixedGroups {
+            for foreignWindow in group.windows
+            where !localIds.contains(ObjectIdentifier(foreignWindow)) {
+                guard let proxy = foreignWindow.delegate as? _WindowTabDelegateProxy,
+                      let foreignRoot = proxy.group as? _WindowTabForeignMembershipRuntime,
+                      (foreignRoot as AnyObject) !== self else {
+                    continue
+                }
+                foreignRoot.requestLayoutRestoreAfterForeignMembership()
+            }
+        }
+
+        for group in mixedGroups {
+            for localWindow in Array(group.windows)
+            where localIds.contains(ObjectIdentifier(localWindow)) {
+                enforceRootTabbingIdentity(on: localWindow)
+                group.removeWindow(localWindow)
+            }
+        }
+
+        applyLayoutToNative(layoutState.wrappedValue, presentSelection: false)
+        return true
     }
 
     private func updateMaterializationProjection() {
         guard activationCompleted else { return }
 
-        let topology = topologyState.wrappedValue
-        var nextNativeGroupIDs: [UUID: ObjectIdentifier] = [:]
+        let layout = layoutState.wrappedValue
+        var nextNativeWindowIds: [UUID: ObjectIdentifier] = [:]
         var nextStates: [UUID: WindowTabMaterializationState] = [:]
         let connected = WindowTabMaterializationState.materializedNative(connection: .connected)
 
-        for group in topology.groups {
-            let windows = group.tabIDs.compactMap { tabs[AnyHashable($0)]?.window }
-            guard let first = windows.first else { continue }
-            nextStates[group.id] = connected
-            if let nativeGroup = first.tabGroup {
-                nextNativeGroupIDs[group.id] = ObjectIdentifier(nativeGroup)
-            } else if windows.count == 1 {
-                nextNativeGroupIDs[group.id] = ObjectIdentifier(first)
+        for window in layout.windows {
+            let windows = window.tabIds.compactMap { tabs[AnyHashable($0)]?.window }
+            if let first = windows.first {
+                nextStates[window.id] = connected
+                if let nativeGroup = first.tabGroup {
+                    nextNativeWindowIds[window.id] = ObjectIdentifier(nativeGroup)
+                } else if windows.count == 1 {
+                    nextNativeWindowIds[window.id] = ObjectIdentifier(first)
+                }
+            } else if let presentation = emptyPresentations[window.id] {
+                nextStates[window.id] = connected
+                nextNativeWindowIds[window.id] = ObjectIdentifier(presentation)
             }
         }
 
-        let previousNativeGroupIDs = nativePresentationGroupIDs
-        let currentNativeIdentities = Set(nextNativeGroupIDs.values)
-        var discardedGroupIDs: [UUID] = []
-        for (groupID, nativeID) in previousNativeGroupIDs {
-            guard nextNativeGroupIDs[groupID] == nil,
-                  !currentNativeIdentities.contains(nativeID) else {
+        let previousNativeWindowIds = nativePresentationWindowIds
+        let currentNativeIdentities = Set(nextNativeWindowIds.values)
+        var discardedWindowIds: [UUID] = []
+        for (windowId, nativeId) in previousNativeWindowIds {
+            guard nextNativeWindowIds[windowId] == nil,
+                  !currentNativeIdentities.contains(nativeId) else {
                 continue
             }
-            discardedGroupIDs.append(groupID)
+            discardedWindowIds.append(windowId)
         }
 
         var materializationEvents: [WindowTabGroupEvent] = []
-        for (groupID, state) in nextStates {
-            guard materializationStates[groupID] != state else { continue }
-            materializationEvents.append(.materializationChanged(groupID: groupID, state: state))
+        for (windowId, state) in nextStates {
+            guard materializationStates[windowId] != state else { continue }
+            materializationEvents.append(.materializationChanged(windowId: windowId, state: state))
         }
 
         materializationStates = nextStates
-        nativePresentationGroupIDs = nextNativeGroupIDs
+        nativePresentationWindowIds = nextNativeWindowIds
 
         for event in materializationEvents {
+            guard activationCompleted else { return }
             materializationEventHandler?(event)
         }
-        for groupID in discardedGroupIDs {
-            materializationEventHandler?(.groupDiscarded(groupID: groupID, sessionIdentifier: nil))
+        for windowId in discardedWindowIds {
+            guard activationCompleted else { return }
+            materializationEventHandler?(.windowDiscarded(windowId: windowId, sessionIdentifier: nil))
         }
     }
 
@@ -763,10 +1004,21 @@ public final class WindowTabGroup<ID: Hashable>: AppBuilderContent, AnyWindowTab
                 Task { @MainActor in relay.schedule() }
             })
         }
+        for window in emptyPresentations.values {
+            windowObservers.append(
+                _WindowTabNotificationToken(value: NotificationCenter.default.addObserver(
+                    forName: NSWindow.didBecomeKeyNotification,
+                    object: window,
+                    queue: .main
+                ) { [relay = reconciliationRelay] _ in
+                    Task { @MainActor in relay.schedule() }
+                })
+            )
+        }
     }
 
     fileprivate func scheduleNativeReconciliation() {
-        guard activationCompleted, !isApplyingTopology, !pendingNativeReconciliation else { return }
+        guard activationCompleted, !isApplyingLayout, !pendingNativeReconciliation else { return }
         pendingNativeReconciliation = true
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
@@ -775,14 +1027,27 @@ public final class WindowTabGroup<ID: Hashable>: AppBuilderContent, AnyWindowTab
         }
     }
 
+    fileprivate func requestLayoutRestoreAfterForeignMembership() {
+        guard activationCompleted else { return }
+        needsLayoutRestoreAfterForeignMembership = true
+        scheduleNativeReconciliation()
+    }
+
     private func reconcileFromNative(preferredWindow: NSWindow? = nil) {
-        guard !isApplyingTopology else { return }
-        let previous = topologyState.wrappedValue
+        guard !isApplyingLayout else { return }
+        if needsLayoutRestoreAfterForeignMembership {
+            needsLayoutRestoreAfterForeignMembership = false
+            applyLayoutToNative(layoutState.wrappedValue, presentSelection: false)
+            return
+        }
+        if repairMixedNativeGroupsIfNeeded() { return }
+
+        let previous = layoutState.wrappedValue
         var nativeGroups: [(windows: [NSWindow], selected: NSWindow?)] = []
         var seenGroups: Set<ObjectIdentifier> = []
 
-        for tabID in previous.tabIDs {
-            guard let window = tabs[AnyHashable(tabID)]?.window else { continue }
+        for tabId in previous.tabIds {
+            guard let window = tabs[AnyHashable(tabId)]?.window else { continue }
             if let group = window.tabGroup {
                 let identifier = ObjectIdentifier(group)
                 guard seenGroups.insert(identifier).inserted else { continue }
@@ -804,39 +1069,90 @@ public final class WindowTabGroup<ID: Hashable>: AppBuilderContent, AnyWindowTab
         }
 
         var usedPrevious: Set<UUID> = []
-        var groups: [WindowTabTopology<ID>.Group] = []
-        for native in nativeGroups {
+        var assignedWindowIds: Set<UUID> = []
+        let previousWindowIds = Set(previous.windows.map(\.id))
+        var nativeLayouts: [(window: WindowTabLayout<Id>.Window, previousIndex: Int?, nativeIndex: Int)] = []
+        for (nativeIndex, native) in nativeGroups.enumerated() {
             let ids = native.windows.compactMap { window in
-                tabs.first { $0.value.window === window }?.key.base as? ID
+                tabs.first { $0.value.window === window }?.key.base as? Id
             }
             guard !ids.isEmpty else { continue }
-            let previousGroup = previous.groups
-                .filter { !usedPrevious.contains($0.id) }
-                .max { lhs, rhs in
-                    lhs.tabIDs.filter(ids.contains).count < rhs.tabIDs.filter(ids.contains).count
+            let previousMatch = previous.windows.enumerated()
+                .compactMap { index, candidate -> (index: Int, overlap: Int, window: WindowTabLayout<Id>.Window)? in
+                    guard !candidate.tabIds.isEmpty, !usedPrevious.contains(candidate.id) else {
+                        return nil
+                    }
+                    let overlap = candidate.tabIds.filter(ids.contains).count
+                    guard overlap > 0 else { return nil }
+                    return (index, overlap, candidate)
                 }
-            let groupID = previousGroup?.id ?? UUID()
-            if let previousGroup { usedPrevious.insert(previousGroup.id) }
+                .sorted { lhs, rhs in
+                    lhs.overlap == rhs.overlap
+                        ? lhs.index < rhs.index
+                        : lhs.overlap > rhs.overlap
+                }
+                .first
+
+            let windowId: UUID
+            let previousIndex: Int?
+            if let previousMatch {
+                windowId = previousMatch.window.id
+                previousIndex = previousMatch.index
+                usedPrevious.insert(previousMatch.window.id)
+            } else {
+                var freshId = UUID()
+                while previousWindowIds.contains(freshId) || assignedWindowIds.contains(freshId) {
+                    freshId = UUID()
+                }
+                windowId = freshId
+                previousIndex = nil
+            }
+            assignedWindowIds.insert(windowId)
             let selected = native.selected.flatMap { selectedWindow in
-                tabs.first { $0.value.window === selectedWindow }?.key.base as? ID
-            } ?? ids[0]
-            groups.append(.init(id: groupID, tabIDs: ids, selectedTabID: selected))
+                tabs.first { $0.value.window === selectedWindow }?.key.base as? Id
+            } ?? ids.first
+            nativeLayouts.append((
+                .init(id: windowId, tabIds: ids, selectedTabId: selected),
+                previousIndex,
+                nativeIndex
+            ))
         }
 
-        guard !groups.isEmpty else { return }
-        let preferredGroupID = preferredWindow.flatMap { window in
-            nativeGroups.firstIndex { native in native.windows.contains { $0 === window } }
-        }.flatMap { index in groups.indices.contains(index) ? groups[index].id : nil }
-        let activeGroupID = preferredGroupID
-            ?? groups.first { group in
-                group.tabIDs.contains { id in tabs[AnyHashable(id)]?.window.isKeyWindow == true }
+        var orderedLayouts = nativeLayouts.map { entry in
+            (order: entry.previousIndex ?? (previous.windows.count + entry.nativeIndex),
+             tie: entry.nativeIndex,
+             window: entry.window)
+        }
+        for (index, window) in previous.windows.enumerated()
+        where window.tabIds.isEmpty {
+            orderedLayouts.append((index, -1, window))
+        }
+        let windows = orderedLayouts.sorted {
+            $0.order == $1.order ? $0.tie < $1.tie : $0.order < $1.order
+        }.map(\.window)
+
+        guard !windows.isEmpty else { return }
+        let preferredWindowId = preferredWindow.flatMap { window in
+            if let emptyWindowId = emptyPresentations.first(where: { $0.value === window })?.key {
+                return emptyWindowId
+            }
+            return nativeLayouts.first { entry in
+                nativeGroups[entry.nativeIndex].windows.contains { $0 === window }
+            }?.window.id
+        }
+        let activeWindowId = preferredWindowId
+            ?? nativeLayouts.first { entry in
+                nativeGroups[entry.nativeIndex].windows.contains(where: \.isKeyWindow)
+            }?.window.id
+            ?? windows.first { window in
+                window.tabIds.isEmpty && emptyPresentations[window.id]?.isKeyWindow == true
             }?.id
-            ?? previous.activeGroupID.flatMap { id in groups.contains { $0.id == id } ? id : nil }
-            ?? groups[0].id
-        let next = WindowTabTopology(groups: groups, activeGroupID: activeGroupID)
-        isApplyingTopology = true
-        topologyState.wrappedValue = next
-        isApplyingTopology = false
+            ?? previous.activeWindowId.flatMap { id in windows.contains { $0.id == id } ? id : nil }
+            ?? windows[0].id
+        let next = WindowTabLayout(windows: windows, activeWindowId: activeWindowId)
+        isApplyingLayout = true
+        layoutState.wrappedValue = next
+        isApplyingLayout = false
         updateCollectionOrders(from: next)
         materializeSelections(in: next)
         ensureTabBarsVisible(in: next)
@@ -844,40 +1160,79 @@ public final class WindowTabGroup<ID: Hashable>: AppBuilderContent, AnyWindowTab
         updateMaterializationProjection()
     }
 
-    private func updateCollectionOrders(from topology: WindowTabTopology<ID>) {
+    private func updateCollectionOrders(from layout: WindowTabLayout<Id>) {
         for collection in collections {
-            let collectionIDs = Set(collection.currentTabs.map(\.0))
-            let ordered = topology.tabIDs.compactMap { id -> AnyHashable? in
+            let collectionIds = Set(collection.currentTabs.map(\.0))
+            let ordered = layout.tabIds.compactMap { id -> AnyHashable? in
                 let any = AnyHashable(id)
-                return collectionIDs.contains(any) ? any : nil
+                return collectionIds.contains(any) ? any : nil
             }
             collection.reorderSource(to: ordered)
         }
     }
 
-    private func closeTab(_ anyID: AnyHashable, force: Bool) {
-        guard let tab = tabs.removeValue(forKey: anyID) else { return }
-        tabRegistrationOrder.removeAll { $0 == anyID }
+    private func closeTab(
+        _ anyId: AnyHashable,
+        force: Bool,
+        expectedOwner: _WindowTabOwnershipRegistry.Owner? = nil,
+        removeSource: Bool = true
+    ) {
+        guard let owner = tabOwnership.owner(for: anyId),
+              expectedOwner == nil || expectedOwner == owner,
+              let currentTab = tabs[anyId] else { return }
+        rememberEmptyWindowFrame(for: anyId, window: currentTab.window)
+        guard let tab = unregisterTab(anyId, ownedBy: owner) else { return }
         // Clear the proxy before closing the native window. Otherwise AppKit
         // can send its close notifications to a proxy that was already
         // released from `delegateProxies`, leaving a dangling delegate.
         let ownership = detachWindowOwnership(from: tab.window)
-        retainPendingClose(anyID, tab: tab, ownership: ownership)
-        let nextTopology: WindowTabTopology<ID>
-        if let id = anyID.base as? ID {
-            nextTopology = topologyState.wrappedValue.removing(id)
+        retainPendingClose(anyId, tab: tab, ownership: ownership)
+        let nextLayout: WindowTabLayout<Id>
+        if let id = anyId.base as? Id {
+            nextLayout = layoutState.wrappedValue.removing(id)
         } else {
-            nextTopology = topologyState.wrappedValue
+            nextLayout = layoutState.wrappedValue
         }
-        isApplyingTopology = true
-        topologyState.wrappedValue = nextTopology
-        isApplyingTopology = false
-        collections.forEach { $0.removeSourceItem(with: anyID) }
+        isApplyingLayout = true
+        layoutState.wrappedValue = nextLayout
+        isApplyingLayout = false
+        if removeSource {
+            removeSourceItem(for: anyId, ownedBy: owner)
+        }
         if force {
             tab.window.close()
         } else {
             tab.window.performClose(nil)
         }
+    }
+
+    private func unregisterTab(
+        _ id: AnyHashable,
+        ownedBy owner: _WindowTabOwnershipRegistry.Owner
+    ) -> AnyWindowTab? {
+        guard tabOwnership.owner(for: id) == owner,
+              let tab = tabs.removeValue(forKey: id) else { return nil }
+        precondition(tabOwnership.remove(id, ownedBy: owner), "WindowTabGroup tab ownership was lost")
+        tabRegistrationOrder.removeAll { $0 == id }
+        return tab
+    }
+
+    private func removeSourceItem(
+        for id: AnyHashable,
+        ownedBy owner: _WindowTabOwnershipRegistry.Owner
+    ) {
+        guard case .collection(let collectionId) = owner,
+              let collection = collections.first(where: { ObjectIdentifier($0) == collectionId }) else {
+            return
+        }
+        collection.removeSourceItem(with: id)
+    }
+
+    private func rememberEmptyWindowFrame(for anyId: AnyHashable, window: NSWindow) {
+        guard let id = anyId.base as? Id,
+              let model = layoutState.wrappedValue.window(containing: id),
+              model.tabIds.count == 1 else { return }
+        pendingEmptyWindowFrames[model.id] = window.frame
     }
 
     fileprivate func closeDecision(window: NSWindow) -> WindowTabCloseDecision {
@@ -888,67 +1243,88 @@ public final class WindowTabGroup<ID: Hashable>: AppBuilderContent, AnyWindowTab
         }
         guard tab.closeAllowed else { return .deny }
 
-        guard let tabID = tabs.first(where: { $0.value.window === window })?.key.base as? ID,
-              let group = topologyState.wrappedValue.group(containing: tabID) else {
+        guard let tabId = tabs.first(where: { $0.value.window === window })?.key.base as? Id,
+              let group = layoutState.wrappedValue.window(containing: tabId) else {
             return .allow
         }
         if !portablePolicyAlreadyEvaluated,
-           let decision = onCloseRequestHandler?(tabID, group.id),
+           let decision = onCloseRequestHandler?(tabId, group.id),
            decision != .allow {
             return decision
         }
 
         guard let onLastTabCloseHandler,
-              let lastTabGroup = topologyState.wrappedValue.groups.first(where: {
-                  $0.tabIDs.count == 1 && $0.tabIDs.contains(tabID)
+              let lastTabGroup = layoutState.wrappedValue.windows.first(where: {
+                  $0.tabIds.count == 1 && $0.tabIds.contains(tabId)
               }) else {
             return .allow
         }
 
-        return onLastTabCloseHandler(tabID, lastTabGroup.id, window)
+        return onLastTabCloseHandler(tabId, lastTabGroup.id, window)
     }
 
     fileprivate func didClose(window: NSWindow) {
-        guard let anyID = tabs.first(where: { $0.value.window === window })?.key else { return }
-        guard tabs[anyID]?.closeAllowed != false else { return }
-        guard let id = anyID.base as? ID else { return }
-        guard let tab = tabs.removeValue(forKey: anyID) else { return }
-        tabRegistrationOrder.removeAll { $0 == anyID }
+        if let windowId = emptyPresentations.first(where: { $0.value === window })?.key {
+            emptyPresentations.removeValue(forKey: windowId)
+            retainPendingClosedPresentation(windowId, window: window)
+            guard !isApplyingLayout else { return }
+            isApplyingLayout = true
+            layoutState.wrappedValue = layoutState.wrappedValue.removingWindow(windowId)
+            isApplyingLayout = false
+            if activationCompleted {
+                applyLayoutToNative(layoutState.wrappedValue, presentSelection: true)
+            }
+            return
+        }
+        guard let anyId = tabs.first(where: { $0.value.window === window })?.key else { return }
+        guard tabs[anyId]?.closeAllowed != false else { return }
+        guard let id = anyId.base as? Id else { return }
+        guard let registrationOwner = tabOwnership.owner(for: anyId),
+              let tab = unregisterTab(anyId, ownedBy: registrationOwner) else { return }
         // `windowWillClose` is currently executing on the delegate proxy, so
         // detach the native delegate first and keep the proxy alive through
         // the callback's `withExtendedLifetime` scope below.
         let ownership = detachWindowOwnership(from: window)
-        retainPendingClose(anyID, tab: tab, ownership: ownership)
-        isApplyingTopology = true
-        topologyState.wrappedValue = topologyState.wrappedValue.removing(id)
-        isApplyingTopology = false
-        collections.forEach { $0.removeSourceItem(with: anyID) }
-        normalizeTopologyToRegisteredTabs()
+        retainPendingClose(anyId, tab: tab, ownership: ownership)
+        let currentLayout = layoutState.wrappedValue
+        let nextLayout = currentLayout.window(containing: id).map { logicalWindow in
+            logicalWindow.tabIds.count == 1
+                ? currentLayout.removingWindow(logicalWindow.id)
+                : currentLayout.removing(id)
+        } ?? currentLayout.removing(id)
+        isApplyingLayout = true
+        layoutState.wrappedValue = nextLayout
+        isApplyingLayout = false
+        removeSourceItem(for: anyId, ownedBy: registrationOwner)
+        normalizeLayoutToRegisteredTabs()
         if activationCompleted {
-            applyTopologyToNative(topologyState.wrappedValue, presentSelection: true)
+            applyLayoutToNative(layoutState.wrappedValue, presentSelection: true)
         } else {
             observeNativeGroups()
         }
     }
 
     fileprivate func newWindowForTab(from sourceWindow: NSWindow?) {
-        synchronizeNativeTopology(preferredWindow: sourceWindow)
-        // Reconciliation derives activeGroupID from the native key window;
+        synchronizeNativeLayout(preferredWindow: sourceWindow)
+        // Reconciliation derives activeWindowId from the native key window;
         // use that authoritative selection after the synchronous pass rather
         // than a potentially stale identity lookup during AppKit's action.
-        onNewTabHandler?(topologyState.wrappedValue.activeGroupID)
+        onNewTabHandler?(layoutState.wrappedValue.activeWindowId)
     }
 
-    private func materializeSelections(in topology: WindowTabTopology<ID>) {
-        topology.groups.forEach { group in
-            tabs[AnyHashable(group.selectedTabID)]?.materialize()
+    private func materializeSelections(in layout: WindowTabLayout<Id>) {
+        for window in layout.windows {
+            guard activationCompleted else { return }
+            guard let selectedTabId = window.selectedTabId else { continue }
+            tabs[AnyHashable(selectedTabId)]?.materialize()
+            guard activationCompleted else { return }
         }
     }
 
-    private func ensureTabBarsVisible(in topology: WindowTabTopology<ID>) {
-        topology.groups
-            .filter { $0.tabIDs.count == 1 }
-            .compactMap { tabs[AnyHashable($0.tabIDs[0])]?.window }
+    private func ensureTabBarsVisible(in layout: WindowTabLayout<Id>) {
+        layout.windows
+            .filter { $0.tabIds.count == 1 }
+            .compactMap { tabs[AnyHashable($0.tabIds[0])]?.window }
             .forEach(ensureTabBarVisible(for:))
     }
 
@@ -963,20 +1339,25 @@ public final class WindowTabGroup<ID: Hashable>: AppBuilderContent, AnyWindowTab
         tabGroup.isOverviewVisible = requestedTabOverviewVisibility
     }
 
-    private func nativeTabID(for window: NSWindow) -> AnyHashable? {
+    private func nativeTabId(for window: NSWindow) -> AnyHashable? {
         tabs.first { $0.value.window === window }?.key
     }
 
     private func detachWindowOwnership(
-        from window: NSWindow
+        from window: NSWindow,
+        restoreDelegate: Bool = true
     ) -> (windowProxy: WindowProxy?, delegateProxy: _WindowTabDelegateProxy?) {
-        let windowID = ObjectIdentifier(window)
-        let delegateProxy = delegateProxies.removeValue(forKey: windowID)
+        let windowId = ObjectIdentifier(window)
+        let delegateProxy = delegateProxies.removeValue(forKey: windowId)
         if let delegateProxy {
-            delegateProxy.restoreDelegate(on: window)
+            if restoreDelegate {
+                delegateProxy.restoreDelegate(on: window)
+            } else {
+                window.delegate = nil
+            }
         }
         return (
-            windowProxy: windowProxies.removeValue(forKey: windowID),
+            windowProxy: windowProxies.removeValue(forKey: windowId),
             delegateProxy: delegateProxy
         )
     }
@@ -997,6 +1378,10 @@ public final class WindowTabGroup<ID: Hashable>: AppBuilderContent, AnyWindowTab
     }
 
 }
+
+extension WindowTabGroup: _MacAppBuilderRootLifetime {}
+
+extension WindowTabGroup: _WindowTabForeignMembershipRuntime {}
 
 @MainActor
 private final class _WindowTabDelegateProxy: NSObject, NSWindowDelegate {

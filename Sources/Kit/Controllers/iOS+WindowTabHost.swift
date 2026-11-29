@@ -5,17 +5,23 @@ import UIKit
 /// A UIKit-native tab host scoped to one logical presentation group.
 @MainActor
 public final class WindowTabHost: UIViewController, UITabBarDelegate {
-    public let groupID: UUID
+    public let windowId: UUID
     public var onSelectTab: ((AnyHashable) -> Void)?
 
     private let contentContainer = UIView()
     private let tabBar = UITabBar()
     private var tabs: [(AnyHashable, AnyWindowTab)] = []
-    private var selectedID: AnyHashable?
+    private var selectedId: AnyHashable?
     private weak var displayedController: UIViewController?
+    private let emptyControllerFactory: (() -> UIViewController)?
+    private var emptyController: UIViewController?
+    private var emptyTabBarHeightConstraint: NSLayoutConstraint?
 
-    public init(groupID: UUID) {
-        self.groupID = groupID
+    var _displayedControllerForTesting: UIViewController? { displayedController }
+
+    public init(windowId: UUID, emptyWindowContent: (() -> UIViewController)? = nil) {
+        self.windowId = windowId
+        self.emptyControllerFactory = emptyWindowContent
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -29,6 +35,7 @@ public final class WindowTabHost: UIViewController, UITabBarDelegate {
         contentContainer.translatesAutoresizingMaskIntoConstraints = false
         tabBar.translatesAutoresizingMaskIntoConstraints = false
         tabBar.delegate = self
+        tabBar.isHidden = tabs.isEmpty
         view.addSubview(contentContainer)
         view.addSubview(tabBar)
         NSLayoutConstraint.activate([
@@ -40,22 +47,28 @@ public final class WindowTabHost: UIViewController, UITabBarDelegate {
             tabBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             tabBar.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
         ])
+        let zeroHeight = tabBar.heightAnchor.constraint(equalToConstant: 0)
+        zeroHeight.isActive = tabs.isEmpty
+        emptyTabBarHeightConstraint = zeroHeight
         renderSelection()
     }
 
-    func update(tabs: [(AnyHashable, AnyWindowTab)], selectedID: AnyHashable?) {
+    func update(tabs: [(AnyHashable, AnyWindowTab)], selectedId: AnyHashable?) {
         self.tabs = tabs
-        self.selectedID = selectedID
+        self.selectedId = selectedId
         tabBar.items = tabs.enumerated().map { index, pair in
             let item = UITabBarItem(title: pair.1.titleValue, image: nil, tag: index)
             item.accessibilityIdentifier = String(describing: pair.0)
             return item
         }
-        if let index = tabs.firstIndex(where: { $0.0 == selectedID }) {
+        if let index = tabs.firstIndex(where: { $0.0 == selectedId }) {
             tabBar.selectedItem = tabBar.items?[index]
         } else {
             tabBar.selectedItem = tabBar.items?.first
         }
+        let isEmpty = tabs.isEmpty
+        tabBar.isHidden = isEmpty
+        emptyTabBarHeightConstraint?.isActive = isEmpty
         renderSelection()
     }
 
@@ -65,13 +78,30 @@ public final class WindowTabHost: UIViewController, UITabBarDelegate {
     }
 
     private func renderSelection() {
-        guard isViewLoaded,
-              let selectedID,
-              let tab = tabs.first(where: { $0.0 == selectedID }) ?? tabs.first,
+        guard isViewLoaded else { return }
+        if tabs.isEmpty {
+            guard let emptyControllerFactory else {
+                removeDisplayedController()
+                return
+            }
+            if emptyController == nil {
+                emptyController = emptyControllerFactory()
+            }
+            if let emptyController {
+                display(emptyController)
+            }
+            return
+        }
+        guard let selectedId,
+              let tab = tabs.first(where: { $0.0 == selectedId }) ?? tabs.first,
               let controller = tab.1.materialize() else {
             removeDisplayedController()
             return
         }
+        display(controller)
+    }
+
+    private func display(_ controller: UIViewController) {
         guard displayedController !== controller else { return }
         if let currentHost = controller.parent as? WindowTabHost,
            currentHost !== self {

@@ -1,5 +1,66 @@
 #if os(macOS) || os(iOS) || os(tvOS)
 #if !os(macOS) || !ULTRA_TUI_BACKEND
+@MainActor
+struct _WindowTabOwnershipRegistry {
+    enum Owner: Equatable {
+        case direct
+        case collection(ObjectIdentifier)
+    }
+
+    enum ValidationError: Error, Equatable {
+        case duplicateIdInSnapshot
+        case alreadyOwned
+        case retainedTabIdentityChanged
+    }
+
+    private var owners: [AnyHashable: Owner] = [:]
+
+    func owner(for id: AnyHashable) -> Owner? {
+        owners[id]
+    }
+
+    func validateDirectRegistration(_ id: AnyHashable) throws {
+        guard owners[id] == nil else { throw ValidationError.alreadyOwned }
+    }
+
+    func validateCollectionSnapshot(
+        _ snapshot: [(AnyHashable, AnyWindowTab)],
+        from collection: AnyWindowTabCollection,
+        registeredTabs: [AnyHashable: AnyWindowTab]
+    ) throws {
+        let collectionOwner = Owner.collection(ObjectIdentifier(collection))
+        var seenIds: Set<AnyHashable> = []
+        for (id, tab) in snapshot {
+            guard seenIds.insert(id).inserted else {
+                throw ValidationError.duplicateIdInSnapshot
+            }
+            guard let existingOwner = owners[id] else { continue }
+            guard existingOwner == collectionOwner else {
+                throw ValidationError.alreadyOwned
+            }
+            guard let retainedTab = registeredTabs[id], retainedTab === tab else {
+                throw ValidationError.retainedTabIdentityChanged
+            }
+        }
+    }
+
+    mutating func claim(_ id: AnyHashable, for owner: Owner) {
+        precondition(owners[id] == nil, "WindowTabGroup tab ownership must be unique within a root")
+        owners[id] = owner
+    }
+
+    @discardableResult
+    mutating func remove(_ id: AnyHashable, ownedBy owner: Owner) -> Bool {
+        guard owners[id] == owner else { return false }
+        owners.removeValue(forKey: id)
+        return true
+    }
+
+    mutating func removeAll() {
+        owners.removeAll(keepingCapacity: false)
+    }
+}
+
 #if os(macOS)
 import AppKit
 
@@ -14,7 +75,7 @@ private struct _WindowTabContent: WindowTabBuilderContent {
 @MainActor
 public protocol AnyWindowTab: AnyObject {
     /// Type-erased stable identity of the tab.
-    var anyID: AnyHashable { get }
+    var anyId: AnyHashable { get }
     /// The AppKit window represented by the tab.
     var window: NSWindow { get }
     /// Whether the tab's content controller has been created.
@@ -26,7 +87,7 @@ public protocol AnyWindowTab: AnyObject {
     func materialize()
 }
 
-/// Runtime hooks used by `WindowTabForEach` without erasing the public item ID.
+/// Runtime hooks used by `WindowTabForEach` without erasing the public item Id.
 @MainActor
 public protocol WindowTabGroupRuntime: AnyObject {
     /// Registers a tab with the runtime.
@@ -36,15 +97,15 @@ public protocol WindowTabGroupRuntime: AnyObject {
     /// Reports a source collection identity change to the runtime.
     func collectionDidChange(
         _ collection: AnyWindowTabCollection,
-        oldIDs: [AnyHashable],
-        newIDs: [AnyHashable]
+        oldIds: [AnyHashable],
+        newIds: [AnyHashable]
     )
 
     /// Reports a source change together with explicit identity-preserving moves.
     func collectionDidChange(
         _ collection: AnyWindowTabCollection,
-        oldIDs: [AnyHashable],
-        newIDs: [AnyHashable],
+        oldIds: [AnyHashable],
+        newIds: [AnyHashable],
         moves: [WindowTabMove]
     )
 }
@@ -63,15 +124,20 @@ public protocol AnyWindowTabCollection: AnyObject {
     func removeSourceItem(with id: AnyHashable)
 }
 
+@MainActor
+protocol _WindowTabCollectionTeardown: AnyObject {
+    func _teardownWindowTabCollection()
+}
+
 public extension WindowTabGroupRuntime {
     /// Falls back to the identity-only callback for custom runtimes.
     func collectionDidChange(
         _ collection: AnyWindowTabCollection,
-        oldIDs: [AnyHashable],
-        newIDs: [AnyHashable],
+        oldIds: [AnyHashable],
+        newIds: [AnyHashable],
         moves: [WindowTabMove]
     ) {
-        collectionDidChange(collection, oldIDs: oldIDs, newIDs: newIDs)
+        collectionDidChange(collection, oldIds: oldIds, newIds: newIds)
     }
 }
 
@@ -102,9 +168,24 @@ public struct WindowTabBuilder {
     /// The closure signature accepted by `WindowTabGroup`'s result builder.
     public typealias Block = () -> WindowTabBuilderContent
 
+    public static func buildExpression(
+        _ expression: WindowTabBuilderContent
+    ) -> WindowTabBuilderContent {
+        expression
+    }
+
     /// Builds an empty tab branch.
     public static func buildBlock() -> WindowTabBuilderContent {
         _WindowTabContent(item: .none)
+    }
+
+    public static func buildExpression<Item: Identable>(
+        _ expression: ForEach<Item>
+    ) -> WindowTabBuilderContent {
+        guard let collection = expression._windowTabBuilderCollection else {
+            preconditionFailure("ForEach in WindowTabBuilder must use WindowTab content")
+        }
+        return _WindowTabContent(item: .collection(collection))
     }
 
     /// Builds a branch containing one or more tab expressions.

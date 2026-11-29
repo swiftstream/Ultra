@@ -1,24 +1,28 @@
 # macOS Native Window Tabs
 
-Architecture authority for `WindowTab`, `WindowTabForEach`, and
-`WindowTabGroup`. The implementation is split by semantic responsibility:
-`MacOS+WindowTabTopology.swift`, `MacOS+WindowTabRuntime.swift`,
+AppKit-specific architecture authority for `WindowTab`, dynamic tab collections,
+and `WindowTabGroup`. The public dynamic collection spelling is ordinary `ForEach`; `WindowTabForEach` is migration/internal implementation vocabulary only. Portable application semantics, dynamic source behavior,
+logical-window vocabulary, persistence, and profile/root isolation are owned by
+`WINDOW_TABS.md`. The implementation is split by semantic responsibility:
+`WindowTabLayout.swift`, `MacOS+WindowTabRuntime.swift`,
 `MacOS+WindowTab.swift`, `MacOS+WindowTabForEach.swift`, and
 `MacOS+WindowTabGroup.swift`.
 
 ## WT-001 — AppKit group is the presentation primitive
 
 Project tabs are represented by AppKit `NSWindow` tab groups. Ultra owns
-the declarative topology and lifecycle bridge, but it does not replace the
+the declarative layout and lifecycle bridge, but it does not replace the
 native tab bar with a horizontal button list. Native AppKit reorder, drag-out,
 reattach, close, plus, and overview behavior remain the interaction surface.
 
 ## WT-002 — Metadata is eager; content is lazy
 
 `WindowTab` creates its native `NSWindow` and all `NSWindowTab` metadata when
-the source item is registered. Its content controller is created only when the
-group first selects that tab. `materialize()` is idempotent and retains the
-existing controller, so switching, detaching, and reattaching a tab preserve
+the source item is registered. Portable content is declared through
+`@BodyBuilder`; AppKit-native controller factories are explicit backend escape
+API. The content controller is created only when the logical window first
+selects that tab. `materialize()` is idempotent and retains the existing
+controller, so switching, detaching, and reattaching a tab preserve
 its local scroll, draft, selection, and responder state. Removing a source item
 is the explicit release boundary for that controller. During materialization
 Ultra also preserves the window's existing AppKit frame; installing a
@@ -26,37 +30,36 @@ content controller must never resize or recenter a tab that is already
 presented or restored from autosave. The wrapper covers every mutable
 `NSWindowTab` property: title, attributed title, tooltip, and accessory view.
 
-## WT-003 — Topology is a reference-backed state invariant
+## WT-003 — Portable layout is the state invariant
 
-`WindowTabTopology` is the complete logical state of group order, tab order,
-selection, and active group. Its constructor rejects duplicate group IDs,
-duplicate tab IDs, empty groups, and selections outside their group. A
-`WindowTabGroup` accepts either an internally created `UState` or an exact
-caller-owned `UState<WindowTabTopology<ID>>`; every topology write is applied
-to AppKit and native changes are reconciled back to that same state.
+`WINDOW_TABS.md` owns the migration from the old Topology/Group vocabulary to
+`WindowTabLayout<TabId>` with logical windows. AppKit maps each non-empty
+logical window to native NSWindow tab presentation and must provide an
+AppKit-private placeholder presentation for a logical window with zero tabs.
+Native changes reconcile back into the same caller-owned layout state.
 
 ## WT-004 — Source arrays are the two-way collection invariant
 
-`WindowTabForEach` accepts an exact `UState<[Item]>` (plus a concrete array
-convenience initializer), requires stable `Identable` identity, and keeps one
-`WindowTab` instance per item ID. Source additions register metadata without
+The WindowTabBuilder lowering of ordinary `ForEach` accepts an exact `UState<[Item]>` (plus a concrete array convenience initializer), requires stable `Identable` identity, and keeps one logical `WindowTab` instance per item Id. Source additions register metadata without
 materializing content; source removals close and release the corresponding
 window. Native reorder writes back to the source array. Source changes report
-explicit `WindowTabMove` values before topology application, so reorder is
-identity-preserving rather than an all-items reload. Duplicate IDs fail fast
+explicit `WindowTabMove` values before layout application, so reorder is
+identity-preserving rather than an all-items reload. Duplicate Ids fail fast
 with a precondition before reconciliation; this prevents ambiguous native
 window ownership. `ConfigureHandler` runs once per stable identity. The
 optional `UpdateHandler` runs after initial registration and after every source
-assignment, including same-ID replacement, and is reserved for repeatable
+assignment, including same-Id replacement, and is reserved for repeatable
 scalar metadata updates; state bindings belong in `ConfigureHandler`.
 
 ## WT-005 — Native detach and close are policy-preserving
 
-Native drag-out is reconciled as a new logical group while retaining the same
+Native drag-out is reconciled as a new logical window while retaining the same
 tab/window/controller object. Native close asks `closeAllowed`; a denied close
-beeps and leaves topology and source state unchanged. Removing a tab from the
-active group preserves that group as active while it still contains another
-tab; only removal of the group's final tab selects the next remaining group.
+beeps and leaves layout and source state unchanged. Removing a tab preserves
+its logical window identity; when the final tab leaves without closing the
+native presentation window, that logical window remains as an empty window and
+uses the backend-private placeholder presentation. Explicitly closing the
+presentation window is the operation that removes the logical window.
 A source-array removal is an explicit force-close and is allowed to release the
 tab after the source authoritatively removed it. Tab windows set
 `isReleasedWhenClosed = false`, detach their delegate proxy before teardown,
@@ -70,7 +73,7 @@ implemented by the caller's original `NSWindowDelegate`.
 `onLastTabClose(_:)` is the public, typed escape hatch for an application that
 must replace a sole tab instead of allowing AppKit to close it. The callback is
 invoked for the native close button, Command-W, and `requestCloseTab(_:)` when
-the tab is the only tab in its logical group. Returning `.allow` continues the
+the tab is the only tab in its logical window. Returning `.allow` continues the
 native close, `.deny` rejects it with the normal beep, and `.handled` suppresses
 native closing because the application performed its own replacement. The
 source-array force-close path never invokes this hook. The group evaluates the
@@ -117,8 +120,10 @@ controller.
 
 ## Validation
 
-`MacOSWindowTabsDeclarativeTests` is the focused contract suite for topology
+`MacOSWindowTabsDeclarativeTests` is the focused contract suite for layout
 invariants, lazy materialization, live state bindings, identity-preserving
 source replacement/moves, delegate forwarding, native group/overview access,
-and modal wrapper state behavior. Native rendered-app acceptance remains the
-application's responsibility.
+and modal wrapper state behavior. `MacOSWindowTabNativeIsolationTests` covers
+root-private AppKit tabbing identity, fail-closed mixed-root native groups, and
+native split reconciliation with retained empty logical windows. Native
+rendered-app acceptance remains the application's responsibility.

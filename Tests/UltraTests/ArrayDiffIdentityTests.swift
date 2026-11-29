@@ -14,10 +14,10 @@ private struct CollidingValue: Hashable {
     }
 }
 
-private struct CollidingID: Hashable {
+private struct CollidingId: Hashable {
     let rawValue: Int
 
-    static func == (lhs: CollidingID, rhs: CollidingID) -> Bool {
+    static func == (lhs: CollidingId, rhs: CollidingId) -> Bool {
         lhs.rawValue == rhs.rawValue
     }
 
@@ -27,12 +27,12 @@ private struct CollidingID: Hashable {
 }
 
 private struct IdentifiedItem: Identable {
-    typealias ID = CollidingID
+    typealias Id = CollidingId
 
-    let id: CollidingID
+    let id: CollidingId
     let title: String
 
-    static var idKey: IDKey { \.id }
+    static var idKey: IdKey { \.id }
 
     static func == (lhs: IdentifiedItem, rhs: IdentifiedItem) -> Bool {
         lhs.id == rhs.id && lhs.title == rhs.title
@@ -81,7 +81,7 @@ final class ArrayDiffIdentityTests: XCTestCase {
         XCTAssertTrue(diff.modified.isEmpty)
     }
 
-    func testIdentableValuesWithSameIDAndChangedPayloadReportAsModified() {
+    func testIdentableValuesWithSameIdAndChangedPayloadReportAsModified() {
         let old = [IdentifiedItem(id: .init(rawValue: 1), title: "Old")]
         let new = [IdentifiedItem(id: .init(rawValue: 1), title: "New")]
         let diff = old.difference(new)
@@ -107,11 +107,11 @@ final class ArrayDiffIdentityTests: XCTestCase {
         XCTAssertTrue(diff.modified.isEmpty)
     }
 
-    func testIdentableExistentialUsesIDKeyIdentValueNotIdentHashFallback() {
+    func testIdentableExistentialUsesIdKeyIdentValueNotIdentHashFallback() {
         let item = IdentifiedItem(id: .init(rawValue: 42), title: "A")
         let any: AnyIdentable = item
 
-        XCTAssertEqual(any.identValue(), AnyHashable(CollidingID(rawValue: 42)))
+        XCTAssertEqual(any.identValue(), AnyHashable(CollidingId(rawValue: 42)))
         XCTAssertNotEqual(any.identValue(), AnyHashable(any.identHash()))
     }
 

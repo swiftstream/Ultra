@@ -32,7 +32,7 @@ final class MacOSWindowTabsDeclarativeTests: XCTestCase {
         var moves: [WindowTabMove] = []
 
         func register(tab: AnyWindowTab) {
-            registered[tab.anyID] = tab
+            registered[tab.anyId] = tab
         }
 
         func attach(collection: AnyWindowTabCollection) {
@@ -42,74 +42,80 @@ final class MacOSWindowTabsDeclarativeTests: XCTestCase {
 
         func collectionDidChange(
             _ collection: AnyWindowTabCollection,
-            oldIDs: [AnyHashable],
-            newIDs: [AnyHashable]
+            oldIds: [AnyHashable],
+            newIds: [AnyHashable]
         ) {}
 
         func collectionDidChange(
             _ collection: AnyWindowTabCollection,
-            oldIDs: [AnyHashable],
-            newIDs: [AnyHashable],
+            oldIds: [AnyHashable],
+            newIds: [AnyHashable],
             moves: [WindowTabMove]
         ) {
             self.moves = moves
         }
     }
 
-    func testTopologyMoveDetachAndMergePreserveLogicalOrder() {
-        let firstGroupID = UUID()
-        let secondGroupID = UUID()
-        let topology = WindowTabTopology(
-            groups: [
-                .init(id: firstGroupID, tabIDs: [1, 2, 3], selectedTabID: 1),
-                .init(id: secondGroupID, tabIDs: [4], selectedTabID: 4)
+    func testLayoutMoveDetachAndMergePreserveLogicalOrder() {
+        let firstWindowId = UUID()
+        let secondWindowId = UUID()
+        let layout = WindowTabLayout(
+            windows: [
+                .init(id: firstWindowId, tabIds: [1, 2, 3], selectedTabId: 1),
+                .init(id: secondWindowId, tabIds: [4], selectedTabId: 4)
             ],
-            activeGroupID: firstGroupID
+            activeWindowId: firstWindowId
         )
 
-        XCTAssertEqual(topology.moving(1, to: firstGroupID, at: 2).groups[0].tabIDs, [2, 3, 1])
-        XCTAssertEqual(topology.moving(4, to: firstGroupID, at: 1).groups[0].tabIDs, [1, 4, 2, 3])
+        XCTAssertEqual(layout.moving(1, to: firstWindowId, at: 2).windows[0].tabIds, [2, 3, 1])
+        XCTAssertEqual(layout.moving(4, to: firstWindowId, at: 1).windows[0].tabIds, [1, 4, 2, 3])
         XCTAssertEqual(
-            topology.moving(4, to: secondGroupID, at: 0).groups[1].tabIDs,
+            layout.moving(4, to: secondWindowId, at: 0).windows[1].tabIds,
             [4]
         )
 
-        let detachedID = UUID()
-        let detached = topology.detaching(2, newGroupID: detachedID)
-        XCTAssertEqual(detached.groups.map(\.id), [firstGroupID, detachedID, secondGroupID])
-        XCTAssertEqual(detached.groups[1].tabIDs, [2])
+        let detachedId = UUID()
+        let detached = layout.detaching(2, newWindowId: detachedId)
+        XCTAssertEqual(detached.windows.map(\.id), [firstWindowId, detachedId, secondWindowId])
+        XCTAssertEqual(detached.windows[1].tabIds, [2])
 
-        let merged = topology.merging(group: secondGroupID, into: firstGroupID)
-        XCTAssertEqual(merged.groups.map(\.id), [firstGroupID])
-        XCTAssertEqual(merged.groups[0].tabIDs, [1, 2, 3, 4])
+        let merged = layout.merging(window: secondWindowId, into: firstWindowId)
+        XCTAssertEqual(merged.windows.map(\.id), [firstWindowId])
+        XCTAssertEqual(merged.windows[0].tabIds, [1, 2, 3, 4])
     }
 
-    func testTopologyRemovalRetainsActiveGroupUntilItsLastTabCloses() {
-        let firstGroupID = UUID()
-        let secondGroupID = UUID()
-        let topology = WindowTabTopology(
-            groups: [
-                .init(id: firstGroupID, tabIDs: [1, 2], selectedTabID: 1),
-                .init(id: secondGroupID, tabIDs: [3], selectedTabID: 3)
+    func testRemovingLastTabRetainsTheLogicalWindowUntilWindowClose() {
+        let firstWindowId = UUID()
+        let secondWindowId = UUID()
+        let layout = WindowTabLayout(
+            windows: [
+                .init(id: firstWindowId, tabIds: [1, 2], selectedTabId: 1),
+                .init(id: secondWindowId, tabIds: [3], selectedTabId: 3)
             ],
-            activeGroupID: firstGroupID
+            activeWindowId: firstWindowId
         )
 
-        let withOneTabRemaining = topology.removing(1)
-        XCTAssertEqual(withOneTabRemaining.activeGroupID, firstGroupID)
-        XCTAssertEqual(withOneTabRemaining.groups.map(\.id), [firstGroupID, secondGroupID])
+        let withOneTabRemaining = layout.removing(1)
+        XCTAssertEqual(withOneTabRemaining.activeWindowId, firstWindowId)
+        XCTAssertEqual(withOneTabRemaining.windows.map(\.id), [firstWindowId, secondWindowId])
 
         let afterLastTabCloses = withOneTabRemaining.removing(2)
-        XCTAssertEqual(afterLastTabCloses.activeGroupID, secondGroupID)
-        XCTAssertEqual(afterLastTabCloses.groups.map(\.id), [secondGroupID])
+        XCTAssertEqual(afterLastTabCloses.activeWindowId, firstWindowId)
+        XCTAssertEqual(afterLastTabCloses.windows.map(\.id), [firstWindowId, secondWindowId])
+        XCTAssertEqual(afterLastTabCloses.windows[0].tabIds, [])
+        XCTAssertNil(afterLastTabCloses.windows[0].selectedTabId)
+
+        let afterWindowClose = afterLastTabCloses.removingWindow(firstWindowId)
+        XCTAssertEqual(afterWindowClose.activeWindowId, secondWindowId)
+        XCTAssertEqual(afterWindowClose.windows.map(\.id), [secondWindowId])
     }
 
     func testWindowTabMaterializesOnceAndStateBindingsRemainLive() {
         var materializationCount = 0
-        let tab = WindowTab(id: 7) {
+        let tab = WindowTab(id: 7, nativeContent: {
             materializationCount += 1
             return NSViewController()
-        }
+        })
         let title = State<String>(wrappedValue: "Initial")
         let tooltip = State<String?>(wrappedValue: "Tip")
         let closeAllowed = State<Bool>(wrappedValue: true)
@@ -213,28 +219,97 @@ final class MacOSWindowTabsDeclarativeTests: XCTestCase {
         XCTAssertEqual((runtime.registered[AnyHashable(1)] as? WindowTab<Int>)?.window.tab.toolTip, "One revised")
     }
 
-    func testWindowTabGroupCreatesEmptyTopologyInSourceRegistrationOrder() {
+    func testWindowTabGroupCreatesEmptyLayoutInSourceRegistrationOrder() {
         let source = State<[Item]>(wrappedValue: [Item(id: 2), Item(id: 1), Item(id: 3)])
         let collection = WindowTabForEach(source) { item, tab in
             tab.tabTitle("Item \(item.id)")
         }
-        let group = WindowTabGroup(WindowTabTopology<Int>.empty) {
+        let group = WindowTabGroup(WindowTabLayout<Int>.empty) {
             collection
         }
 
         group.activate()
 
-        XCTAssertEqual(group.topologyState.wrappedValue.tabIDs, [2, 1, 3])
+        XCTAssertEqual(group.layoutState.wrappedValue.tabIds, [2, 1, 3])
+    }
+
+    func testEmptyLogicalWindowKeepsPresentationAcrossFirstAndLastTabChanges() {
+        let windowId = UUID()
+        let source = State<[Item]>(wrappedValue: [])
+        var materializationCount = 0
+        func makeTrackedView() -> UView {
+            materializationCount += 1
+            return UView()
+        }
+        let collection = WindowTabForEach(source) { item, tab in
+            tab.title(item.title).content { makeTrackedView() }
+        }
+        let layout = State<WindowTabLayout<Int>>(
+            wrappedValue: .singleWindow([], windowId: windowId)
+        )
+        var emptyWindowRoots: [UView] = []
+        let group = WindowTabGroup(layout) {
+            collection
+        } emptyWindow: { _ in
+            let root = UView()
+            emptyWindowRoots.append(root)
+            return root
+        }
+        group.activate()
+
+        guard let emptyPresentation = group.activeWindow else {
+            return XCTFail("An empty logical window must have a native presentation")
+        }
+        let emptyFrame = emptyPresentation.frame
+        XCTAssertNil(emptyPresentation.tabGroup)
+        XCTAssertEqual(emptyWindowRoots.count, 1)
+        XCTAssertTrue(emptyPresentation.contentViewController is ViewController)
+        XCTAssertTrue(emptyPresentation.contentViewController?.view.subviews.contains {
+            $0 === emptyWindowRoots[0]
+        } == true)
+        XCTAssertEqual(group.logicalWindowId(for: emptyPresentation), windowId)
+        XCTAssertEqual(
+            group.materializationState(for: windowId),
+            WindowTabMaterializationState.materializedNative(connection: .connected)
+        )
+
+        source.wrappedValue = [Item(id: 1, title: "First")]
+        guard let tabPresentation = group.activeWindow else {
+            return XCTFail("The first dynamic tab must replace the placeholder presentation")
+        }
+        XCTAssertEqual(group.logicalWindowId(for: tabPresentation), windowId)
+        XCTAssertEqual(tabPresentation.frame, emptyFrame)
+        XCTAssertTrue((collection.currentTabs.first?.1 as? WindowTab<Int>)?.isMaterialized == true)
+        XCTAssertEqual(materializationCount, 1)
+
+        source.wrappedValue = []
+        guard let finalEmptyPresentation = group.activeWindow else {
+            return XCTFail("Removing the final tab must keep the logical window presented")
+        }
+        XCTAssertNil(finalEmptyPresentation.tabGroup)
+        XCTAssertEqual(emptyWindowRoots.count, 2)
+        XCTAssertTrue(finalEmptyPresentation.contentViewController?.view.subviews.contains {
+            $0 === emptyWindowRoots[1]
+        } == true)
+        XCTAssertEqual(group.logicalWindowId(for: finalEmptyPresentation), windowId)
+        XCTAssertEqual(layout.wrappedValue.windows.map(\.id), [windowId])
+        XCTAssertEqual(layout.wrappedValue.windows[0].tabIds, [])
+        XCTAssertNil(layout.wrappedValue.windows[0].selectedTabId)
+        XCTAssertEqual(materializationCount, 1)
+
+        finalEmptyPresentation.performClose(nil)
+        XCTAssertTrue(layout.wrappedValue.windows.isEmpty)
+        XCTAssertNil(layout.wrappedValue.activeWindowId)
     }
 
     func testWindowTabGroupRetainsWindowStateBindings() {
-        let tabID = UUID()
-        let topology = State<WindowTabTopology<UUID>>(
-            wrappedValue: .singleGroup([tabID], selectedTabID: tabID)
+        let tabId = UUID()
+        let layout = State<WindowTabLayout<UUID>>(
+            wrappedValue: .singleWindow([tabId], selectedTabId: tabId)
         )
         let acceptsMouseMovedEvents = State<Bool>(wrappedValue: true)
-        let group = WindowTabGroup(topology) {
-            WindowTab(id: tabID)
+        let group = WindowTabGroup(layout) {
+            WindowTab(id: tabId)
         }
         group.configureEachWindow { window in
             window.acceptsMouseMovedEvents(acceptsMouseMovedEvents)
@@ -248,41 +323,41 @@ final class MacOSWindowTabsDeclarativeTests: XCTestCase {
     }
 
     func testPortableCloseRequestRunsBeforeNativeCloseAndCanHandleIt() {
-        let firstID = UUID()
-        let secondID = UUID()
-        let groupID = UUID()
-        let topology = State<WindowTabTopology<UUID>>(
-            wrappedValue: .singleGroup([firstID, secondID], groupID: groupID)
+        let firstId = UUID()
+        let secondId = UUID()
+        let windowId = UUID()
+        let layout = State<WindowTabLayout<UUID>>(
+            wrappedValue: .singleWindow([firstId, secondId], windowId: windowId)
         )
-        let firstTab = WindowTab(id: firstID)
-        let secondTab = WindowTab(id: secondID)
-        let group = WindowTabGroup(topology) {
+        let firstTab = WindowTab(id: firstId)
+        let secondTab = WindowTab(id: secondId)
+        let group = WindowTabGroup(layout) {
             firstTab
             secondTab
         }
         var closeRequests: [(UUID, UUID)] = []
-        group.onCloseRequest { tabID, logicalGroupID in
-            closeRequests.append((tabID, logicalGroupID))
+        group.onCloseRequest { tabId, logicalWindowId in
+            closeRequests.append((tabId, logicalWindowId))
             return .handled
         }
 
-        group.requestCloseTab(firstID, in: groupID)
+        group.requestCloseTab(firstId, in: windowId)
 
         XCTAssertEqual(closeRequests.count, 1)
-        XCTAssertEqual(closeRequests.first?.0, firstID)
-        XCTAssertEqual(closeRequests.first?.1, groupID)
-        XCTAssertEqual(topology.wrappedValue.tabIDs, [firstID, secondID])
+        XCTAssertEqual(closeRequests.first?.0, firstId)
+        XCTAssertEqual(closeRequests.first?.1, windowId)
+        XCTAssertEqual(layout.wrappedValue.tabIds, [firstId, secondId])
     }
 
     func testProgrammaticLastTabClosePreservesMacOSClosePolicyWithoutRepeatingPortablePolicy() {
         for legacyDecision in [WindowTabCloseDecision.deny, .handled] {
-            let tabID = UUID()
-            let groupID = UUID()
-            let topology = State<WindowTabTopology<UUID>>(
-                wrappedValue: .singleGroup([tabID], groupID: groupID)
+            let tabId = UUID()
+            let windowId = UUID()
+            let layout = State<WindowTabLayout<UUID>>(
+                wrappedValue: .singleWindow([tabId], windowId: windowId)
             )
-            let tab = WindowTab(id: tabID)
-            let group = WindowTabGroup(topology) { tab }
+            let tab = WindowTab(id: tabId)
+            let group = WindowTabGroup(layout) { tab }
             var portableCalls = 0
             var legacyCalls = 0
             group.onCloseRequest { _, _ in
@@ -295,25 +370,25 @@ final class MacOSWindowTabsDeclarativeTests: XCTestCase {
             }
 
             group.activate()
-            group.requestCloseTab(tabID, in: groupID)
+            group.requestCloseTab(tabId, in: windowId)
             let shouldClose = tab.window.delegate?.windowShouldClose?(tab.window)
 
             XCTAssertEqual(portableCalls, 1)
             XCTAssertEqual(legacyCalls, 1)
             XCTAssertEqual(shouldClose, false)
-            XCTAssertEqual(topology.wrappedValue, .singleGroup([tabID], groupID: groupID))
+            XCTAssertEqual(layout.wrappedValue, .singleWindow([tabId], windowId: windowId))
             XCTAssertTrue(group.activeNativeWindows.contains { $0 === tab.window })
         }
     }
 
     func testProgrammaticAllowedLastTabCloseRunsBothPoliciesOnceAndCloses() {
-        let tabID = UUID()
-        let groupID = UUID()
-        let topology = State<WindowTabTopology<UUID>>(
-            wrappedValue: .singleGroup([tabID], groupID: groupID)
+        let tabId = UUID()
+        let windowId = UUID()
+        let layout = State<WindowTabLayout<UUID>>(
+            wrappedValue: .singleWindow([tabId], windowId: windowId)
         )
-        let tab = WindowTab(id: tabID)
-        let group = WindowTabGroup(topology) { tab }
+        let tab = WindowTab(id: tabId)
+        let group = WindowTabGroup(layout) { tab }
         var portableCalls = 0
         var legacyCalls = 0
         group.onCloseRequest { _, _ in
@@ -326,7 +401,7 @@ final class MacOSWindowTabsDeclarativeTests: XCTestCase {
         }
 
         group.activate()
-        group.requestCloseTab(tabID, in: groupID)
+        group.requestCloseTab(tabId, in: windowId)
         let shouldClose = tab.window.delegate?.windowShouldClose?(tab.window)
         if shouldClose == true {
             tab.window.close()
@@ -335,62 +410,62 @@ final class MacOSWindowTabsDeclarativeTests: XCTestCase {
         XCTAssertEqual(portableCalls, 1)
         XCTAssertEqual(legacyCalls, 1)
         XCTAssertEqual(shouldClose, true)
-        XCTAssertTrue(topology.wrappedValue.groups.isEmpty)
+        XCTAssertTrue(layout.wrappedValue.windows.isEmpty)
     }
 
     func testMacMaterializationStateAndRetryUseCommonNativeProjection() {
-        let firstID = UUID()
-        let secondID = UUID()
-        let initialGroupID = UUID()
-        let detachedGroupID = UUID()
-        let topology = State<WindowTabTopology<UUID>>(wrappedValue: .singleGroup(
-            [firstID, secondID],
-            groupID: initialGroupID
+        let firstId = UUID()
+        let secondId = UUID()
+        let initialWindowId = UUID()
+        let detachedWindowId = UUID()
+        let layout = State<WindowTabLayout<UUID>>(wrappedValue: .singleWindow(
+            [firstId, secondId],
+            windowId: initialWindowId
         ))
-        let group = WindowTabGroup(topology) {
-            WindowTab(id: firstID)
-            WindowTab(id: secondID)
+        let group = WindowTabGroup(layout) {
+            WindowTab(id: firstId)
+            WindowTab(id: secondId)
         }
         var events: [WindowTabGroupEvent] = []
         group.onMaterializationEvent { events.append($0) }
 
-        XCTAssertEqual(group.materializationState(for: initialGroupID), .unrequested)
-        XCTAssertEqual(group.retryMaterialization(for: UUID()), .groupNotFound)
-        XCTAssertEqual(group.retryMaterialization(for: initialGroupID), .requested)
+        XCTAssertEqual(group.materializationState(for: initialWindowId), .unrequested)
+        XCTAssertEqual(group.retryMaterialization(for: UUID()), .windowNotFound)
+        XCTAssertEqual(group.retryMaterialization(for: initialWindowId), .requested)
         XCTAssertEqual(
-            group.materializationState(for: initialGroupID),
+            group.materializationState(for: initialWindowId),
             .materializedNative(connection: .connected)
         )
-        XCTAssertEqual(group.retryMaterialization(for: initialGroupID), .alreadyMaterialized)
+        XCTAssertEqual(group.retryMaterialization(for: initialWindowId), .alreadyMaterialized)
 
-        topology.wrappedValue = topology.wrappedValue.detaching(secondID, newGroupID: detachedGroupID)
+        layout.wrappedValue = layout.wrappedValue.detaching(secondId, newWindowId: detachedWindowId)
         XCTAssertEqual(
-            group.materializationState(for: detachedGroupID),
+            group.materializationState(for: detachedWindowId),
             .materializedNative(connection: .connected)
         )
         XCTAssertTrue(events.contains(
             .materializationChanged(
-                groupID: detachedGroupID,
+                windowId: detachedWindowId,
                 state: .materializedNative(connection: .connected)
             )
         ))
 
-        topology.wrappedValue = topology.wrappedValue.merging(
-            group: detachedGroupID,
-            into: initialGroupID
+        layout.wrappedValue = layout.wrappedValue.merging(
+            window: detachedWindowId,
+            into: initialWindowId
         )
-        XCTAssertNil(group.materializationState(for: detachedGroupID))
+        XCTAssertNil(group.materializationState(for: detachedWindowId))
         XCTAssertTrue(events.contains(
-            .groupDiscarded(groupID: detachedGroupID, sessionIdentifier: nil)
+            .windowDiscarded(windowId: detachedWindowId, sessionIdentifier: nil)
         ))
     }
 
     func testWindowTabDelegateForwardsNonOwnedAppKitCallbacks() {
         let delegate = ForwardingDelegate()
-        let tabID = UUID()
-        let tab = WindowTab(id: tabID)
+        let tabId = UUID()
+        let tab = WindowTab(id: tabId)
         tab.window.delegate = delegate
-        let group = WindowTabGroup(.singleGroup([tabID])) { tab }
+        let group = WindowTabGroup(.singleWindow([tabId])) { tab }
 
         group.activate()
         tab.window.delegate?.windowDidResize?(Notification(
@@ -403,16 +478,16 @@ final class MacOSWindowTabsDeclarativeTests: XCTestCase {
     }
 
     func testWindowTabGroupExposesNativeGroupAndOverviewState() {
-        let firstID = UUID()
-        let secondID = UUID()
+        let firstId = UUID()
+        let secondId = UUID()
         let overview = State<Bool>(wrappedValue: false)
-        let groupID = UUID()
-        let topology = State<WindowTabTopology<UUID>>(
-            wrappedValue: .singleGroup([firstID, secondID], groupID: groupID)
+        let windowId = UUID()
+        let layout = State<WindowTabLayout<UUID>>(
+            wrappedValue: .singleWindow([firstId, secondId], windowId: windowId)
         )
-        let firstTab = WindowTab(id: firstID)
-        let secondTab = WindowTab(id: secondID)
-        let group = WindowTabGroup(topology) {
+        let firstTab = WindowTab(id: firstId)
+        let secondTab = WindowTab(id: secondId)
+        let group = WindowTabGroup(layout) {
             firstTab
             secondTab
         }
@@ -425,10 +500,10 @@ final class MacOSWindowTabsDeclarativeTests: XCTestCase {
         overview.wrappedValue = true
         XCTAssertTrue(group.isTabOverviewVisible)
 
-        topology.wrappedValue = .singleGroup(
-            [secondID, firstID],
-            selectedTabID: secondID,
-            groupID: groupID
+        layout.wrappedValue = .singleWindow(
+            [secondId, firstId],
+            selectedTabId: secondId,
+            windowId: windowId
         )
         XCTAssertIdentical(group.activeNativeWindows.first, secondTab.window)
         XCTAssertIdentical(group.activeNativeWindows.last, firstTab.window)
@@ -436,24 +511,24 @@ final class MacOSWindowTabsDeclarativeTests: XCTestCase {
     }
 
     func testNativeGroupsPreserveControllerIdentityAcrossDetachReorderAndReattach() {
-        let firstGroupID = UUID()
-        let secondGroupID = UUID()
-        let detachedGroupID = UUID()
-        let firstID = UUID()
-        let secondID = UUID()
-        let thirdID = UUID()
-        let topology = State<WindowTabTopology<UUID>>(wrappedValue: .init(
-            groups: [
-                .init(id: firstGroupID, tabIDs: [firstID, secondID], selectedTabID: firstID),
-                .init(id: secondGroupID, tabIDs: [thirdID], selectedTabID: thirdID)
+        let firstWindowId = UUID()
+        let secondWindowId = UUID()
+        let detachedWindowId = UUID()
+        let firstId = UUID()
+        let secondId = UUID()
+        let thirdId = UUID()
+        let layout = State<WindowTabLayout<UUID>>(wrappedValue: .init(
+            windows: [
+                .init(id: firstWindowId, tabIds: [firstId, secondId], selectedTabId: firstId),
+                .init(id: secondWindowId, tabIds: [thirdId], selectedTabId: thirdId)
             ],
-            activeGroupID: firstGroupID
+            activeWindowId: firstWindowId
         ))
-        let firstTab = WindowTab(id: firstID)
+        let firstTab = WindowTab(id: firstId)
         let retainedController = NSViewController()
-        let secondTab = WindowTab(id: secondID) { retainedController }
-        let thirdTab = WindowTab(id: thirdID)
-        let group = WindowTabGroup(topology) {
+        let secondTab = WindowTab(id: secondId, nativeContent: { retainedController })
+        let thirdTab = WindowTab(id: thirdId)
+        let group = WindowTabGroup(layout) {
             firstTab
             secondTab
             thirdTab
@@ -463,22 +538,22 @@ final class MacOSWindowTabsDeclarativeTests: XCTestCase {
         secondTab.materialize()
         XCTAssertNotNil(firstTab.window.tabGroup)
         XCTAssertNotNil(thirdTab.window.tabGroup)
-        XCTAssertNotEqual(group.nativeGroupID(for: firstTab.window), group.nativeGroupID(for: thirdTab.window))
+        XCTAssertNotEqual(group.logicalWindowId(for: firstTab.window), group.logicalWindowId(for: thirdTab.window))
         XCTAssertIdentical(secondTab.window.contentViewController, retainedController)
 
-        _ = group.detachTab(secondID, from: firstGroupID, into: detachedGroupID)
-        XCTAssertEqual(group.nativeGroupID(for: secondTab.window), detachedGroupID)
-        XCTAssertNotEqual(group.nativeGroupID(for: firstTab.window), group.nativeGroupID(for: secondTab.window))
+        _ = group.detachTab(secondId, from: firstWindowId, into: detachedWindowId)
+        XCTAssertEqual(group.logicalWindowId(for: secondTab.window), detachedWindowId)
+        XCTAssertNotEqual(group.logicalWindowId(for: firstTab.window), group.logicalWindowId(for: secondTab.window))
 
-        _ = group.moveTab(secondID, from: detachedGroupID, to: secondGroupID, at: 1)
-        XCTAssertEqual(group.nativeGroupID(for: secondTab.window), secondGroupID)
-        _ = group.moveTab(secondID, from: secondGroupID, to: secondGroupID, at: 0)
+        _ = group.moveTab(secondId, from: detachedWindowId, to: secondWindowId, at: 1)
+        XCTAssertEqual(group.logicalWindowId(for: secondTab.window), secondWindowId)
+        _ = group.moveTab(secondId, from: secondWindowId, to: secondWindowId, at: 0)
         XCTAssertEqual(group.nativeGroup(for: thirdTab.window)?.windows.first, secondTab.window)
         XCTAssertIdentical(secondTab.window.contentViewController, retainedController)
 
-        _ = group.mergeGroup(secondGroupID, into: firstGroupID)
-        XCTAssertEqual(group.nativeGroupID(for: thirdTab.window), firstGroupID)
-        XCTAssertEqual(group.nativeGroupID(for: secondTab.window), firstGroupID)
+        _ = group.mergeWindow(secondWindowId, into: firstWindowId)
+        XCTAssertEqual(group.logicalWindowId(for: thirdTab.window), firstWindowId)
+        XCTAssertEqual(group.logicalWindowId(for: secondTab.window), firstWindowId)
         XCTAssertEqual(group.nativeGroup(for: firstTab.window)?.windows.map(ObjectIdentifier.init), [
             ObjectIdentifier(firstTab.window),
             ObjectIdentifier(secondTab.window),

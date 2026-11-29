@@ -12,11 +12,11 @@ public extension AnyIdentable {
 }
 
 public protocol Identable: Hashable, AnyIdentable {
-    associatedtype ID: Hashable
+    associatedtype Id: Hashable
     
-    typealias IDKey = KeyPath<Self, ID>
+    typealias IdKey = KeyPath<Self, Id>
     
-    static var idKey: IDKey { get }
+    static var idKey: IdKey { get }
 }
 
 extension Identable {
