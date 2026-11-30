@@ -48,15 +48,18 @@ unless PRIMARY explicitly reorders it for a concrete dependency.
 8. **Qt WindowTabGroup / native tabs and tear-out.**
    Status: IN PROGRESS — QWT-01 portable/logical scaffold is LANDED in
    `2de5d8a81ff16b28ca06d6f5dc5a785b7e7b70b3` (`🪚 Add Qt window tab scaffold`).
+   QWT-02 native Qt tab bridge is LANDED in
+   `deff8c563b6e12873337010fed6d7c29544a5110` (`🪚 Add Qt window tab bridge`).
    The accepted Qt build now exposes the frozen `WindowTabLayout`, `Identable`,
    structural BodyBuilder, portable AppBuilder `WindowTabGroup`/dynamic `ForEach`,
    lazy `Window` content boundary, `WindowTab`, `WindowTabGroup`, and ordinary
-   builder-context `ForEach`. QWT-01 intentionally implements no native Qt
-   tab/page runtime. QWT-02 is next: add the owned Qt Widgets native tab bridge
-   substrate with opaque root/window/tab/page lifetime, callbacks, generation
-   fencing, and the audited external `QCloseEvent` interception boundary; then
-   later waves connect Swift reconciliation, dynamic roots and physical drag/
-   tear-out evidence. The frozen common contract includes `WindowTabLayout`
+   builder-context `ForEach`. The accepted QWT-02 substrate now provides opaque
+   root/window/tab lifetime, stable native window/page identity, callbacks,
+   generation/reentrancy fencing, programmatic echo suppression and the audited
+   external `QCloseEvent` interception/cancel/retire boundary. QWT-03 is next:
+   connect that substrate through Swift desired/native reconciliation and
+   structural transactions; later waves retain dynamic roots, atomic close/stress
+   and physical drag/tear-out evidence. The frozen common contract includes `WindowTabLayout`
    window-oriented vocabulary, empty-window semantics, portable BodyBuilder tab
    content, active `Id` spelling, one public builder-context `ForEach`, reactive
    desktop AppBuilder roots with an `empty:` welcome branch, and

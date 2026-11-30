@@ -159,10 +159,17 @@ Active governance-tracked work items.
   as `748483db0a55ca7d1662a7d9d3fb672a880a6ef9` (`🪟 Unify portable window tabs`).
   Qt QWT-01 is now LANDED in `2de5d8a81ff16b28ca06d6f5dc5a785b7e7b70b3`
   (`🪚 Add Qt window tab scaffold`). It adds the Qt portable/logical compile
-  surface and keeps native tab/page presentation explicitly absent. QWT-02 is
-  next and owns the Qt Widgets native bridge substrate, stable page/window/tab
-  handles, callback/generation fencing and close-event interception; later waves
-  connect that substrate to the Swift logical runtime and physical drag/tear-out.
+  surface. QWT-02 is now LANDED in
+  `deff8c563b6e12873337010fed6d7c29544a5110`
+  (`🪚 Add Qt window tab bridge`): the Qt Widgets native bridge substrate now
+  owns opaque root/window/tab handles, stable page/window native identity,
+  callback/generation and reentrancy fencing, programmatic echo suppression,
+  external close interception/cancel and explicit internal retirement. Corrected
+  Swift 6.3.3 Wayland B01-B09 plus the selected 13-case Qt regression gate pass,
+  and the independent final Sol implementation/evidence audit is CLEAN. QWT-03
+  is next and owns Swift desired/native reconciliation and structural
+  transactions; QWT-04/QWT-05 retain atomic close/dynamic-root/stress and real
+  physical Wayland interaction responsibilities respectively.
   Detailed Qt/WinUI parity contracts remain in `.agent/TODO.md`; WinUI first
   requires its production App/Window zero/one/N shell. Push/tag/publication
   remain separate explicit maintainer gates.

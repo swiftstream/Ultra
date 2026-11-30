@@ -95,25 +95,30 @@ production `UltraGTKRuntime` / `UltraGTKCore` split. [NB3][NB4][NB5][NB6]
 
 - `Sources/QtRuntime/BackendMarker.swift` — Qt runtime compile marker for `UltraQtRuntime`.
 - `Sources/QtRuntime/QtRuntimeFoundation.swift` — Swift façade over the owned Qt C ABI for application/event-loop/widget lifecycle, queued quit, window show/title/size, and frozen status values including `invalidArgument = 9`.
-- `Sources/QtRuntimeBridge/Bridge/include/QtRuntimeBridge.h` — owned narrow C ABI for Qt application/event-loop/widget lifetime, native window operations, and status values.
-- `Sources/QtRuntimeBridge/Bridge/QtRuntimeBridge.cpp` — owned Qt 6 Widgets implementation of that ABI, including process-entry-thread checks, any-thread queued quit, one QApplication/N parentless QWidget ownership, and deterministic lifecycle/runtime markers.
+- `Sources/QtRuntime/QtWindowTabsRuntime.swift` — thin Swift façade over the owned native Qt tab bridge: opaque root/window/tab handles, immutable callback snapshots, lifecycle/status operations, stable native instance probes, programmatic tab operations, close interception/cancel/retire operations, and callback-depth fencing.
+- `Sources/QtRuntimeBridge/Bridge/include/QtRuntimeBridge.h` — owned narrow C ABI for Qt application/event-loop/widget lifetime plus the append-only native tab root/window/tab handle and callback/event contract; existing status values 0...9 remain frozen and `callbackActive = 10` is appended.
+- `Sources/QtRuntimeBridge/Bridge/QtRuntimeBridge.cpp` — owned Qt 6 Widgets implementation of that ABI, including process-entry-thread checks, any-thread queued quit, one QApplication/N parentless QWidget ownership, deterministic lifecycle/runtime markers, stable QTabWidget/QTabBar window and QWidget page ownership, programmatic callback suppression, callback-depth fencing, external QCloseEvent hold/dedup/cancel, and explicit non-recursive internal retirement.
 - `Sources/QtRuntimeBridge/Qt6WidgetsSystem/**` — SwiftPM system-library boundary for Qt6Widgets.
 - `Sources/Qt/BackendOverlayMarker.swift` — explicit `UltraQt` overlay boundary.
 - `Sources/Kit/Controllers/LinuxQtApp.swift` — Qt-selected Linux `App` root: evaluates the shared AppBuilder once, materializes zero/one/N Qt Windows, enters the real Qt event loop, and tears down native windows before QApplication. Native `WindowTabGroup` root activation is intentionally deferred beyond QWT-01.
 - `Sources/Kit/Controllers/LinuxQtWindow.swift` — Qt-selected scalar `Window` shell owning one native top-level QWidget with title/size/show/teardown; QWT-01 additionally retains a portable BodyBuilder factory lazily without evaluating or rendering it.
-- `Sources/Kit/Controllers/LinuxQt+WindowTab.swift` — Qt portable/logical `WindowTab` API scaffold: stable `Id`, title/canClose metadata, structural lazy BodyBuilder materialization, and builder surface; no native Qt tab/page object exists yet.
+- `Sources/Kit/Controllers/LinuxQt+WindowTab.swift` — Qt portable/logical `WindowTab` API scaffold: stable `Id`, title/canClose metadata, structural lazy BodyBuilder materialization, and builder surface; QWT-02 now provides the lower-level native page substrate, while desired/native reconciliation remains a later layer.
 - `Sources/Kit/Controllers/LinuxQt+WindowTabForEach.swift` — Qt ordinary builder-context `ForEach` lowering for stable `Identable.Id` tab ownership, source reorder/removal and retained tab identity.
-- `Sources/Kit/Controllers/LinuxQt+WindowTabGroup.swift` — Qt logical `WindowTabGroup` scaffold owning source registration, unique-root tab ownership and `WindowTabLayout` normalization; native QWidget/QTabWidget reconciliation is intentionally deferred.
+- `Sources/Kit/Controllers/LinuxQt+WindowTabGroup.swift` — Qt logical `WindowTabGroup` scaffold owning source registration, unique-root tab ownership and `WindowTabLayout` normalization; QWT-03 desired/native QWidget/QTabWidget reconciliation is intentionally deferred.
 - `Sources/Kit/Structs/LinuxAppBuilder.swift` — common Linux AppBuilder collection contract shared by mutually-exclusive UltraGTK and UltraQt traits, including portable `WindowTabGroup` and dynamic-root `ForEach` representation.
 
-The Qt native App/Window foundation plus QWT-01 portable Window Tabs scaffold are
-integrated and validated on Linux. QWT-01 validation uses Swift 6.3.3 and includes
-8 focused Qt scaffold tests, 11 Qt App/Window regression tests on real Wayland,
-and 44 shared GTK Window Tabs regression tests. Native Qt tab/page presentation,
-callbacks, drag/tear-out, close interception and App-level `WindowTabGroup`
-activation remain QWT-02+ work. Broad Qt/KF6 body/content, controls, layout
-materialization, generator breadth, and public support certification remain
-future work.
+The Qt native App/Window foundation, QWT-01 portable Window Tabs scaffold, and
+QWT-02 native tab bridge substrate are integrated and validated on Linux.
+QWT-02 landed in `deff8c563b6e12873337010fed6d7c29544a5110`
+(`🪚 Add Qt window tab bridge`) with opaque native root/window/tab handles,
+stable QTabWidget/QWidget ownership, callback/generation fencing, programmatic
+echo suppression, external close interception/cancel, and explicit internal
+retirement. Its corrected Swift 6.3.3 Wayland validation passes B01-B09 plus
+13 selected Qt regression cases. QWT-03 remains responsible for Swift
+desired/native reconciliation and structural transactions; later waves own
+atomic close/dynamic roots/stress and real physical Wayland drag/WM-close
+acceptance. Broad Qt/KF6 body/content, controls, layout materialization,
+generator breadth, and public support certification remain future work.
 [NB4][NB10][NB12]
 
 ### Sources/WinRuntime/**, Sources/WinRuntimeBridge/**, Sources/Win/**, and Tools/Win/**
