@@ -1,6 +1,8 @@
-#if os(Linux) && ULTRA_GTK_BACKEND
+#if os(Linux) && (ULTRA_GTK_BACKEND || ULTRA_QT_BACKEND)
 
+#if ULTRA_GTK_BACKEND
 import UltraGTK
+#endif
 
 @MainActor
 public enum BodyBuilderItem {
@@ -26,9 +28,11 @@ public protocol BodyBuilderItemable: AnyObject {
     var bodyBuilderItem: BodyBuilderItem { get }
 }
 
+#if ULTRA_GTK_BACKEND
 extension GTKView: BodyBuilderItemable {
     public var bodyBuilderItem: BodyBuilderItem { .single(self) }
 }
+#endif
 
 @MainActor
 public final class EmptyBodyBuilderItem: BodyBuilderItemable {

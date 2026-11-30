@@ -66,7 +66,7 @@ final class UltraQtIntegrationTests: XCTestCase {
     func testFreshProcessLifecycleScenarios() throws {
         guard ProcessInfo.processInfo.environment[childScenarioKey] == nil else { return }
 
-        for scenario in ["zero", "one", "three", "foundation", "rollback"] {
+        for scenario in ["zero", "one", "lazy-window", "three", "foundation", "rollback"] {
             let child = try runChildScenario(scenario)
             let markers = qtMarkerLines(child.output)
             qtEvidence("QT_CHILD scenario=\(scenario) termination=\(child.terminationStatus)")
@@ -115,6 +115,11 @@ final class UltraQtIntegrationTests: XCTestCase {
                         && $0.contains("window_width=333")
                         && $0.contains("window_height=222")
                 })
+            case "lazy-window":
+                XCTAssertTrue(child.output.contains("QT_LAZY_WINDOW_FACTORY_EVALUATIONS=0"))
+                XCTAssertTrue(child.output.contains("QT_LAZY_WINDOW_FACTORY_RETAINED=true"))
+                assertRealQtPlatform(in: markers)
+                XCTAssertEqual(markers.filter { $0.contains("ULTRA_QT_MARKER WIDGET_SHOWN") }.count, 1)
             case "three":
                 XCTAssertTrue(child.output.contains("QT_APP_WINDOW_COUNT_BEFORE_EXEC=3"))
                 assertRealQtPlatform(in: markers)
@@ -156,6 +161,8 @@ final class UltraQtIntegrationTests: XCTestCase {
                 try UltraQtIntegrationTests.runZeroWindowApp()
             case "one":
                 try UltraQtIntegrationTests.runOneWindowApp()
+            case "lazy-window":
+                try UltraQtIntegrationTests.runLazyWindowContentApp()
             case "three":
                 try UltraQtIntegrationTests.runThreeWindowApp()
             case "foundation":
@@ -254,6 +261,42 @@ final class UltraQtIntegrationTests: XCTestCase {
         XCTAssertEqual(app.bodyEvaluationCount, 1)
         XCTAssertEqual(app._materializedQtWindowCountForTesting, 0)
         XCTAssertEqual(quitStatus, UltraQtRuntimeStatus.ok)
+        qtEvidence("QT_APP_EXIT_CODE=\(exitCode)")
+    }
+
+    @MainActor
+    private static func runLazyWindowContentApp() throws {
+        var factoryEvaluations = 0
+        let window = Window {
+            factoryEvaluations += 1
+            return EmptyBodyBuilderItem()
+        }
+        .title("Lazy content")
+        .size(320, 240)
+
+        XCTAssertTrue(window._hasRetainedBodyFactoryForTesting)
+        XCTAssertEqual(factoryEvaluations, 0)
+
+        let app = QtFixtureApp(content: .windows([window]))
+        var quitStatus: Int32?
+        app._beforeExecForTesting = {
+            XCTAssertEqual(app._materializedQtWindowCountForTesting, 1)
+            XCTAssertEqual(factoryEvaluations, 0)
+            XCTAssertTrue(window._hasRetainedBodyFactoryForTesting)
+            qtEvidence("QT_LAZY_WINDOW_FACTORY_RETAINED=true")
+            let worker = QtThreadStatus()
+            Thread.detachNewThread {
+                worker.complete(UltraQtRuntimeFoundation.appRequestQuit())
+            }
+            quitStatus = worker.wait()
+        }
+
+        let exitCode = app.run()
+        XCTAssertEqual(factoryEvaluations, 0)
+        XCTAssertTrue(window._hasRetainedBodyFactoryForTesting)
+        XCTAssertEqual(app._materializedQtWindowCountForTesting, 0)
+        XCTAssertEqual(quitStatus, UltraQtRuntimeStatus.ok)
+        qtEvidence("QT_LAZY_WINDOW_FACTORY_EVALUATIONS=\(factoryEvaluations)")
         qtEvidence("QT_APP_EXIT_CODE=\(exitCode)")
     }
 

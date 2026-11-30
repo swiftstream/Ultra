@@ -1,6 +1,6 @@
 import Foundation
 
-#if os(macOS) || os(iOS) || os(tvOS) || (os(Linux) && ULTRA_GTK_BACKEND)
+#if os(macOS) || os(iOS) || os(tvOS) || (os(Linux) && (ULTRA_GTK_BACKEND || ULTRA_QT_BACKEND))
 #if !os(macOS) || !ULTRA_TUI_BACKEND
 /// The desired logical window layout shared by native backends.
 public struct WindowTabLayout<TabId: Hashable>: Equatable {

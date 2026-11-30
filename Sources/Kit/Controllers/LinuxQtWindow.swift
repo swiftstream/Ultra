@@ -19,12 +19,22 @@ struct _QtRuntimeFailure: Error, CustomStringConvertible {
 public final class Window: AppBuilderContent {
     private var desiredTitle: String?
     private var desiredSize: (width: Int32, height: Int32)?
+    private var contentFactory: BodyBuilder.SingleView?
     private var nativeHandle: UltraQtWidgetHandle?
     private var hasInstalledQtWindow = false
 
     public var appBuilderContent: AppBuilderItem { .windows([self]) }
 
     public init() {}
+
+    /// Creates a Qt window while retaining portable content for a future runtime wave.
+    public init(@BodyBuilder content: @escaping BodyBuilder.SingleView) {
+        contentFactory = content
+    }
+
+    package var _hasRetainedBodyFactoryForTesting: Bool {
+        contentFactory != nil
+    }
 
     /// Sets this window's title, applying it immediately if the native window is installed.
     ///

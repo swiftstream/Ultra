@@ -9,7 +9,7 @@ public protocol AppBuilderContent {
 public enum AppBuilderItem {
     case none
     case windows([Window])
-#if ULTRA_GTK_BACKEND
+#if ULTRA_GTK_BACKEND || ULTRA_QT_BACKEND
     case windowTabGroup(any AnyWindowTabGroup)
     case dynamicForEach(_AnyAppBuilderForEach)
 #endif
@@ -21,7 +21,7 @@ public enum AppBuilderItem {
             return []
         case .windows(let windows):
             return windows
-#if ULTRA_GTK_BACKEND
+#if ULTRA_GTK_BACKEND || ULTRA_QT_BACKEND
         case .windowTabGroup:
             return []
         case .dynamicForEach:
@@ -73,7 +73,9 @@ package enum _GTKAppBuilderRoot {
     case dynamicRoots(AppBuilderItem)
     case invalid(String)
 }
+#endif
 
+#if ULTRA_GTK_BACKEND || ULTRA_QT_BACKEND
 @MainActor
 public protocol _AnyAppBuilderForEach: AnyObject {}
 
@@ -182,7 +184,7 @@ public struct AppBuilder {
         expression
     }
 
-#if ULTRA_GTK_BACKEND
+#if ULTRA_GTK_BACKEND || ULTRA_QT_BACKEND
     @MainActor
     public static func buildExpression<Item: Identable>(
         _ expression: ForEach<Item>
@@ -221,7 +223,7 @@ public struct AppBuilder {
     }
 }
 
-#if ULTRA_GTK_BACKEND
+#if ULTRA_GTK_BACKEND || ULTRA_QT_BACKEND
 @MainActor
 public final class ForEach<Item: Identable> {
     var _windowTabBuilderCollection: AnyWindowTabCollection?
