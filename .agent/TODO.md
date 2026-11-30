@@ -46,11 +46,11 @@ unless PRIMARY explicitly reorders it for a concrete dependency.
 ### Qt lane
 
 8. **Qt WindowTabGroup / native tabs and tear-out.**
-   Status: HOLD — the common Window Tabs milestone is independently CLEAN and
-   has no remaining implementation/validation blocker, but it has not yet
-   passed its explicit Git staging/commit gate. Qt planning or implementation
-   resumes only after the common milestone is actually committed. The required
-   common contract includes
+   Status: READY FOR PLANNING / IMPLEMENTATION NOT STARTED — the common Window
+   Tabs milestone is independently CLEAN and canonically committed as
+   `748483db0a55ca7d1662a7d9d3fb672a880a6ef9` (`🪟 Unify portable window tabs`).
+   The pre-Qt gate is satisfied. Plan the Qt backend against the frozen common
+   contract before any production implementation. The required common contract includes
    `WindowTabLayout` window-oriented vocabulary, empty-window semantics,
    portable BodyBuilder tab content, active `Id` spelling, one public
    builder-context `ForEach`, reactive desktop AppBuilder roots with an

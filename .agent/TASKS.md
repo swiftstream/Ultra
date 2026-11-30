@@ -148,18 +148,20 @@ Active governance-tracked work items.
   bounded; iOS 12 retains one-window fallback and marks extra windows
   unsupported.
 - Qualification: macOS Swift 6.3.3/6.4 focused suites 19/0 each; iOS scene suite 6/0; iOS 12 compile PASS; byte-identical `SharedProbe.swift` compiles on macOS+iOS; real iPad evidence proves two distinct sessions, same-session restoration after relaunch, and settled permanent discard. GP-F01/F02/F03 corrections are independently CLOSED.
-- Backend parity status: FINAL CLEAN. The NEW SEPARATE GTK R01/F08 closure
-  re-audit closed the last remaining blocker; R02/F03 and R03 remain closed,
-  F01/F02/F04/F05/F06/F07 plus source-vs-layout authority remain preserved,
-  and no additional implementation/recovery/validation loop is required. Final
-  GTK evidence includes two focused terminal regressions, 34/34 native
-  integration tests, and one full UltraGTK suite at 389 tests / 2 unchanged
-  reserved skips / 0 failures on real Wayland with explicit Swift 6.3.3. The
-  common milestone now waits only on the explicit Git staging/commit gate. Qt
-  WindowTabGroup planning/implementation remains HOLD until the common milestone
-  is actually committed. Detailed Qt/WinUI deferred parity contracts remain in
-  `.agent/TODO.md`; WinUI first requires its production App/Window zero/one/N
-  shell. Push/tag/publication remain separate explicit maintainer gates.
+- Backend parity status: FINAL CLEAN / COMMON MILESTONE COMMITTED. The NEW
+  SEPARATE GTK R01/F08 closure re-audit closed the last remaining blocker;
+  R02/F03 and R03 remain closed, F01/F02/F04/F05/F06/F07 plus source-vs-layout
+  authority remain preserved, and no additional common implementation/recovery/
+  validation loop is required. Final GTK evidence includes two focused terminal
+  regressions, 34/34 native integration tests, and one full UltraGTK suite at
+  389 tests / 2 unchanged reserved skips / 0 failures on real Wayland with
+  explicit Swift 6.3.3. The common portable Window Tabs milestone is committed
+  as `748483db0a55ca7d1662a7d9d3fb672a880a6ef9` (`🪟 Unify portable window tabs`).
+  Qt WindowTabGroup planning is now OPEN against that frozen contract; Qt
+  implementation remains a separate backend milestone. Detailed Qt/WinUI
+  parity contracts remain in `.agent/TODO.md`; WinUI first requires its
+  production App/Window zero/one/N shell. Push/tag/publication remain separate
+  explicit maintainer gates.
 
 ### GTK-WINDOWTABGROUP-001 — GTK WindowTabGroup native tabs
 

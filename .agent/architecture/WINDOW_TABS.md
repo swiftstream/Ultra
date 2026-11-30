@@ -300,6 +300,8 @@ The 2026-11-29 NEW SEPARATE final GTK R01/F08 closure re-audit is CLEAN.
 R01/F08, R02/F03 and R03 are closed; the earlier F01/F02/F04/F05/F06/F07
 closures and source-vs-layout authority are preserved. No additional
 implementation/recovery/validation loop is required. The common Window Tabs
-milestone is therefore source/evidence accepted and waits only on the explicit
-Git staging/commit gate. Qt planning/implementation remains HOLD until that
-common milestone is actually committed.
+milestone is canonically committed as `748483db0a55ca7d1662a7d9d3fb672a880a6ef9`
+(`🪟 Unify portable window tabs`). The pre-Qt gate is therefore complete: Qt
+WindowTabGroup planning may proceed against this frozen portable contract.
+Qt WindowTabGroup implementation remains a separate backend milestone and must
+not change the common public model merely to fit Qt.
