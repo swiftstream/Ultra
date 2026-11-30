@@ -1504,6 +1504,90 @@ final class DynamicContentReorderRegressionTests: XCTestCase {
         XCTAssertNil(stack)
     }
 
+    // MARK: WS1 FOREACH_SCALABLE_DELTA - strengthened permanent oracles
+
+    func testWS1PrependDelta() {
+        let channel = PublicChannel(initial: [1, 2, 3])
+        channel.mutate([0, 1, 2, 3])
+
+        XCTAssertEqual(channel.latest, Delta(deletions: [], insertions: [0], modifications: []))
+        XCTAssertEqual(structuralReplay(old: [1, 2, 3], new: [0, 1, 2, 3], delta: channel.latest ?? .empty), [0, 1, 2, 3])
+    }
+
+    func testWS1MiddleInsertionDelta() {
+        let channel = PublicChannel(initial: [1, 2, 3])
+        channel.mutate([1, 2, 9, 3])
+
+        XCTAssertEqual(channel.latest, Delta(deletions: [], insertions: [2], modifications: []))
+        XCTAssertEqual(structuralReplay(old: [1, 2, 3], new: [1, 2, 9, 3], delta: channel.latest ?? .empty), [1, 2, 9, 3])
+    }
+
+    func testWS1BatchDeletionDelta() {
+        let channel = PublicChannel(initial: [1, 2, 3, 4, 5])
+        channel.mutate([1, 4])
+
+        XCTAssertEqual(channel.latest, Delta(deletions: [1, 2, 4], insertions: [], modifications: []))
+        XCTAssertEqual(structuralReplay(old: [1, 2, 3, 4, 5], new: [1, 4], delta: channel.latest ?? .empty), [1, 4])
+    }
+
+    func testWS1SmallSubsetReorderDelta() {
+        let channel = PublicChannel(initial: [1, 2, 3, 4, 5])
+        channel.mutate([1, 3, 2, 4, 5])
+
+        XCTAssertEqual(channel.latest, Delta(deletions: [1], insertions: [2], modifications: []))
+        XCTAssertEqual(structuralReplay(old: [1, 2, 3, 4, 5], new: [1, 3, 2, 4, 5], delta: channel.latest ?? .empty), [1, 3, 2, 4, 5])
+    }
+
+    func testWS1DuplicateIdentableIDsWithUnchangedPayloadsStayExactMatches() {
+        let channel = PublicChannel(initial: [
+            IdentifiableRow(id: 1, payload: "a"),
+            IdentifiableRow(id: 1, payload: "a"),
+        ])
+        channel.mutate([
+            IdentifiableRow(id: 1, payload: "a"),
+            IdentifiableRow(id: 1, payload: "a"),
+        ])
+
+        XCTAssertEqual(channel.handlerCount, 0, "equal duplicate-ID rows are exact matches, not modifications")
+        XCTAssertEqual(channel.events.count, 0)
+    }
+
+    func testWS1DuplicateIdentableIDsWithModifiedPayloadsPairFIFO() {
+        let old = [
+            IdentifiableRow(id: 1, payload: "a"),
+            IdentifiableRow(id: 1, payload: "b"),
+        ]
+        let new = [
+            IdentifiableRow(id: 1, payload: "c"),
+            IdentifiableRow(id: 1, payload: "d"),
+        ]
+        let channel = PublicChannel(initial: old)
+        channel.mutate(new)
+
+        XCTAssertEqual(channel.latest, Delta(deletions: [], insertions: [], modifications: [0, 1]), "duplicate IDs pair FIFO one-to-one without reorder")
+        XCTAssertEqual(structuralReplay(old: old, new: new, delta: channel.latest ?? .empty), new)
+    }
+
+    func testWS1RepeatedRunsReturnIdenticalDeltas() {
+        let old = [
+            IdentifiableRow(id: 1, payload: "a"),
+            IdentifiableRow(id: 2, payload: "b"),
+            IdentifiableRow(id: 3, payload: "c"),
+        ]
+        let new = [
+            IdentifiableRow(id: 3, payload: "c"),
+            IdentifiableRow(id: 1, payload: "a2"),
+            IdentifiableRow(id: 2, payload: "b"),
+        ]
+
+        let first = PublicChannel(initial: old)
+        first.mutate(new)
+        let second = PublicChannel(initial: old)
+        second.mutate(new)
+
+        XCTAssertEqual(first.events, second.events, "repeated runs must return identical deltas")
+    }
+
     // MARK: Section 13 - external AnyForEach compatibility (EX01/EX02)
 
     func testEX01AndEX02ExternalConformerUsesPublicShapeOnly() {

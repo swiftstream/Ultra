@@ -1,5 +1,6 @@
 #if os(macOS) || os(iOS) || os(tvOS)
 #if !os(macOS) || !ULTRA_TUI_BACKEND
+import UltraCore
 #if os(macOS)
 import AppKit
 #else
@@ -214,140 +215,17 @@ extension ForEach: AnyForEach {
 
 // MARK: - Structural delta computation
 
-private enum _ForEachReorderPairKind {
-    case unchangedCommon
-    case sameIdModified
-}
-
-private struct _ForEachReorderPair {
-    let oldIndex: Int
-    let newIndex: Int
-    let kind: _ForEachReorderPairKind
-}
-
 extension ForEach {
     static func _structuralDelta(from old: [Item], to new: [Item]) -> _ForEachStructuralDelta {
-        let diff = old.difference(new)
-        let baselineDeletions = diff.removed.compactMap { $0.index }
-        let baselineInsertions = diff.inserted.compactMap { $0.index }
-        let baselineModifications = diff.modified.compactMap { $0.index }
-
-        var oldUsed = [Bool](repeating: false, count: old.count)
-        var newUsed = [Bool](repeating: false, count: new.count)
-        var pairs: [_ForEachReorderPair] = []
-
-        for oldIndex in old.indices {
-            let oldValue = old[oldIndex]
-
-            for newIndex in new.indices where !newUsed[newIndex] {
-                guard AnyHashable(oldValue) == AnyHashable(new[newIndex]) else { continue }
-                oldUsed[oldIndex] = true
-                newUsed[newIndex] = true
-                pairs.append(.init(oldIndex: oldIndex, newIndex: newIndex, kind: .unchangedCommon))
-                break
-            }
-        }
-
-        for newIndex in new.indices where !newUsed[newIndex] {
-            guard let newIdentable = new[newIndex] as? AnyIdentable else { continue }
-            let target = newIdentable.identValue()
-
-            for oldIndex in old.indices where !oldUsed[oldIndex] {
-                guard let oldIdentable = old[oldIndex] as? AnyIdentable else { continue }
-                guard oldIdentable.identValue() == target else { continue }
-                oldUsed[oldIndex] = true
-                newUsed[newIndex] = true
-                pairs.append(.init(oldIndex: oldIndex, newIndex: newIndex, kind: .sameIdModified))
-                break
-            }
-        }
-
-        let orderedPairs = pairs.sorted { $0.oldIndex < $1.oldIndex }
-        let matchedNewIndexes = orderedPairs.map(\.newIndex)
-
-        var hasRelativeReorder = false
-        if matchedNewIndexes.count > 1 {
-            for index in 1..<matchedNewIndexes.count where matchedNewIndexes[index] < matchedNewIndexes[index - 1] {
-                hasRelativeReorder = true
-                break
-            }
-        }
-
-        guard hasRelativeReorder else {
-            return _ForEachStructuralDelta(
-                deletions: baselineDeletions,
-                insertions: baselineInsertions,
-                modifications: baselineModifications
-            )
-        }
-
-        let stableCandidates = orderedPairs.filter { $0.kind == .unchangedCommon }
-        let positions = stableCandidates.map(\.newIndex)
-
-        var suffixLen = [Int](repeating: 1, count: stableCandidates.count)
-        if !stableCandidates.isEmpty {
-            for i in stride(from: stableCandidates.count - 2, through: 0, by: -1) {
-                var best = 0
-                for j in (i + 1)..<stableCandidates.count where positions[j] > positions[i] {
-                    best = max(best, suffixLen[j])
-                }
-                suffixLen[i] = 1 + best
-            }
-        }
-        let longest = suffixLen.max() ?? 0
-
-        var selectedStable = [Bool](repeating: false, count: stableCandidates.count)
-        var previousCandidatePosition = -1
-        var previousNewIndex = -1
-        var remaining = longest
-
-        while remaining > 0 {
-            var chosen = -1
-            for i in (previousCandidatePosition + 1)..<stableCandidates.count {
-                guard positions[i] > previousNewIndex, suffixLen[i] >= remaining else { continue }
-                if chosen < 0 {
-                    chosen = i
-                } else if positions[i] < positions[chosen]
-                            || (positions[i] == positions[chosen] && stableCandidates[i].oldIndex < stableCandidates[chosen].oldIndex) {
-                    chosen = i
-                }
-            }
-            guard chosen >= 0 else { break }
-            selectedStable[chosen] = true
-            previousCandidatePosition = chosen
-            previousNewIndex = positions[chosen]
-            remaining -= 1
-        }
-
-        var replacementOldIndexes: [Int] = []
-        var replacementNewIndexes: [Int] = []
-
-        for pair in orderedPairs where pair.kind == .sameIdModified {
-            replacementOldIndexes.append(pair.oldIndex)
-            replacementNewIndexes.append(pair.newIndex)
-        }
-
-        for (position, pair) in stableCandidates.enumerated() where !selectedStable[position] {
-            replacementOldIndexes.append(pair.oldIndex)
-            replacementNewIndexes.append(pair.newIndex)
-        }
-
-        var deletions = Set(baselineDeletions)
-        var insertions = Set(baselineInsertions)
-        var modifications = Set(baselineModifications)
-
-        for oldIndex in replacementOldIndexes {
-            deletions.insert(oldIndex)
-        }
-        for newIndex in replacementNewIndexes {
-            insertions.insert(newIndex)
-            modifications.remove(newIndex)
-        }
-
+        let delta = _collectionStructuralDelta(
+            old: old,
+            new: new,
+            identity: { ($0 as? AnyIdentable)?.identValue() }
+        )
         return _ForEachStructuralDelta(
-            deletions: deletions.sorted(),
-            insertions: insertions.sorted(),
-            modifications: modifications.sorted()
+            deletions: delta.deletions,
+            insertions: delta.insertions,
+            modifications: delta.modifications
         )
     }
 

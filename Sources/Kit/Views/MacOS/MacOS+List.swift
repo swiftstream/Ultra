@@ -224,21 +224,36 @@ open class UList: UScrollView,
         return nil
     }
 
+    private func addRowContent(
+        _ item: BodyBuilderItemable,
+        to root: UStackView
+    ) {
+        let initialArrangedSubviewCount = root.arrangedSubviews.count
+        root.add(item: item)
+
+        for child in root.arrangedSubviews.dropFirst(initialArrangedSubviewCount) {
+            child.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([
+                child.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+                child.trailingAnchor.constraint(equalTo: root.trailingAnchor)
+            ])
+        }
+    }
+
     private func rowRoot(for section: _UListSection, localRow: Int) -> UStackView {
         let root = UStackView()
             .orientation(.vertical)
-            .alignment(.width)
             .distribution(.fill)
             .spacing(0)
 
         switch section {
         case .single(let view):
-            root.add(item: view)
+            addRowContent(view, to: root)
         case .multiple(let views):
             let visibleViews = views.filter { !$0.isHidden }
-            root.add(item: visibleViews[localRow])
+            addRowContent(visibleViews[localRow], to: root)
         case .forEach(let forEach):
-            root.add(item: forEach.items(at: localRow))
+            addRowContent(forEach.items(at: localRow), to: root)
         }
         return root
     }

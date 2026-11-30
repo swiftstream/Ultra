@@ -1,6 +1,7 @@
 #if os(macOS) || os(iOS) || os(tvOS)
 #if !os(macOS) || !ULTRA_TUI_BACKEND
 import Foundation
+import UltraCore
 
 extension Array {
     public struct DiffItem<V> {
@@ -85,10 +86,40 @@ extension Array {
     }
 }
 extension Array where Element: Hashable {
+    /// Ordinary Hashable equality difference. Routed through the shared
+    /// backend-neutral occurrence matcher (Sources/Core/CollectionStructuralDelta.swift);
+    /// the comparator overloads above intentionally keep their legacy semantics.
     public func difference<T2: Hashable>(_ new: [T2]) -> DiffResult<Element, T2> {
-        difference(self, new, withValues: {
-            AnyHashable($0) == AnyHashable($1)
-        })
+        let match = _collectionOccurrenceMatch(
+            old: self,
+            new: new,
+            exactKeyOfOld: { AnyHashable($0) },
+            exactKeyOfNew: { AnyHashable($0) },
+            identityOfOld: { ($0 as? AnyIdentable)?.identValue() },
+            identityOfNew: { ($0 as? AnyIdentable)?.identValue() }
+        )
+
+        var common: [(old: Element, new: T2)] = []
+        let exactPairs = match.pairs.filter { $0.kind == .exact }.sorted { $0.oldIndex < $1.oldIndex }
+        common.reserveCapacity(exactPairs.count)
+        for pair in exactPairs {
+            common.append((old: self[pair.oldIndex], new: new[pair.newIndex]))
+        }
+
+        let removed = match.unmatchedOldIndexes.map { DiffItem(index: $0, value: self[$0]) }
+        let inserted = match.unmatchedNewIndexes.map { DiffItem(index: $0, value: new[$0]) }
+
+        let modified = match.pairs
+            .filter { $0.kind == .sameIdentityModified }
+            .sorted { $0.newIndex < $1.newIndex }
+            .map { DiffItem(index: $0.newIndex, value: new[$0.newIndex]) }
+
+        return DiffResult(
+            common: common,
+            removed: removed,
+            inserted: inserted,
+            modified: modified
+        )
     }
 }
 #endif

@@ -284,6 +284,73 @@ final class MacOSListDeclarativeTests: XCTestCase {
         _ = list
     }
 
+    func testSingleIntrinsicWidthRowChildFillsRootEdges() {
+        ensureUltraApplication()
+        let child = UText("small")
+        let table = NSTableView(frame: .zero)
+        let list = UList(tableView: table) { child }
+        let cell = table.view(
+            atColumn: 0,
+            row: 0,
+            makeIfNecessary: true
+        ) as? NSTableCellView
+        let root = cell?.subviews.first as? UStackView
+        let directChild = root?.arrangedSubviews.first
+
+        XCTAssertTrue(directChild === child)
+        XCTAssertFalse(directChild?.translatesAutoresizingMaskIntoConstraints ?? true)
+        XCTAssertTrue(hasActiveRequiredEdgeConstraint(
+            from: child,
+            to: root,
+            attribute: .leading
+        ))
+        XCTAssertTrue(hasActiveRequiredEdgeConstraint(
+            from: child,
+            to: root,
+            attribute: .trailing
+        ))
+        _ = list
+    }
+
+    func testForEachMultipleTopLevelChildrenFillRootEdges() {
+        ensureUltraApplication()
+        let state = State<[ListProbeItem]>(wrappedValue: [
+            ListProbeItem(id: UUID(), text: "text")
+        ])
+        let table = NSTableView(frame: .zero)
+        let list = UList(tableView: table) {
+            UForEach(state) { item in
+                UView()
+                UText(item.text)
+            }
+        }
+        let cell = table.view(
+            atColumn: 0,
+            row: 0,
+            makeIfNecessary: true
+        ) as? NSTableCellView
+        let root = cell?.subviews.first as? UStackView
+        let directChildren = root?.arrangedSubviews ?? []
+
+        XCTAssertEqual(directChildren.count, 2)
+        XCTAssertTrue(directChildren.first is UView)
+        XCTAssertTrue(directChildren.last is UText)
+        for child in directChildren {
+            XCTAssertFalse(child.translatesAutoresizingMaskIntoConstraints)
+            XCTAssertTrue(hasActiveRequiredEdgeConstraint(
+                from: child,
+                to: root,
+                attribute: .leading
+            ))
+            XCTAssertTrue(hasActiveRequiredEdgeConstraint(
+                from: child,
+                to: root,
+                attribute: .trailing
+            ))
+        }
+        _ = list
+    }
+
     func testScrollToBottomIsSafeForEmptyList() {
         ensureUltraApplication()
         let table = RecordingTableView(frame: .zero)
@@ -362,6 +429,25 @@ final class MacOSListDeclarativeTests: XCTestCase {
         let finalListeners = Array(forEach.statesValues.heldListeners.values)
         XCTAssertEqual(finalListeners.count, 3)
         XCTAssertEqual(Set(finalListeners.map(\StateListener.id)), initialIDs)
+    }
+
+    private func hasActiveRequiredEdgeConstraint(
+        from child: NSView,
+        to root: NSView?,
+        attribute: NSLayoutConstraint.Attribute
+    ) -> Bool {
+        guard let root else { return false }
+        return root.constraints.contains { constraint in
+            constraint.isActive &&
+                constraint.priority == .required &&
+                constraint.relation == .equal &&
+                constraint.firstAttribute == attribute &&
+                constraint.secondAttribute == attribute &&
+                (constraint.firstItem as? NSView) === child &&
+                (constraint.secondItem as? NSView) === root &&
+                constraint.multiplier == 1 &&
+                constraint.constant == 0
+        }
     }
 
     private func listTextValues(in list: UList) -> [String] {

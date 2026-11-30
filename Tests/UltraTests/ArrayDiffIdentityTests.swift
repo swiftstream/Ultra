@@ -192,5 +192,85 @@ final class ArrayDiffIdentityTests: XCTestCase {
         let modifiedIndexes = diff.modified.map { $0.index }.sorted()
         XCTAssertEqual(modifiedIndexes, [0, 1])
     }
+
+    // MARK: - WS1 FOREACH_SCALABLE_DELTA - ordinary cross-type preservation
+    // (behavior recorded from the frozen preimage benchmark harness; not guessed)
+
+    func testWS1CrossTypeIntVsDoubleRecordedBehaviorPreserved() {
+        let diff = [1, 2, 3].difference([2.0, 3.0, 4.0])
+
+        XCTAssertEqual(diff.common.count, 2)
+        XCTAssertEqual(diff.removed.map { $0.index }.sorted(), [0])
+        XCTAssertEqual(diff.inserted.map { $0.index }.sorted(), [2])
+        XCTAssertTrue(diff.modified.isEmpty)
+    }
+
+    func testWS1CrossTypeIntVsUIntRecordedBehaviorPreserved() {
+        let diff = [1, 2, 3].difference([2 as UInt, 3 as UInt, 4 as UInt])
+
+        XCTAssertEqual(diff.common.count, 2)
+        XCTAssertEqual(diff.removed.map { $0.index }.sorted(), [0])
+        XCTAssertEqual(diff.inserted.map { $0.index }.sorted(), [2])
+        XCTAssertTrue(diff.modified.isEmpty)
+    }
+
+    func testWS1CrossTypeSameTypeNumericBehaviorPreserved() {
+        let diff = [1, 2, 3].difference([2, 3, 4])
+
+        XCTAssertEqual(diff.common.count, 2)
+        XCTAssertEqual(diff.removed.map { $0.index }.sorted(), [0])
+        XCTAssertEqual(diff.inserted.map { $0.index }.sorted(), [2])
+        XCTAssertTrue(diff.modified.isEmpty)
+    }
+
+    func testWS1CrossTypeIdenticalIntsRemainAllCommon() {
+        let diff = [1, 2, 3].difference([1, 2, 3])
+
+        XCTAssertEqual(diff.common.count, 3)
+        XCTAssertTrue(diff.removed.isEmpty)
+        XCTAssertTrue(diff.inserted.isEmpty)
+        XCTAssertTrue(diff.modified.isEmpty)
+    }
+
+    func testWS1ExactEqualityWinsBeforeIdentityModificationInOrdinaryDifference() {
+        let old = [
+            IdentifiedItem(id: .init(rawValue: 1), title: "a"),
+            IdentifiedItem(id: .init(rawValue: 1), title: "b"),
+        ]
+        let new = [
+            IdentifiedItem(id: .init(rawValue: 1), title: "c"),
+            IdentifiedItem(id: .init(rawValue: 1), title: "a"),
+        ]
+        let diff = old.difference(new)
+
+        // Exact equality pairs old "a" with new "a"; the remaining duplicate ID
+        // pairs FIFO as a same-identity modification. Ordinary difference has
+        // no reorder stabilization, so it stays a modification (never a
+        // structural delete+insert pair).
+        XCTAssertEqual(diff.common.count, 1)
+        XCTAssertEqual(diff.common.first?.old.title, "a")
+        XCTAssertEqual(diff.common.first?.new.title, "a")
+        XCTAssertTrue(diff.removed.isEmpty)
+        XCTAssertTrue(diff.inserted.isEmpty)
+        XCTAssertEqual(diff.modified.map { $0.index }, [0])
+        XCTAssertEqual(diff.modified.first?.value.title, "c")
+    }
+
+    func testWS1DuplicateIdentableModificationsPairFIFOInNewOrder() {
+        let old = [
+            IdentifiedItem(id: .init(rawValue: 1), title: "Old A"),
+            IdentifiedItem(id: .init(rawValue: 1), title: "Old B"),
+        ]
+        let new = [
+            IdentifiedItem(id: .init(rawValue: 1), title: "New A"),
+            IdentifiedItem(id: .init(rawValue: 1), title: "New B"),
+        ]
+        let diff = old.difference(new)
+
+        XCTAssertEqual(diff.modified.map { $0.index }, [0, 1], "modified entries stay in new-index order")
+        XCTAssertEqual(diff.modified.map { $0.value.title }, ["New A", "New B"], "FIFO identity pairing is deterministic")
+        XCTAssertTrue(diff.removed.isEmpty)
+        XCTAssertTrue(diff.inserted.isEmpty)
+    }
 }
 #endif
