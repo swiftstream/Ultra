@@ -298,10 +298,14 @@ The pre-Qt common correction is complete when all of the following are green:
 
 The 2026-11-29 NEW SEPARATE final GTK R01/F08 closure re-audit is CLEAN.
 R01/F08, R02/F03 and R03 are closed; the earlier F01/F02/F04/F05/F06/F07
-closures and source-vs-layout authority are preserved. No additional
+closures and source-vs-layout authority are preserved. No additional common
 implementation/recovery/validation loop is required. The common Window Tabs
 milestone is canonically committed as `748483db0a55ca7d1662a7d9d3fb672a880a6ef9`
-(`🪟 Unify portable window tabs`). The pre-Qt gate is therefore complete: Qt
-WindowTabGroup planning may proceed against this frozen portable contract.
-Qt WindowTabGroup implementation remains a separate backend milestone and must
-not change the common public model merely to fit Qt.
+(`🪟 Unify portable window tabs`). Qt QWT-01 is canonically committed as
+`2de5d8a81ff16b28ca06d6f5dc5a785b7e7b70b3` (`🪚 Add Qt window tab scaffold`):
+`WindowTabLayout`, `Identable`, structural `BodyBuilder`, portable AppBuilder
+roots, `WindowTab`, `WindowTabGroup`, and ordinary builder-context `ForEach`
+now compile under `ULTRA_QT_BACKEND` without claiming native tab/page rendering.
+The next Qt milestone is QWT-02: the owned Qt Widgets native tab bridge substrate
+and lifecycle/callback boundary. Qt implementation must continue to preserve
+this frozen common public model rather than changing it to fit backend mechanics.

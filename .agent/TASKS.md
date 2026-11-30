@@ -157,11 +157,15 @@ Active governance-tracked work items.
   389 tests / 2 unchanged reserved skips / 0 failures on real Wayland with
   explicit Swift 6.3.3. The common portable Window Tabs milestone is committed
   as `748483db0a55ca7d1662a7d9d3fb672a880a6ef9` (`🪟 Unify portable window tabs`).
-  Qt WindowTabGroup planning is now OPEN against that frozen contract; Qt
-  implementation remains a separate backend milestone. Detailed Qt/WinUI
-  parity contracts remain in `.agent/TODO.md`; WinUI first requires its
-  production App/Window zero/one/N shell. Push/tag/publication remain separate
-  explicit maintainer gates.
+  Qt QWT-01 is now LANDED in `2de5d8a81ff16b28ca06d6f5dc5a785b7e7b70b3`
+  (`🪚 Add Qt window tab scaffold`). It adds the Qt portable/logical compile
+  surface and keeps native tab/page presentation explicitly absent. QWT-02 is
+  next and owns the Qt Widgets native bridge substrate, stable page/window/tab
+  handles, callback/generation fencing and close-event interception; later waves
+  connect that substrate to the Swift logical runtime and physical drag/tear-out.
+  Detailed Qt/WinUI parity contracts remain in `.agent/TODO.md`; WinUI first
+  requires its production App/Window zero/one/N shell. Push/tag/publication
+  remain separate explicit maintainer gates.
 
 ### GTK-WINDOWTABGROUP-001 — GTK WindowTabGroup native tabs
 
