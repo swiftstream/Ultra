@@ -2,6 +2,28 @@
 
 import Foundation
 import UltraCore
+import UltraQtRuntime
+
+@MainActor
+package protocol _QtWindowTabGroupRuntimeBinding: AnyWindowTabGroup {
+    var _qtMaterializedWindowCount: Int { get }
+    func _qtInstallRuntime() throws
+    func _qtShowRuntime() throws
+    func _qtTeardownRuntime() -> Int32
+}
+
+@MainActor
+package struct _QtWindowTabGroupSnapshot<Id: Hashable> {
+    package struct Window {
+        package let id: UUID
+        package let tabIds: [AnyHashable]
+        package let selectedTabId: AnyHashable?
+    }
+
+    package let windows: [Window]
+    package let activeWindowId: UUID?
+    package let tabs: [AnyHashable: AnyWindowTab]
+}
 
 @MainActor
 private struct _QtWindowTabOwnershipRegistry {
@@ -61,10 +83,10 @@ private struct _QtWindowTabOwnershipRegistry {
     }
 }
 
-/// A portable Qt WindowTabGroup model; QWT-01 installs no native presentation runtime.
+/// A Qt WindowTabGroup whose native presentation is owned by a private root runtime.
 @MainActor
 public final class WindowTabGroup<Id: Hashable>: AppBuilderContent, AnyWindowTabGroup,
-    WindowTabGroupRuntime {
+    WindowTabGroupRuntime, _QtWindowTabGroupRuntimeBinding {
     public var appBuilderContent: AppBuilderItem { .windowTabGroup(self) }
     public let layoutState: UState<WindowTabLayout<Id>>
 
@@ -73,9 +95,12 @@ public final class WindowTabGroup<Id: Hashable>: AppBuilderContent, AnyWindowTab
     private var tabRegistrationOrder: [AnyHashable] = []
     private var tabOwnership = _QtWindowTabOwnershipRegistry()
     private var collections: [AnyWindowTabCollection] = []
+    private var metadataObservations: [AnyHashable: (any _QtWindowTabMetadataObserver, UUID)] = [:]
     private let emptyWindowContent: ((UUID) -> BodyBuilder.Result)?
     private var onCloseRequestHandler: ((Id, UUID) -> WindowTabCloseDecision)?
     private var isApplyingLayout = false
+    private var isUpdatingSource = false
+    private var qtRuntime: _QtWindowTabGroupRuntime<Id>?
 
     private init(
         _ layout: UState<WindowTabLayout<Id>>,
@@ -141,9 +166,184 @@ public final class WindowTabGroup<Id: Hashable>: AppBuilderContent, AnyWindowTab
         tabRegistrationOrder
     }
 
-    /// Keeps the common root hook logical-only until the Qt runtime wave exists.
+    package var _qtMaterializedWindowCount: Int {
+        qtRuntime?.windowCount ?? 0
+    }
+
+    /// Activates this root's Qt-native window/tab presentation.
     public func activate() {
+        do {
+            try _qtInstallRuntime()
+            try _qtShowRuntime()
+        } catch {
+            preconditionFailure("Qt WindowTabGroup activation failed: \(error)")
+        }
+    }
+
+    package func _qtInstallRuntime() throws {
+        guard qtRuntime == nil else { return }
         normalizeLayoutToRegisteredTabs()
+        let runtime = _QtWindowTabGroupRuntime(owner: self)
+        qtRuntime = runtime
+        try runtime.install()
+    }
+
+    package func _qtShowRuntime() throws {
+        guard let qtRuntime else {
+            throw _QtRuntimeFailure(operation: "Qt WindowTabGroup show without installation", status: nil)
+        }
+        try qtRuntime.showWindows()
+    }
+
+    package func _qtTeardownRuntime() -> Int32 {
+        guard let qtRuntime else { return UltraQtRuntimeStatus.ok }
+        let status = qtRuntime.teardown()
+        if status == UltraQtRuntimeStatus.ok {
+            self.qtRuntime = nil
+        }
+        return status
+    }
+
+    package func _qtSnapshot() -> _QtWindowTabGroupSnapshot<Id> {
+        let layout = layoutState.wrappedValue
+        return _QtWindowTabGroupSnapshot(
+            windows: layout.windows.map {
+                .init(
+                    id: $0.id,
+                    tabIds: $0.tabIds.map { AnyHashable($0) },
+                    selectedTabId: $0.selectedTabId.map { AnyHashable($0) }
+                )
+            },
+            activeWindowId: layout.activeWindowId,
+            tabs: tabs
+        )
+    }
+
+    package func _qtTestingSnapshot() -> _QtWindowTabGroupTestingSnapshot? {
+        qtRuntime?.testingSnapshot()
+    }
+
+    package func _qtTakeSettledNativeObservationsForTesting() -> [UltraQtTabEventSnapshot] {
+        qtRuntime?.takeSettledNativeObservations() ?? []
+    }
+
+    package func _qtTakeSettlementCallbackDepthsForTesting() -> [UInt32] {
+        qtRuntime?.takeSettlementCallbackDepthsForTesting() ?? []
+    }
+
+    package func _qtTakeSettledNativeActivationObservationsForTesting() -> [UltraQtTabEventSnapshot] {
+        qtRuntime?.takeSettledNativeActivationObservationsForTesting() ?? []
+    }
+
+    package func _qtTakeActivationSettlementCallbackDepthsForTesting() -> [UInt32] {
+        qtRuntime?.takeActivationSettlementCallbackDepthsForTesting() ?? []
+    }
+
+    package func _qtLastReceivedActivationEventSequenceForTesting() -> UInt64 {
+        qtRuntime?.lastReceivedActivationEventSequenceForTesting() ?? 0
+    }
+
+    package func _qtDesiredStateDidChange() {
+        qtRuntime?.desiredStateDidChange()
+    }
+
+    package func _qtCommitNativeSelection(_ tabId: AnyHashable, in windowId: UUID) {
+        guard let typedTabId = tabId.base as? Id else { return }
+        let current = layoutState.wrappedValue
+        guard let window = current.windows.first(where: {
+            $0.id == windowId && $0.tabIds.contains(typedTabId)
+        }) else { return }
+        guard window.selectedTabId != typedTabId else { return }
+        let windows = current.windows.map { value -> WindowTabLayout<Id>.Window in
+            guard value.id == windowId else { return value }
+            return .init(id: value.id, tabIds: value.tabIds, selectedTabId: typedTabId)
+        }
+        writeLayout(WindowTabLayout(windows: windows, activeWindowId: current.activeWindowId))
+    }
+
+    package func _qtCommitNativeActiveWindow(_ windowId: UUID) {
+        let current = layoutState.wrappedValue
+        guard current.activeWindowId != windowId,
+              current.windows.contains(where: { $0.id == windowId }) else { return }
+        writeLayout(WindowTabLayout(windows: current.windows, activeWindowId: windowId))
+    }
+
+    package func _qtCommitNativeOrder(_ orderedTabIds: [AnyHashable], in windowId: UUID) {
+        let current = layoutState.wrappedValue
+        guard let target = current.windows.first(where: { $0.id == windowId }),
+              orderedTabIds.count == target.tabIds.count,
+              Set(orderedTabIds) == Set(target.tabIds.map { AnyHashable($0) }) else { return }
+        let typedIds = orderedTabIds.compactMap { $0.base as? Id }
+        guard typedIds.count == orderedTabIds.count else { return }
+        let windows = current.windows.map { value -> WindowTabLayout<Id>.Window in
+            guard value.id == windowId else { return value }
+            let selected = value.selectedTabId.flatMap {
+                typedIds.contains($0) ? $0 : nil
+            } ?? typedIds.first
+            return .init(id: value.id, tabIds: typedIds, selectedTabId: selected)
+        }
+        let next = WindowTabLayout(windows: windows, activeWindowId: current.activeWindowId)
+        if next != current {
+            writeLayout(next)
+        }
+        mirrorCollectionRelativeOrderToLayout()
+    }
+
+    package func _qtCommitNativeMove(
+        _ tabId: AnyHashable,
+        from sourceWindowId: UUID,
+        to destinationWindowId: UUID,
+        at destinationIndex: Int
+    ) {
+        guard let typedTabId = tabId.base as? Id else { return }
+        let current = layoutState.wrappedValue
+        guard sourceWindowId != destinationWindowId,
+              current.window(containing: typedTabId)?.id == sourceWindowId,
+              let destination = current.windows.first(where: { $0.id == destinationWindowId }),
+              destinationIndex >= 0,
+              destinationIndex <= destination.tabIds.count else { return }
+        let next = current.moving(typedTabId, to: destinationWindowId, at: destinationIndex)
+        guard next != current else { return }
+        writeLayout(next)
+        mirrorCollectionRelativeOrderToLayout()
+    }
+
+    package func _qtCommitNativeTearOut(_ tabId: AnyHashable, from sourceWindowId: UUID) {
+        guard let typedTabId = tabId.base as? Id else { return }
+        let current = layoutState.wrappedValue
+        guard let source = current.windows.first(where: {
+            $0.id == sourceWindowId && $0.tabIds.contains(typedTabId)
+        }) else { return }
+
+        var newWindowId = UUID()
+        while current.windows.contains(where: { $0.id == newWindowId }) {
+            newWindowId = UUID()
+        }
+
+        var windows: [WindowTabLayout<Id>.Window] = []
+        windows.reserveCapacity(current.windows.count + 1)
+        for window in current.windows {
+            guard window.id == sourceWindowId else {
+                windows.append(window)
+                continue
+            }
+            let remainingTabIds = window.tabIds.filter { $0 != typedTabId }
+            let selectedTabId = window.selectedTabId.flatMap {
+                remainingTabIds.contains($0) ? $0 : nil
+            } ?? remainingTabIds.first
+            windows.append(.init(
+                id: window.id,
+                tabIds: remainingTabIds,
+                selectedTabId: selectedTabId
+            ))
+            windows.append(.init(
+                id: newWindowId,
+                tabIds: [typedTabId],
+                selectedTabId: typedTabId
+            ))
+        }
+        guard windows.count == current.windows.count + 1 else { return }
+        writeLayout(WindowTabLayout(windows: windows, activeWindowId: current.activeWindowId))
     }
 
     /// Stores the policy callback for the later native close-request wave.
@@ -231,12 +431,22 @@ public final class WindowTabGroup<Id: Hashable>: AppBuilderContent, AnyWindowTab
         } catch {
             preconditionFailure("Qt WindowTabGroup rejected a duplicate tab Id: \(error)")
         }
+        isUpdatingSource = true
+        defer {
+            isUpdatingSource = false
+            _qtDesiredStateDidChange()
+        }
         register(tab: tab, ownedBy: .direct)
         normalizeLayoutToRegisteredTabs()
     }
 
     public func attach(collection: AnyWindowTabCollection) {
         guard !collections.contains(where: { $0 === collection }) else { return }
+        isUpdatingSource = true
+        defer {
+            isUpdatingSource = false
+            _qtDesiredStateDidChange()
+        }
         let snapshot = collection.currentTabs
         do {
             try tabOwnership.validateCollectionSnapshot(snapshot, from: collection, registeredTabs: tabs)
@@ -260,6 +470,11 @@ public final class WindowTabGroup<Id: Hashable>: AppBuilderContent, AnyWindowTab
     ) {
         guard collections.contains(where: { $0 === collection }) else {
             preconditionFailure("Qt WindowTabGroup received a change from an unattached collection")
+        }
+        isUpdatingSource = true
+        defer {
+            isUpdatingSource = false
+            _qtDesiredStateDidChange()
         }
         let snapshot = collection.currentTabs
         do {
@@ -336,8 +551,10 @@ public final class WindowTabGroup<Id: Hashable>: AppBuilderContent, AnyWindowTab
     private func layoutWasUpdated(to requested: WindowTabLayout<Id>) {
         guard !isApplyingLayout else { return }
         let normalized = normalizedLayout(requested)
-        if normalized != layoutState.wrappedValue {
+        if normalized != requested {
             writeLayout(normalized)
+        } else {
+            _qtDesiredStateDidChange()
         }
     }
 
@@ -393,6 +610,21 @@ public final class WindowTabGroup<Id: Hashable>: AppBuilderContent, AnyWindowTab
         isApplyingLayout = true
         defer { isApplyingLayout = false }
         layoutState.wrappedValue = layout
+        if !isUpdatingSource {
+            _qtDesiredStateDidChange()
+        }
+    }
+
+    private func mirrorCollectionRelativeOrderToLayout() {
+        let flattenedLayoutIds = layoutState.wrappedValue.tabIds.map { AnyHashable($0) }
+        for collection in collections {
+            let sourceIds = collection.currentTabs.map(\.0)
+            let sourceIdSet = Set(sourceIds)
+            let settledRelativeOrder = flattenedLayoutIds.filter { sourceIdSet.contains($0) }
+            guard settledRelativeOrder.count == sourceIds.count,
+                  settledRelativeOrder != sourceIds else { continue }
+            collection.reorderSource(to: settledRelativeOrder)
+        }
     }
 
     private func register(
@@ -403,6 +635,12 @@ public final class WindowTabGroup<Id: Hashable>: AppBuilderContent, AnyWindowTab
         tabs[tab.anyId] = tab
         tabOwnership.claim(tab.anyId, for: owner)
         tabRegistrationOrder.append(tab.anyId)
+        if let observable = tab as? any _QtWindowTabMetadataObserver {
+            let observationId = observable._qtAddMetadataObserver { [weak self] in
+                self?._qtDesiredStateDidChange()
+            }
+            metadataObservations[tab.anyId] = (observable, observationId)
+        }
     }
 
     private func removeRegisteredTab(
@@ -414,6 +652,9 @@ public final class WindowTabGroup<Id: Hashable>: AppBuilderContent, AnyWindowTab
             tabOwnership.remove(id, ownedBy: expectedOwner),
             "Qt WindowTabGroup tab ownership was lost"
         )
+        if let (observable, observationId) = metadataObservations.removeValue(forKey: id) {
+            observable._qtRemoveMetadataObserver(observationId)
+        }
         tabs.removeValue(forKey: id)
         tabRegistrationOrder.removeAll { $0 == id }
     }

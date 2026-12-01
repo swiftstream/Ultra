@@ -10,6 +10,10 @@ public enum UltraQtTabEventKind: Int32, Sendable {
     case moved = 2
     case closeRequested = 3
     case windowCloseRequested = 4
+    case settlementReady = 5
+    case windowTabTransferred = 6
+    case tabTornOut = 7
+    case windowActivated = 8
 }
 
 public struct UltraQtTabEventSnapshot: Sendable {
@@ -24,6 +28,12 @@ public struct UltraQtTabEventSnapshot: Sendable {
     public let tabGeneration: UInt64
     public let fromIndex: Int32
     public let toIndex: Int32
+    public let sourceWindowToken: UInt64
+    public let sourceWindowGeneration: UInt64
+    public let destinationWindowToken: UInt64
+    public let destinationWindowGeneration: UInt64
+    public let sourceIndex: Int32
+    public let destinationIndex: Int32
 
     public init(_ event: UltraQtTabEvent) {
         kindValue = event.kind
@@ -37,6 +47,12 @@ public struct UltraQtTabEventSnapshot: Sendable {
         tabGeneration = event.tab_generation
         fromIndex = event.from_index
         toIndex = event.to_index
+        sourceWindowToken = event.source_window_token
+        sourceWindowGeneration = event.source_window_generation
+        destinationWindowToken = event.destination_window_token
+        destinationWindowGeneration = event.destination_window_generation
+        sourceIndex = event.source_index
+        destinationIndex = event.destination_index
     }
 
     public init?(copying event: UnsafePointer<UltraQtTabEvent>?) {
@@ -58,6 +74,10 @@ public enum UltraQtTabRuntime {
     public static let moved = UltraQtTabEventKind.moved
     public static let closeRequested = UltraQtTabEventKind.closeRequested
     public static let windowCloseRequested = UltraQtTabEventKind.windowCloseRequested
+    public static let settlementReady = UltraQtTabEventKind.settlementReady
+    public static let windowTabTransferred = UltraQtTabEventKind.windowTabTransferred
+    public static let tabTornOut = UltraQtTabEventKind.tabTornOut
+    public static let windowActivated = UltraQtTabEventKind.windowActivated
 
     public static func rootCreate(
         rootToken: UInt64,
@@ -82,6 +102,13 @@ public enum UltraQtTabRuntime {
 
     public static func rootDestroy(_ root: inout UltraQtTabRootHandle?) -> Int32 {
         ultra_qt_tab_root_destroy(&root)
+    }
+
+    public static func rootQueueSettlement(
+        _ root: UltraQtTabRootHandle?,
+        eventSequence: UInt64
+    ) -> Int32 {
+        ultra_qt_tab_root_queue_settlement(root, eventSequence)
     }
 
     public static func windowCreate(
@@ -109,6 +136,23 @@ public enum UltraQtTabRuntime {
         ultra_qt_tab_window_show(window)
     }
 
+    public static func windowRequestActivation(
+        _ window: UltraQtTabWindowHandle?
+    ) -> Int32 {
+        ultra_qt_tab_window_request_activation(window)
+    }
+
+    public static func windowActivationRequestCountForTesting(
+        _ window: UltraQtTabWindowHandle?
+    ) -> (status: Int32, count: UInt64) {
+        var count: UInt64 = 0
+        let status = ultra_qt_tab_window_activation_request_count_for_testing(
+            window,
+            &count
+        )
+        return (status, count)
+    }
+
     public static func windowRequestClose(
         _ window: UltraQtTabWindowHandle?
     ) -> Int32 {
@@ -131,6 +175,21 @@ public enum UltraQtTabRuntime {
         var count: Int32 = 0
         let status = ultra_qt_tab_window_tab_count(window, &count)
         return (status, count)
+    }
+
+    public static func windowTabIdentity(
+        _ window: UltraQtTabWindowHandle?,
+        at index: Int32
+    ) -> (status: Int32, token: UInt64, generation: UInt64) {
+        var token: UInt64 = 0
+        var generation: UInt64 = 0
+        let status = ultra_qt_tab_window_tab_identity_at(
+            window,
+            index,
+            &token,
+            &generation
+        )
+        return (status, token, generation)
     }
 
     public static func windowCurrentIndex(

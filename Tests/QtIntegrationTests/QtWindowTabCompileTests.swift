@@ -1,6 +1,7 @@
 #if os(Linux) && ULTRA_QT_TESTS
 
 import XCTest
+import UltraQtRuntime
 @testable import Ultra
 
 @MainActor
@@ -157,7 +158,7 @@ final class QtWindowTabCompileTests: XCTestCase {
         XCTAssertEqual(group._qtRegisteredTabIdsForTesting, [1, 2].map(AnyHashable.init))
     }
 
-    func testWindowTabGroupKeepsEmptyWindowLazyAndDoesNotFabricateNativeState() async {
+    func testWindowTabGroupActivatesQtRuntimeWithoutMaterializingEmptyWindowContent() async {
         var emptyWindowEvaluations = 0
         let group = WindowTabGroup(WindowTabLayout<Int>.empty) {
             WindowTab(id: 8)
@@ -170,14 +171,21 @@ final class QtWindowTabCompileTests: XCTestCase {
         XCTAssertTrue(group._qtHasEmptyWindowContentForTesting)
         XCTAssertEqual(emptyWindowEvaluations, 0)
         XCTAssertEqual(group.layoutState.wrappedValue.tabIds, [8, 9])
+        XCTAssertEqual(UltraQtRuntimeFoundation.appCreate(), UltraQtRuntimeStatus.ok)
         group.activate()
         XCTAssertEqual(emptyWindowEvaluations, 0)
+        XCTAssertEqual(group._qtMaterializedWindowCount, 1)
+        XCTAssertEqual(group._qtTestingSnapshot()?.windows.count, 1)
 
         guard case .windowTabGroup(let representedGroup) = group.appBuilderContent else {
+            _ = group._qtTeardownRuntime()
+            _ = UltraQtRuntimeFoundation.appDestroy()
             return XCTFail("WindowTabGroup must keep its portable AppBuilder root case")
         }
         XCTAssertTrue(representedGroup === group)
         XCTAssertTrue(group.appBuilderContent._windows().isEmpty)
+        XCTAssertEqual(group._qtTeardownRuntime(), UltraQtRuntimeStatus.ok)
+        XCTAssertEqual(UltraQtRuntimeFoundation.appDestroy(), UltraQtRuntimeStatus.ok)
     }
 
     func testAppBuilderForEachUsesDynamicRootsAndEmptyBranch() async throws {
@@ -193,6 +201,9 @@ final class QtWindowTabCompileTests: XCTestCase {
         )
         let root = AppBuilder.buildExpression(forEach).appBuilderContent
         XCTAssertTrue(root._windows().isEmpty, "A dynamic root must not flatten into Window roots")
+        guard case .dynamicRoots = root._qtRoot() else {
+            return XCTFail("Qt must preserve an AppBuilder ForEach as a deferred dynamic root")
+        }
 
         guard case .dynamicForEach(let erasedCollection) = root,
               let runtime = erasedCollection as? any _AppBuilderForEachRuntime else {
@@ -230,6 +241,31 @@ final class QtWindowTabCompileTests: XCTestCase {
         XCTAssertNotNil(snapshots.last?.emptyRoot)
         XCTAssertEqual(emptyRootBuilds, 2)
         runtime.stop()
+    }
+
+    func testQtStaticGroupRootsAndMixedRootClassification() async {
+        let first = WindowTabGroup(WindowTabLayout<Int>.singleWindow([1])) {
+            WindowTab(id: 1)
+        }
+        let second = WindowTabGroup(WindowTabLayout<Int>.singleWindow([2])) {
+            WindowTab(id: 2)
+        }
+        let groups = AppBuilderItem.items([first.appBuilderContent, second.appBuilderContent])
+        guard case .windowTabGroups(let roots) = groups._qtRoot() else {
+            return XCTFail("Qt must classify static WindowTabGroup roots directly")
+        }
+        XCTAssertEqual(roots.count, 2)
+        XCTAssertTrue(roots[0] === first)
+        XCTAssertTrue(roots[1] === second)
+
+        let mixed = AppBuilderItem.items([
+            .windows([Window()]),
+            first.appBuilderContent,
+        ])
+        guard case .invalid(let message) = mixed._qtRoot() else {
+            return XCTFail("Qt must reject mixed static Window and WindowTabGroup roots")
+        }
+        XCTAssertTrue(message.contains("cannot mix Window roots"))
     }
 
     private func firstWindow(in item: AppBuilderItem) -> Window? {

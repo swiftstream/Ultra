@@ -1,6 +1,15 @@
 #if os(Linux) && ULTRA_QT_BACKEND
 
+import Foundation
 import UltraCore
+
+package typealias _QtWindowTabMetadataCallback = @MainActor () -> Void
+
+@MainActor
+package protocol _QtWindowTabMetadataObserver: AnyObject {
+    func _qtAddMetadataObserver(_ observer: @escaping _QtWindowTabMetadataCallback) -> UUID
+    func _qtRemoveMetadataObserver(_ id: UUID)
+}
 
 @MainActor
 public protocol AnyWindowTab: AnyObject {
@@ -104,7 +113,8 @@ public struct WindowTabBuilder {
 
 /// A lazy Qt tab model with stable identity and portable metadata.
 @MainActor
-public final class WindowTab<Id: Hashable>: AnyWindowTab, WindowTabBuilderContent {
+public final class WindowTab<Id: Hashable>: AnyWindowTab, WindowTabBuilderContent,
+    _QtWindowTabMetadataObserver {
     public let id: Id
     public var anyId: AnyHashable { AnyHashable(id) }
     public private(set) var titleValue: String?
@@ -115,6 +125,7 @@ public final class WindowTab<Id: Hashable>: AnyWindowTab, WindowTabBuilderConten
     private var contentFactory: BodyBuilder.SingleView?
     private var retainedContent: BodyBuilder.Result?
     private let stateBindingHolder = TempStatesHolder.stateBindingOwner()
+    private var metadataObservers: [UUID: _QtWindowTabMetadataCallback] = [:]
 
     /// Creates a tab without evaluating or materializing its content.
     public init(id: Id) {
@@ -150,6 +161,7 @@ public final class WindowTab<Id: Hashable>: AnyWindowTab, WindowTabBuilderConten
     @discardableResult
     public func title(_ value: String?) -> Self {
         titleValue = value
+        notifyMetadataObservers()
         return self
     }
 
@@ -181,6 +193,7 @@ public final class WindowTab<Id: Hashable>: AnyWindowTab, WindowTabBuilderConten
     @discardableResult
     public func canClose(_ value: Bool) -> Self {
         closeAllowed = value
+        notifyMetadataObservers()
         return self
     }
 
@@ -197,6 +210,20 @@ public final class WindowTab<Id: Hashable>: AnyWindowTab, WindowTabBuilderConten
     }
 
     public var windowTabBuilderItem: WindowTabBuilderItem { .tab(self) }
+
+    package func _qtAddMetadataObserver(_ observer: @escaping _QtWindowTabMetadataCallback) -> UUID {
+        let id = UUID()
+        metadataObservers[id] = observer
+        return id
+    }
+
+    package func _qtRemoveMetadataObserver(_ id: UUID) {
+        metadataObservers.removeValue(forKey: id)
+    }
+
+    private func notifyMetadataObservers() {
+        Array(metadataObservers.values).forEach { $0() }
+    }
 }
 
 #endif

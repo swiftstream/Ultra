@@ -63,11 +63,53 @@ public enum AppBuilderItem {
         return .windows(windows)
     }
 #endif
+
+#if ULTRA_QT_BACKEND
+    @MainActor
+    package func _qtRoot() -> _QtAppBuilderRoot {
+        var windows: [Window] = []
+        var windowTabGroups: [any AnyWindowTabGroup] = []
+        var containsDynamicRoots = false
+
+        func collect(_ item: AppBuilderItem) {
+            switch item {
+            case .none:
+                break
+            case .windows(let values):
+                windows.append(contentsOf: values)
+            case .windowTabGroup(let group):
+                windowTabGroups.append(group)
+            case .dynamicForEach:
+                containsDynamicRoots = true
+            case .items(let values):
+                values.forEach(collect)
+            }
+        }
+
+        collect(self)
+        if containsDynamicRoots { return .dynamicRoots(self) }
+        if !windows.isEmpty && !windowTabGroups.isEmpty {
+            return .invalid("Qt AppBuilder cannot mix Window roots with WindowTabGroup roots")
+        }
+        if !windowTabGroups.isEmpty { return .windowTabGroups(windowTabGroups) }
+        return .windows(windows)
+    }
+#endif
 }
 
 #if ULTRA_GTK_BACKEND
 @MainActor
 package enum _GTKAppBuilderRoot {
+    case windows([Window])
+    case windowTabGroups([any AnyWindowTabGroup])
+    case dynamicRoots(AppBuilderItem)
+    case invalid(String)
+}
+#endif
+
+#if ULTRA_QT_BACKEND
+@MainActor
+package enum _QtAppBuilderRoot {
     case windows([Window])
     case windowTabGroups([any AnyWindowTabGroup])
     case dynamicRoots(AppBuilderItem)

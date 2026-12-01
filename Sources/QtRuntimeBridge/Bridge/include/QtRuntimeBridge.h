@@ -31,7 +31,23 @@ enum {
   ULTRA_QT_TAB_EVENT_CURRENT_CHANGED = 1,
   ULTRA_QT_TAB_EVENT_MOVED = 2,
   ULTRA_QT_TAB_EVENT_CLOSE_REQUESTED = 3,
-  ULTRA_QT_TAB_EVENT_WINDOW_CLOSE_REQUESTED = 4
+  ULTRA_QT_TAB_EVENT_WINDOW_CLOSE_REQUESTED = 4,
+  // Queued event-loop delivery for a prior event; callback depth is zero.
+  ULTRA_QT_TAB_EVENT_SETTLEMENT_READY = 5,
+  // Cross-window transfer uses the explicit source/destination fields below.
+  ULTRA_QT_TAB_EVENT_WINDOW_TAB_TRANSFERRED = 6,
+  ULTRA_QT_TAB_EVENT_TAB_TORN_OUT = 7,
+  // Reliable per-window activation observation, settled on Qt's event loop.
+  ULTRA_QT_TAB_EVENT_WINDOW_ACTIVATED = 8
+};
+
+enum {
+  ULTRA_QT_TEST_RELEASE_LEFT_NONSYNTHESIZED = 1u << 0,
+  ULTRA_QT_TEST_RELEASE_ESCAPE_SEEN = 1u << 1,
+  ULTRA_QT_TEST_RELEASE_ACTION_IGNORED = 1u << 2,
+  ULTRA_QT_TEST_RELEASE_HAS_DRAG_TARGET = 1u << 3,
+  ULTRA_QT_TEST_RELEASE_HAS_SCREEN = 1u << 4,
+  ULTRA_QT_TEST_RELEASE_HAS_WIDGET = 1u << 5
 };
 
 typedef struct UltraQtTabEvent {
@@ -45,6 +61,14 @@ typedef struct UltraQtTabEvent {
   uint64_t tab_generation;
   int32_t from_index;
   int32_t to_index;
+  // QWT-03 transfer/tear-out identity. Zero tokens mean not applicable;
+  // source_index/destination_index are -1 when that side has no window index.
+  uint64_t source_window_token;
+  uint64_t source_window_generation;
+  uint64_t destination_window_token;
+  uint64_t destination_window_generation;
+  int32_t source_index;
+  int32_t destination_index;
 } UltraQtTabEvent;
 
 typedef void (*UltraQtTabEventCallback)(
@@ -78,6 +102,11 @@ UltraQtStatus ultra_qt_tab_root_create(
 );
 UltraQtStatus ultra_qt_tab_root_begin_teardown(UltraQtTabRootHandle *root);
 UltraQtStatus ultra_qt_tab_root_destroy(UltraQtTabRootHandle **inout_root);
+// Queues a settlement-ready callback for an already emitted native event.
+UltraQtStatus ultra_qt_tab_root_queue_settlement(
+    UltraQtTabRootHandle *root,
+    uint64_t event_sequence
+);
 
 UltraQtStatus ultra_qt_tab_window_create(
     UltraQtTabRootHandle *root,
@@ -89,6 +118,11 @@ UltraQtStatus ultra_qt_tab_window_destroy(
     UltraQtTabWindowHandle **inout_window
 );
 UltraQtStatus ultra_qt_tab_window_show(UltraQtTabWindowHandle *window);
+// Issues a native raise/activation request. Success means the request was
+// submitted; a platform compositor may decline to activate the window.
+UltraQtStatus ultra_qt_tab_window_request_activation(
+    UltraQtTabWindowHandle *window
+);
 UltraQtStatus ultra_qt_tab_window_request_close(
     UltraQtTabWindowHandle *window
 );
@@ -99,6 +133,12 @@ UltraQtStatus ultra_qt_tab_window_retire(UltraQtTabWindowHandle *window);
 UltraQtStatus ultra_qt_tab_window_tab_count(
     UltraQtTabWindowHandle *window,
     int32_t *out_count
+);
+UltraQtStatus ultra_qt_tab_window_tab_identity_at(
+    UltraQtTabWindowHandle *window,
+    int32_t index,
+    uint64_t *out_tab_token,
+    uint64_t *out_tab_generation
 );
 UltraQtStatus ultra_qt_tab_window_current_index(
     UltraQtTabWindowHandle *window,
@@ -158,6 +198,47 @@ UltraQtStatus ultra_qt_tab_page_instance_id(
 UltraQtStatus ultra_qt_tab_root_callback_depth(
     UltraQtTabRootHandle *root,
     uint32_t *out_callback_depth
+);
+
+// Test-only event drivers. These invoke the same Qt signals, drop handler,
+// window-activation event, outside-release predicate, and callback/settlement
+// path as native input.
+UltraQtStatus ultra_qt_tab_window_select_for_testing(
+    UltraQtTabWindowHandle *window,
+    int32_t index
+);
+UltraQtStatus ultra_qt_tab_window_move_for_testing(
+    UltraQtTabWindowHandle *window,
+    int32_t from_index,
+    int32_t to_index
+);
+UltraQtStatus ultra_qt_tab_window_close_tab_for_testing(
+    UltraQtTabWindowHandle *window,
+    int32_t index
+);
+UltraQtStatus ultra_qt_tab_window_title_matches_for_testing(
+    UltraQtTabWindowHandle *window,
+    int32_t index,
+    const char *expected_utf8_title,
+    int32_t *out_matches
+);
+UltraQtStatus ultra_qt_tab_window_activation_request_count_for_testing(
+    UltraQtTabWindowHandle *window,
+    uint64_t *out_count
+);
+UltraQtStatus ultra_qt_tab_window_activate_for_testing(
+    UltraQtTabWindowHandle *window
+);
+UltraQtStatus ultra_qt_tab_drop_for_testing(
+    UltraQtTabWindowHandle *source_window,
+    UltraQtTabWindowHandle *destination_window,
+    UltraQtTabHandle *tab,
+    int32_t destination_index
+);
+UltraQtStatus ultra_qt_tab_tear_out_for_testing(
+    UltraQtTabWindowHandle *source_window,
+    UltraQtTabHandle *tab,
+    uint32_t outside_release_facts
 );
 
 #ifdef __cplusplus

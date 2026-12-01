@@ -2,10 +2,22 @@
 
 #include <QApplication>
 #include <QByteArray>
-#include <QCoreApplication>
-#include <QGuiApplication>
-#include <QMetaObject>
 #include <QCloseEvent>
+#include <QCoreApplication>
+#include <QDataStream>
+#include <QDrag>
+#include <QDragEnterEvent>
+#include <QDragMoveEvent>
+#include <QDropEvent>
+#include <QEvent>
+#include <QGuiApplication>
+#include <QKeyEvent>
+#include <QMetaObject>
+#include <QMimeData>
+#include <QMouseEvent>
+#include <QPoint>
+#include <QPointF>
+#include <QScreen>
 #include <QString>
 #include <QTabBar>
 #include <QTabWidget>
@@ -32,22 +44,67 @@ struct UltraQtWidgetHandle {
 namespace {
 void handle_close_event(UltraQtTabWindowHandle *window,
                         QCloseEvent *event) noexcept;
+void emit_window_activation_event(UltraQtTabWindowHandle *window) noexcept;
 }
 
-class UltraQtTabBar final : public QTabBar {};
+struct UltraQtTabDragPayload {
+  std::uint64_t root_token;
+  std::uint64_t runtime_generation;
+  std::uint64_t tab_token;
+  std::uint64_t tab_generation;
+  std::uint64_t source_window_token;
+  std::uint64_t source_window_generation;
+};
+
+class UltraQtTabBar final : public QTabBar {
+public:
+  void bind(UltraQtTabWindowHandle *window) noexcept;
+  void dropEventForTesting(QDropEvent *event) { dropEvent(event); }
+
+protected:
+  void mousePressEvent(QMouseEvent *event) override;
+  void mouseMoveEvent(QMouseEvent *event) override;
+  void mouseReleaseEvent(QMouseEvent *event) override;
+  void dragEnterEvent(QDragEnterEvent *event) override;
+  void dragMoveEvent(QDragMoveEvent *event) override;
+  void dropEvent(QDropEvent *event) override;
+
+private:
+  bool decodePayload(const QMimeData *mime_data,
+                     UltraQtTabDragPayload *out_payload,
+                     UltraQtTabWindowHandle **out_source,
+                     UltraQtTabHandle **out_tab) const noexcept;
+  void beginDrag(int tab_index);
+  int insertionIndex(const QPoint &position) const noexcept;
+
+  UltraQtTabWindowHandle *window_ = nullptr;
+  QPoint press_position_;
+  int pressed_tab_index_ = -1;
+};
 
 class UltraQtTabWidget final : public QTabWidget {
 public:
   UltraQtTabWidget() : QTabWidget(nullptr) {
     setTabBar(new UltraQtTabBar());
-    setMovable(true);
+    setMovable(false);
     setTabsClosable(true);
     setAttribute(Qt::WA_DeleteOnClose, false);
   }
 
-  void bind(UltraQtTabWindowHandle *window) noexcept { window_ = window; }
+  void bind(UltraQtTabWindowHandle *window) noexcept {
+    window_ = window;
+    static_cast<UltraQtTabBar *>(tabBar())->bind(window);
+  }
 
 protected:
+  bool event(QEvent *event) override {
+    const bool handled = QTabWidget::event(event);
+    if (event != nullptr && event->type() == QEvent::WindowActivate) {
+      emit_window_activation_event(window_);
+    }
+    return handled;
+  }
+
   void closeEvent(QCloseEvent *event) override {
     handle_close_event(window_, event);
   }
@@ -75,9 +132,12 @@ struct UltraQtTabWindowHandle {
   UltraQtTabWidget *widget;
   std::uint64_t suppression_depth;
   bool pending_external_close;
+  std::uint64_t pending_external_close_event_sequence;
+  std::uint64_t cancel_pending_close_after_callback_sequence;
   bool internal_retirement_authorized;
   bool retired;
   std::uint64_t native_instance_id;
+  std::uint64_t activation_request_count;
 };
 
 struct UltraQtTabHandle {
@@ -91,6 +151,71 @@ struct UltraQtTabHandle {
 };
 
 namespace {
+
+constexpr char kUltraQtTabDragMimeType[] = "application/x-ultra-window-tab-v1";
+constexpr std::int32_t kUltraQtTabEventWindowTabTransferred = 6;
+constexpr std::int32_t kUltraQtTabEventTabTornOut = 7;
+constexpr std::int32_t kUltraQtTabEventWindowActivated = 8;
+
+class DragReleaseTracker final : public QObject {
+public:
+  bool saw_left_release = false;
+  bool saw_escape = false;
+  QPoint global_position;
+
+protected:
+  bool eventFilter(QObject *watched, QEvent *event) override {
+    if (event != nullptr && event->type() == QEvent::KeyPress &&
+        static_cast<QKeyEvent *>(event)->key() == Qt::Key_Escape) {
+      saw_escape = true;
+    } else if (event != nullptr &&
+               event->type() == QEvent::MouseButtonRelease) {
+      auto *mouse_event = static_cast<QMouseEvent *>(event);
+      if (mouse_event->button() == Qt::LeftButton &&
+          mouse_event->source() == Qt::MouseEventNotSynthesized) {
+        saw_left_release = true;
+        global_position = mouse_event->globalPosition().toPoint();
+      }
+    }
+    return QObject::eventFilter(watched, event);
+  }
+};
+
+struct OutsideReleaseFacts {
+  bool ignored_action;
+  bool has_drag_target;
+  bool saw_nonsynthesized_left_release;
+  bool saw_escape;
+  bool has_screen;
+  bool has_widget_at_release;
+};
+
+bool is_positive_outside_release(const OutsideReleaseFacts &facts) noexcept {
+  if (!facts.ignored_action || facts.has_drag_target ||
+      !facts.saw_nonsynthesized_left_release || facts.saw_escape ||
+      !facts.has_screen) {
+    return false;
+  }
+  // Fail closed unless Qt positively reports that no widget in this process
+  // occupies the release point. A cancelled drag does not produce this fact.
+  return !facts.has_widget_at_release;
+}
+
+bool is_positive_outside_release(const DragReleaseTracker &tracker,
+                                 Qt::DropAction action,
+                                 QObject *drag_target) noexcept {
+  const bool has_screen =
+      QGuiApplication::screenAt(tracker.global_position) != nullptr;
+  const bool has_widget_at_release =
+      QApplication::widgetAt(tracker.global_position) != nullptr;
+  return is_positive_outside_release(OutsideReleaseFacts{
+      action == Qt::IgnoreAction,
+      drag_target != nullptr,
+      tracker.saw_left_release,
+      tracker.saw_escape,
+      has_screen,
+      has_widget_at_release});
+}
 
 enum class AppState { never_created, live, destroyed };
 
@@ -227,6 +352,68 @@ UltraQtTabHandle *tab_at_index(UltraQtTabWindowHandle *window,
   return resolved;
 }
 
+UltraQtTabWindowHandle *window_by_identity(UltraQtTabRootHandle *root,
+                                           std::uint64_t token,
+                                           std::uint64_t generation) noexcept {
+  for (auto *window : root->windows) {
+    if (window->window_token == token &&
+        window->window_generation == generation) {
+      return window;
+    }
+  }
+  return nullptr;
+}
+
+UltraQtTabHandle *tab_by_identity(UltraQtTabRootHandle *root,
+                                  std::uint64_t token,
+                                  std::uint64_t generation) noexcept {
+  for (auto *tab : root->tabs) {
+    if (tab->tab_token == token && tab->tab_generation == generation) {
+      return tab;
+    }
+  }
+  return nullptr;
+}
+
+QByteArray encode_drag_payload(const UltraQtTabDragPayload &payload) {
+  QByteArray bytes;
+  QDataStream stream(&bytes, QIODevice::WriteOnly);
+  stream.setByteOrder(QDataStream::LittleEndian);
+  stream.setVersion(QDataStream::Qt_6_0);
+  stream << static_cast<quint64>(payload.root_token)
+         << static_cast<quint64>(payload.runtime_generation)
+         << static_cast<quint64>(payload.tab_token)
+         << static_cast<quint64>(payload.tab_generation)
+         << static_cast<quint64>(payload.source_window_token)
+         << static_cast<quint64>(payload.source_window_generation);
+  return stream.status() == QDataStream::Ok ? bytes : QByteArray{};
+}
+
+bool decode_drag_payload(const QMimeData *mime_data,
+                         UltraQtTabDragPayload *out_payload) {
+  if (mime_data == nullptr || out_payload == nullptr ||
+      !mime_data->hasFormat(kUltraQtTabDragMimeType)) {
+    return false;
+  }
+  QByteArray bytes = mime_data->data(kUltraQtTabDragMimeType);
+  if (bytes.size() != static_cast<qsizetype>(6 * sizeof(std::uint64_t))) {
+    return false;
+  }
+  QDataStream stream(&bytes, QIODevice::ReadOnly);
+  stream.setByteOrder(QDataStream::LittleEndian);
+  stream.setVersion(QDataStream::Qt_6_0);
+  quint64 values[6]{};
+  for (auto &value : values) {
+    stream >> value;
+  }
+  if (stream.status() != QDataStream::Ok || !stream.atEnd()) {
+    return false;
+  }
+  *out_payload = UltraQtTabDragPayload{
+      values[0], values[1], values[2], values[3], values[4], values[5]};
+  return true;
+}
+
 bool emit_tab_event(UltraQtTabWindowHandle *window, std::int32_t kind,
                     UltraQtTabHandle *tab, std::int32_t from_index,
                     std::int32_t to_index) noexcept {
@@ -252,13 +439,90 @@ bool emit_tab_event(UltraQtTabWindowHandle *window, std::int32_t kind,
       tab == nullptr ? 0 : tab->tab_token,
       tab == nullptr ? 0 : tab->tab_generation,
       from_index,
-      to_index};
+      to_index,
+      kind == kUltraQtTabEventTabTornOut ? window->window_token : 0,
+      kind == kUltraQtTabEventTabTornOut ? window->window_generation : 0,
+      0,
+      0,
+      kind == kUltraQtTabEventTabTornOut ? from_index : -1,
+      -1};
+
+  if (kind == ULTRA_QT_TAB_EVENT_WINDOW_CLOSE_REQUESTED) {
+    window->pending_external_close_event_sequence = event.event_sequence;
+  }
+
+  {
+    CallbackDepthScope callback_depth(root);
+    try {
+      callback(context_token, &event);
+    } catch (...) {
+      // A foreign callback must never unwind through Qt's signal/event stack.
+    }
+  }
+
+  // If Qt could not queue close settlement, clear only this close latch after
+  // the callback has returned and native callback depth has reached zero.
+  if (kind == ULTRA_QT_TAB_EVENT_WINDOW_CLOSE_REQUESTED &&
+      window->pending_external_close_event_sequence == event.event_sequence &&
+      window->cancel_pending_close_after_callback_sequence ==
+          event.event_sequence) {
+    window->pending_external_close = false;
+    window->pending_external_close_event_sequence = 0;
+    window->cancel_pending_close_after_callback_sequence = 0;
+  }
+  return true;
+}
+
+void emit_window_activation_event(
+    UltraQtTabWindowHandle *window) noexcept {
+  if (!is_live(window) || window->retired || window->root->terminal) {
+    return;
+  }
+  emit_tab_event(window, kUltraQtTabEventWindowActivated, nullptr, -1, -1);
+}
+
+bool emit_transfer_event(UltraQtTabWindowHandle *source,
+                         UltraQtTabWindowHandle *destination,
+                         UltraQtTabHandle *tab, std::int32_t source_index,
+                         std::int32_t destination_index) noexcept {
+  if (!is_process_entry_thread() || !is_live(source) ||
+      !is_live(destination) || !is_live(tab) || source == destination) {
+    return false;
+  }
+  auto *root = source->root;
+  if (!is_live(root) || root->terminal || root->callback == nullptr ||
+      source->root != destination->root || tab->root != root ||
+      tab->owner_window != source || source->retired || destination->retired ||
+      root->callback_depth == std::numeric_limits<std::uint32_t>::max() ||
+      root->event_sequence == std::numeric_limits<std::uint64_t>::max()) {
+    return false;
+  }
+
+  const auto callback = root->callback;
+  const std::uint64_t context_token = root->callback_context_token;
+  const UltraQtTabEvent event{
+      kUltraQtTabEventWindowTabTransferred,
+      ++root->event_sequence,
+      root->root_token,
+      root->runtime_generation,
+      0,
+      0,
+      tab->tab_token,
+      tab->tab_generation,
+      -1,
+      -1,
+      source->window_token,
+      source->window_generation,
+      destination->window_token,
+      destination->window_generation,
+      source_index,
+      destination_index};
 
   CallbackDepthScope callback_depth(root);
   try {
     callback(context_token, &event);
   } catch (...) {
-    // A foreign callback must never unwind through Qt's signal/event stack.
+    // A foreign callback must never unwind through Qt's drop-event stack.
   }
   return true;
 }
@@ -313,6 +577,205 @@ void connect_tab_signals(UltraQtTabWindowHandle *window) {
                    });
 }
 
+} // namespace
+
+void UltraQtTabBar::bind(UltraQtTabWindowHandle *window) noexcept {
+  window_ = window;
+  setAcceptDrops(true);
+}
+
+void UltraQtTabBar::mousePressEvent(QMouseEvent *event) {
+  if (event != nullptr && event->button() == Qt::LeftButton) {
+    press_position_ = event->position().toPoint();
+    pressed_tab_index_ = tabAt(press_position_);
+  } else {
+    pressed_tab_index_ = -1;
+  }
+  QTabBar::mousePressEvent(event);
+}
+
+void UltraQtTabBar::mouseMoveEvent(QMouseEvent *event) {
+  if (event != nullptr && pressed_tab_index_ >= 0 &&
+      event->buttons().testFlag(Qt::LeftButton) &&
+      (event->position().toPoint() - press_position_).manhattanLength() >=
+          QApplication::startDragDistance()) {
+    const int source_index = pressed_tab_index_;
+    pressed_tab_index_ = -1;
+    beginDrag(source_index);
+    event->accept();
+    return;
+  }
+  QTabBar::mouseMoveEvent(event);
+}
+
+void UltraQtTabBar::mouseReleaseEvent(QMouseEvent *event) {
+  pressed_tab_index_ = -1;
+  QTabBar::mouseReleaseEvent(event);
+}
+
+bool UltraQtTabBar::decodePayload(
+    const QMimeData *mime_data, UltraQtTabDragPayload *out_payload,
+    UltraQtTabWindowHandle **out_source, UltraQtTabHandle **out_tab) const noexcept {
+  if (!is_live(window_) || window_->root->terminal || window_->retired ||
+      out_payload == nullptr || out_source == nullptr || out_tab == nullptr) {
+    return false;
+  }
+  UltraQtTabDragPayload payload{};
+  try {
+    if (!decode_drag_payload(mime_data, &payload)) {
+      return false;
+    }
+  } catch (...) {
+    return false;
+  }
+  auto *root = window_->root;
+  if (!is_live(root) || root->terminal ||
+      payload.root_token != root->root_token ||
+      payload.runtime_generation != root->runtime_generation) {
+    return false;
+  }
+  UltraQtTabWindowHandle *source = window_by_identity(
+      root, payload.source_window_token, payload.source_window_generation);
+  UltraQtTabHandle *tab = tab_by_identity(
+      root, payload.tab_token, payload.tab_generation);
+  if (!is_live(source) || !is_live(tab) || source->root != root ||
+      source->retired || tab->root != root || tab->owner_window != source) {
+    return false;
+  }
+  *out_payload = payload;
+  *out_source = source;
+  *out_tab = tab;
+  return true;
+}
+
+int UltraQtTabBar::insertionIndex(const QPoint &position) const noexcept {
+  const int count = this->count();
+  const int index = tabAt(position);
+  if (index < 0) {
+    return count;
+  }
+  const QRect rectangle = tabRect(index);
+  const int center = rectangle.center().x();
+  const bool rightToLeft = layoutDirection() == Qt::RightToLeft;
+  const bool after = rightToLeft ? position.x() < center : position.x() >= center;
+  return index + (after ? 1 : 0);
+}
+
+void UltraQtTabBar::dragEnterEvent(QDragEnterEvent *event) {
+  UltraQtTabDragPayload payload{};
+  UltraQtTabWindowHandle *source = nullptr;
+  UltraQtTabHandle *tab = nullptr;
+  if (event != nullptr && decodePayload(event->mimeData(), &payload, &source, &tab)) {
+    event->setDropAction(Qt::MoveAction);
+    event->accept();
+    return;
+  }
+  if (event != nullptr) {
+    event->ignore();
+  }
+}
+
+void UltraQtTabBar::dragMoveEvent(QDragMoveEvent *event) {
+  UltraQtTabDragPayload payload{};
+  UltraQtTabWindowHandle *source = nullptr;
+  UltraQtTabHandle *tab = nullptr;
+  if (event != nullptr && decodePayload(event->mimeData(), &payload, &source, &tab)) {
+    event->setDropAction(Qt::MoveAction);
+    event->accept();
+    return;
+  }
+  if (event != nullptr) {
+    event->ignore();
+  }
+}
+
+void UltraQtTabBar::dropEvent(QDropEvent *event) {
+  UltraQtTabDragPayload payload{};
+  UltraQtTabWindowHandle *source = nullptr;
+  UltraQtTabHandle *tab = nullptr;
+  if (event == nullptr ||
+      !decodePayload(event->mimeData(), &payload, &source, &tab)) {
+    if (event != nullptr) {
+      event->ignore();
+    }
+    return;
+  }
+
+  const int sourceIndex = source->widget->indexOf(tab->page);
+  if (sourceIndex < 0) {
+    event->ignore();
+    return;
+  }
+  const int destinationIndex = insertionIndex(event->position().toPoint());
+  if (source == window_) {
+    int adjustedIndex = destinationIndex;
+    if (sourceIndex < adjustedIndex) {
+      --adjustedIndex;
+    }
+    adjustedIndex = std::clamp(adjustedIndex, 0, count() - 1);
+    if (adjustedIndex != sourceIndex) {
+      moveTab(sourceIndex, adjustedIndex);
+    }
+    event->setDropAction(Qt::MoveAction);
+    event->accept();
+    return;
+  }
+
+  if (!emit_transfer_event(source, window_, tab, sourceIndex,
+                           destinationIndex)) {
+    event->ignore();
+    return;
+  }
+  event->setDropAction(Qt::MoveAction);
+  event->accept();
+}
+
+void UltraQtTabBar::beginDrag(int tab_index) {
+  if (!is_live(window_) || window_->root->terminal || window_->retired) {
+    return;
+  }
+  UltraQtTabHandle *tab = tab_at_index(window_, tab_index);
+  auto *root = window_->root;
+  if (tab == nullptr || !is_live(root) || tab->root != root ||
+      tab->owner_window != window_) {
+    return;
+  }
+
+  const UltraQtTabDragPayload payload{
+      root->root_token,
+      root->runtime_generation,
+      tab->tab_token,
+      tab->tab_generation,
+      window_->window_token,
+      window_->window_generation};
+  const QByteArray encoded = encode_drag_payload(payload);
+  if (encoded.isEmpty()) {
+    return;
+  }
+
+  auto *mime_data = new QMimeData();
+  mime_data->setData(kUltraQtTabDragMimeType, encoded);
+  QDrag drag(this);
+  drag.setMimeData(mime_data);
+  DragReleaseTracker release_tracker;
+  QObject *application_object = QCoreApplication::instance();
+  if (application_object == nullptr) {
+    return;
+  }
+  application_object->installEventFilter(&release_tracker);
+  const Qt::DropAction action = drag.exec(Qt::MoveAction, Qt::MoveAction);
+  application_object->removeEventFilter(&release_tracker);
+
+  if (is_positive_outside_release(release_tracker, action, drag.target())) {
+    const int currentIndex = window_->widget->indexOf(tab->page);
+    if (currentIndex >= 0) {
+      emit_tab_event(window_, kUltraQtTabEventTabTornOut, tab, currentIndex, -1);
+    }
+  }
+}
+
+namespace {
+
 void handle_close_event(UltraQtTabWindowHandle *window,
                         QCloseEvent *event) noexcept {
   if (event == nullptr) {
@@ -325,6 +788,8 @@ void handle_close_event(UltraQtTabWindowHandle *window,
   if (window->internal_retirement_authorized) {
     window->internal_retirement_authorized = false;
     window->pending_external_close = false;
+    window->pending_external_close_event_sequence = 0;
+    window->cancel_pending_close_after_callback_sequence = 0;
     window->retired = true;
     event->accept();
     return;
@@ -338,6 +803,8 @@ void handle_close_event(UltraQtTabWindowHandle *window,
   if (!emit_tab_event(window, ULTRA_QT_TAB_EVENT_WINDOW_CLOSE_REQUESTED,
                       nullptr, -1, -1)) {
     window->pending_external_close = false;
+    window->pending_external_close_event_sequence = 0;
+    window->cancel_pending_close_after_callback_sequence = 0;
   }
 }
 
@@ -481,7 +948,7 @@ extern "C" UltraQtStatus ultra_qt_app_request_quit(void) {
         application,
         [] {
           emit_marker("QUIT_DELIVERED");
-          QCoreApplication::quit();
+          QCoreApplication::exit(0);
         },
         Qt::QueuedConnection);
     return queued ? ULTRA_QT_OK : ULTRA_QT_CREATE_FAILED;
@@ -676,6 +1143,8 @@ ultra_qt_tab_root_begin_teardown(UltraQtTabRootHandle *root) {
   root->callback_context_token = 0;
   for (auto *window : root->windows) {
     window->pending_external_close = false;
+    window->pending_external_close_event_sequence = 0;
+    window->cancel_pending_close_after_callback_sequence = 0;
     window->internal_retirement_authorized = false;
   }
   return ULTRA_QT_OK;
@@ -701,6 +1170,83 @@ ultra_qt_tab_root_destroy(UltraQtTabRootHandle **inout_root) {
   live_tab_roots.erase(root);
   *inout_root = nullptr;
   return ULTRA_QT_OK;
+}
+
+extern "C" UltraQtStatus ultra_qt_tab_root_queue_settlement(
+    UltraQtTabRootHandle *root, std::uint64_t event_sequence) {
+  if (!is_process_entry_thread()) {
+    return ULTRA_QT_WRONG_THREAD;
+  }
+  if (!is_live(root)) {
+    return ULTRA_QT_INVALID_HANDLE;
+  }
+  const UltraQtStatus lifecycle_status = live_application_status();
+  if (lifecycle_status != ULTRA_QT_OK) {
+    return lifecycle_status;
+  }
+  if (root->terminal || root->callback == nullptr ||
+      root->callback_context_token == 0 || event_sequence == 0 ||
+      event_sequence > root->event_sequence) {
+    return ULTRA_QT_INVALID_ARGUMENT;
+  }
+
+  const auto mark_close_cancel_after_callback = [root, event_sequence]() noexcept {
+    for (auto *window : root->windows) {
+      if (window->pending_external_close &&
+          window->pending_external_close_event_sequence == event_sequence) {
+        window->cancel_pending_close_after_callback_sequence = event_sequence;
+        return;
+      }
+    }
+  };
+
+  try {
+    const bool queued = QMetaObject::invokeMethod(
+        application,
+        [root, event_sequence] {
+          if (!is_live(root) || root->terminal || root->callback == nullptr ||
+              root->callback_context_token == 0 ||
+              event_sequence > root->event_sequence) {
+            return;
+          }
+
+          const auto callback = root->callback;
+          const std::uint64_t context_token = root->callback_context_token;
+          const UltraQtTabEvent event{
+              ULTRA_QT_TAB_EVENT_SETTLEMENT_READY,
+              event_sequence,
+              root->root_token,
+              root->runtime_generation,
+              0,
+              0,
+              0,
+              0,
+              -1,
+              -1,
+              0,
+              0,
+              0,
+              0,
+              -1,
+              -1};
+          try {
+            // This queued event runs after the originating Qt signal stack;
+            // callback_depth intentionally remains zero for Swift settlement.
+            callback(context_token, &event);
+          } catch (...) {
+            // A foreign callback must never unwind through Qt's event loop.
+          }
+        },
+        Qt::QueuedConnection);
+    if (queued) {
+      return ULTRA_QT_OK;
+    }
+    mark_close_cancel_after_callback();
+    return ULTRA_QT_CREATE_FAILED;
+  } catch (...) {
+    mark_close_cancel_after_callback();
+    return ULTRA_QT_CREATE_FAILED;
+  }
 }
 
 extern "C" UltraQtStatus ultra_qt_tab_window_create(
@@ -730,7 +1276,8 @@ extern "C" UltraQtStatus ultra_qt_tab_window_create(
   try {
     std::unique_ptr<UltraQtTabWindowHandle> handle(
         new UltraQtTabWindowHandle{root, window_token, window_generation,
-                                   nullptr, 0, false, false, false, 0});
+                                   nullptr, 0, false, 0, 0, false, false, 0,
+                                   0});
     auto *raw_handle = handle.get();
     tab_window_tombstones.push_back(std::move(handle));
 
@@ -816,6 +1363,38 @@ ultra_qt_tab_window_show(UltraQtTabWindowHandle *window) {
   }
 }
 
+extern "C" UltraQtStatus ultra_qt_tab_window_request_activation(
+    UltraQtTabWindowHandle *window) {
+  if (!is_process_entry_thread()) {
+    return ULTRA_QT_WRONG_THREAD;
+  }
+  const UltraQtStatus lifecycle_status = live_application_status();
+  if (lifecycle_status != ULTRA_QT_OK) {
+    return lifecycle_status;
+  }
+  if (!is_live(window)) {
+    return ULTRA_QT_INVALID_HANDLE;
+  }
+  if (window->root->terminal || window->retired ||
+      !window->widget->isVisible()) {
+    return ULTRA_QT_INVALID_ARGUMENT;
+  }
+  if (!can_mutate(window->root)) {
+    return ULTRA_QT_CALLBACK_ACTIVE;
+  }
+  try {
+    window->widget->raise();
+    window->widget->activateWindow();
+    if (window->activation_request_count !=
+        std::numeric_limits<std::uint64_t>::max()) {
+      ++window->activation_request_count;
+    }
+    return ULTRA_QT_OK;
+  } catch (...) {
+    return ULTRA_QT_CREATE_FAILED;
+  }
+}
+
 extern "C" UltraQtStatus ultra_qt_tab_window_request_close(
     UltraQtTabWindowHandle *window) {
   if (!is_process_entry_thread()) {
@@ -851,6 +1430,8 @@ extern "C" UltraQtStatus ultra_qt_tab_window_cancel_pending_close(
     return ULTRA_QT_CALLBACK_ACTIVE;
   }
   window->pending_external_close = false;
+  window->pending_external_close_event_sequence = 0;
+  window->cancel_pending_close_after_callback_sequence = 0;
   return ULTRA_QT_OK;
 }
 
@@ -872,6 +1453,8 @@ extern "C" UltraQtStatus ultra_qt_tab_window_retire(
     return ULTRA_QT_WIDGETS_LIVE;
   }
   window->pending_external_close = false;
+  window->pending_external_close_event_sequence = 0;
+  window->cancel_pending_close_after_callback_sequence = 0;
   window->internal_retirement_authorized = true;
   try {
     window->widget->close();
@@ -898,6 +1481,27 @@ extern "C" UltraQtStatus ultra_qt_tab_window_tab_count(
     return ULTRA_QT_INVALID_ARGUMENT;
   }
   *out_count = static_cast<std::int32_t>(window->widget->count());
+  return ULTRA_QT_OK;
+}
+
+extern "C" UltraQtStatus ultra_qt_tab_window_tab_identity_at(
+    UltraQtTabWindowHandle *window, std::int32_t index,
+    std::uint64_t *out_tab_token, std::uint64_t *out_tab_generation) {
+  if (!is_process_entry_thread()) {
+    return ULTRA_QT_WRONG_THREAD;
+  }
+  if (!is_live(window)) {
+    return ULTRA_QT_INVALID_HANDLE;
+  }
+  if (out_tab_token == nullptr || out_tab_generation == nullptr) {
+    return ULTRA_QT_INVALID_ARGUMENT;
+  }
+  UltraQtTabHandle *tab = tab_at_index(window, index);
+  if (tab == nullptr) {
+    return ULTRA_QT_INVALID_ARGUMENT;
+  }
+  *out_tab_token = tab->tab_token;
+  *out_tab_generation = tab->tab_generation;
   return ULTRA_QT_OK;
 }
 
@@ -1239,4 +1843,251 @@ extern "C" UltraQtStatus ultra_qt_tab_root_callback_depth(
   }
   *out_callback_depth = root->callback_depth;
   return ULTRA_QT_OK;
+}
+
+extern "C" UltraQtStatus ultra_qt_tab_window_select_for_testing(
+    UltraQtTabWindowHandle *window, std::int32_t index) {
+  if (!is_process_entry_thread()) {
+    return ULTRA_QT_WRONG_THREAD;
+  }
+  if (!is_live(window)) {
+    return ULTRA_QT_INVALID_HANDLE;
+  }
+  if (window->root->terminal || window->retired || index < 0 ||
+      index >= window->widget->count()) {
+    return ULTRA_QT_INVALID_ARGUMENT;
+  }
+  if (!can_mutate(window->root)) {
+    return ULTRA_QT_CALLBACK_ACTIVE;
+  }
+  try {
+    // Deliberately omit SuppressionScope so the connected native signal path
+    // observes this as a user selection.
+    window->widget->setCurrentIndex(index);
+    return ULTRA_QT_OK;
+  } catch (...) {
+    return ULTRA_QT_CREATE_FAILED;
+  }
+}
+
+extern "C" UltraQtStatus ultra_qt_tab_window_move_for_testing(
+    UltraQtTabWindowHandle *window, std::int32_t from_index,
+    std::int32_t to_index) {
+  if (!is_process_entry_thread()) {
+    return ULTRA_QT_WRONG_THREAD;
+  }
+  if (!is_live(window)) {
+    return ULTRA_QT_INVALID_HANDLE;
+  }
+  const int count = window->widget->count();
+  if (window->root->terminal || window->retired || from_index < 0 ||
+      to_index < 0 || from_index >= count || to_index >= count) {
+    return ULTRA_QT_INVALID_ARGUMENT;
+  }
+  if (!can_mutate(window->root)) {
+    return ULTRA_QT_CALLBACK_ACTIVE;
+  }
+  try {
+    // Deliberately omit SuppressionScope so tabMoved follows the native path.
+    window->widget->tabBar()->moveTab(from_index, to_index);
+    return ULTRA_QT_OK;
+  } catch (...) {
+    return ULTRA_QT_CREATE_FAILED;
+  }
+}
+
+extern "C" UltraQtStatus ultra_qt_tab_window_close_tab_for_testing(
+    UltraQtTabWindowHandle *window, std::int32_t index) {
+  if (!is_process_entry_thread()) {
+    return ULTRA_QT_WRONG_THREAD;
+  }
+  if (!is_live(window)) {
+    return ULTRA_QT_INVALID_HANDLE;
+  }
+  if (window->root->terminal || window->retired || index < 0 ||
+      index >= window->widget->count()) {
+    return ULTRA_QT_INVALID_ARGUMENT;
+  }
+  if (!can_mutate(window->root)) {
+    return ULTRA_QT_CALLBACK_ACTIVE;
+  }
+  try {
+    Q_EMIT window->widget->tabCloseRequested(index);
+    return ULTRA_QT_OK;
+  } catch (...) {
+    return ULTRA_QT_CREATE_FAILED;
+  }
+}
+
+extern "C" UltraQtStatus ultra_qt_tab_window_title_matches_for_testing(
+    UltraQtTabWindowHandle *window, std::int32_t index,
+    const char *expected_utf8_title, std::int32_t *out_matches) {
+  if (!is_process_entry_thread()) {
+    return ULTRA_QT_WRONG_THREAD;
+  }
+  if (!is_live(window)) {
+    return ULTRA_QT_INVALID_HANDLE;
+  }
+  if (expected_utf8_title == nullptr || out_matches == nullptr || index < 0 ||
+      index >= window->widget->count()) {
+    return ULTRA_QT_INVALID_ARGUMENT;
+  }
+  *out_matches = window->widget->tabText(index) ==
+                         QString::fromUtf8(expected_utf8_title)
+                     ? 1
+                     : 0;
+  return ULTRA_QT_OK;
+}
+
+extern "C" UltraQtStatus
+ultra_qt_tab_window_activation_request_count_for_testing(
+    UltraQtTabWindowHandle *window, std::uint64_t *out_count) {
+  if (!is_process_entry_thread()) {
+    return ULTRA_QT_WRONG_THREAD;
+  }
+  if (!is_live(window)) {
+    return ULTRA_QT_INVALID_HANDLE;
+  }
+  if (out_count == nullptr) {
+    return ULTRA_QT_INVALID_ARGUMENT;
+  }
+  *out_count = window->activation_request_count;
+  return ULTRA_QT_OK;
+}
+
+extern "C" UltraQtStatus ultra_qt_tab_window_activate_for_testing(
+    UltraQtTabWindowHandle *window) {
+  if (!is_process_entry_thread()) {
+    return ULTRA_QT_WRONG_THREAD;
+  }
+  if (!is_live(window)) {
+    return ULTRA_QT_INVALID_HANDLE;
+  }
+  if (window->root->terminal || window->retired ||
+      !window->widget->isVisible()) {
+    return ULTRA_QT_INVALID_ARGUMENT;
+  }
+  if (!can_mutate(window->root)) {
+    return ULTRA_QT_CALLBACK_ACTIVE;
+  }
+  try {
+    QEvent event(QEvent::WindowActivate);
+    QApplication::sendEvent(window->widget, &event);
+    return ULTRA_QT_OK;
+  } catch (...) {
+    return ULTRA_QT_CREATE_FAILED;
+  }
+}
+
+extern "C" UltraQtStatus ultra_qt_tab_drop_for_testing(
+    UltraQtTabWindowHandle *source_window,
+    UltraQtTabWindowHandle *destination_window, UltraQtTabHandle *tab,
+    std::int32_t destination_index) {
+  if (!is_process_entry_thread()) {
+    return ULTRA_QT_WRONG_THREAD;
+  }
+  if (!is_live(source_window) || !is_live(destination_window) ||
+      !is_live(tab)) {
+    return ULTRA_QT_INVALID_HANDLE;
+  }
+  auto *root = source_window->root;
+  if (root->terminal || destination_window->root->terminal ||
+      source_window->retired || destination_window->retired ||
+      tab->root != root || tab->owner_window != source_window ||
+      !can_mutate(root) || !can_mutate(destination_window->root)) {
+    return !can_mutate(root) || !can_mutate(destination_window->root)
+               ? ULTRA_QT_CALLBACK_ACTIVE
+               : ULTRA_QT_INVALID_ARGUMENT;
+  }
+  const int source_index = source_window->widget->indexOf(tab->page);
+  auto *destination_bar = static_cast<UltraQtTabBar *>(
+      destination_window->widget->tabBar());
+  if (source_index < 0 || destination_index < 0 ||
+      destination_index > destination_bar->count()) {
+    return ULTRA_QT_INVALID_ARGUMENT;
+  }
+
+  try {
+    const UltraQtTabDragPayload payload{
+        root->root_token,
+        root->runtime_generation,
+        tab->tab_token,
+        tab->tab_generation,
+        source_window->window_token,
+        source_window->window_generation};
+    const QByteArray encoded = encode_drag_payload(payload);
+    if (encoded.isEmpty()) {
+      return ULTRA_QT_CREATE_FAILED;
+    }
+    QMimeData mime_data;
+    mime_data.setData(kUltraQtTabDragMimeType, encoded);
+
+    QPoint position(0, 0);
+    if (destination_index < destination_bar->count()) {
+      const QRect rectangle = destination_bar->tabRect(destination_index);
+      const int direction =
+          destination_bar->layoutDirection() == Qt::RightToLeft ? 1 : -1;
+      position.setX(rectangle.center().x() + direction);
+      position.setY(rectangle.center().y());
+    } else {
+      position.setX(std::max(0, destination_bar->width() - 1));
+      position.setY(std::max(0, destination_bar->height() / 2));
+    }
+
+    QDropEvent event(QPointF(position), Qt::MoveAction, &mime_data,
+                     Qt::LeftButton, Qt::NoModifier);
+    event.ignore();
+    destination_bar->dropEventForTesting(&event);
+    return event.isAccepted() ? ULTRA_QT_OK : ULTRA_QT_INVALID_ARGUMENT;
+  } catch (...) {
+    return ULTRA_QT_CREATE_FAILED;
+  }
+}
+
+extern "C" UltraQtStatus ultra_qt_tab_tear_out_for_testing(
+    UltraQtTabWindowHandle *source_window, UltraQtTabHandle *tab,
+    std::uint32_t outside_release_facts) {
+  if (!is_process_entry_thread()) {
+    return ULTRA_QT_WRONG_THREAD;
+  }
+  if (!is_live(source_window) || !is_live(tab)) {
+    return ULTRA_QT_INVALID_HANDLE;
+  }
+  if (source_window->root->terminal || source_window->retired ||
+      tab->root != source_window->root || tab->owner_window != source_window) {
+    return ULTRA_QT_INVALID_ARGUMENT;
+  }
+  if (!can_mutate(source_window->root)) {
+    return ULTRA_QT_CALLBACK_ACTIVE;
+  }
+
+  constexpr std::uint32_t known_facts =
+      ULTRA_QT_TEST_RELEASE_LEFT_NONSYNTHESIZED |
+      ULTRA_QT_TEST_RELEASE_ESCAPE_SEEN |
+      ULTRA_QT_TEST_RELEASE_ACTION_IGNORED |
+      ULTRA_QT_TEST_RELEASE_HAS_DRAG_TARGET |
+      ULTRA_QT_TEST_RELEASE_HAS_SCREEN |
+      ULTRA_QT_TEST_RELEASE_HAS_WIDGET;
+  if ((outside_release_facts & ~known_facts) != 0) {
+    return ULTRA_QT_INVALID_ARGUMENT;
+  }
+  const OutsideReleaseFacts facts{
+      (outside_release_facts & ULTRA_QT_TEST_RELEASE_ACTION_IGNORED) != 0,
+      (outside_release_facts & ULTRA_QT_TEST_RELEASE_HAS_DRAG_TARGET) != 0,
+      (outside_release_facts & ULTRA_QT_TEST_RELEASE_LEFT_NONSYNTHESIZED) != 0,
+      (outside_release_facts & ULTRA_QT_TEST_RELEASE_ESCAPE_SEEN) != 0,
+      (outside_release_facts & ULTRA_QT_TEST_RELEASE_HAS_SCREEN) != 0,
+      (outside_release_facts & ULTRA_QT_TEST_RELEASE_HAS_WIDGET) != 0};
+  if (!is_positive_outside_release(facts)) {
+    return ULTRA_QT_INVALID_ARGUMENT;
+  }
+
+  const int source_index = source_window->widget->indexOf(tab->page);
+  if (source_index < 0) {
+    return ULTRA_QT_INVALID_ARGUMENT;
+  }
+  return emit_tab_event(source_window, kUltraQtTabEventTabTornOut, tab,
+                        source_index, -1)
+             ? ULTRA_QT_OK
+             : ULTRA_QT_CREATE_FAILED;
 }
