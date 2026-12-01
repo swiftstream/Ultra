@@ -357,29 +357,202 @@ final class MacOSListDeclarativeTests: XCTestCase {
         let list = UList(tableView: table) { }
         table.resetRecordings()
 
+        XCTAssertEqual(list.rowCount, 0)
+        XCTAssertTrue(list.isNearTop(tolerance: 0))
+        XCTAssertTrue(list.isNearBottom(tolerance: 0))
+
         let result = list.scrollToBottom()
 
         XCTAssertTrue(result === list)
         XCTAssertTrue(table.scrolledRows.isEmpty)
     }
 
-    func testScrollToBottomTargetsLastRow() {
+    func testNonScrollableListIsNearBothEdges() {
+        ensureUltraApplication()
+        let host = hostedFixedHeightList(rowCount: 1)
+
+        XCTAssertTrue(host.list.isRowFullyVisible(0))
+        XCTAssertTrue(host.list.isNearTop(tolerance: 0))
+        XCTAssertTrue(host.list.isNearBottom(tolerance: 0))
+        withExtendedLifetime(host.window) {}
+    }
+
+    func testRowCountIncludesStaticAndForEachSections() {
         ensureUltraApplication()
         let state = State<[ListProbeItem]>(wrappedValue: [
-            ListProbeItem(id: UUID(), text: "first"),
-            ListProbeItem(id: UUID(), text: "second"),
-            ListProbeItem(id: UUID(), text: "last")
+            ListProbeItem(id: UUID(), text: "dynamic-first"),
+            ListProbeItem(id: UUID(), text: "dynamic-second")
         ])
-        let table = RecordingTableView(frame: .zero)
-        let list = UList(tableView: table) {
+        let list = UList {
+            UText("single")
+            [UText("multiple-first"), UText("multiple-second")]
             UForEach(state) { item in UText(item.text) }
         }
-        table.resetRecordings()
+
+        XCTAssertEqual(list.rowCount, 5)
+    }
+
+    func testScrollToBottomTargetsLastRow() {
+        ensureUltraApplication()
+        let host = hostedFixedHeightList(rowCount: 8)
+        let list = host.list
 
         let result = list.scrollToBottom()
 
         XCTAssertTrue(result === list)
-        XCTAssertEqual(table.scrolledRows, [table.numberOfRows - 1])
+        XCTAssertTrue(list.isNearBottom(tolerance: 0))
+        XCTAssertEqual(list.bottomVisibleRow, list.rowCount - 1)
+        withExtendedLifetime(host.window) {}
+    }
+
+    func testListNavigationReportsFlattenedRowCountAndVisualEdges() {
+        ensureUltraApplication()
+        let host = hostedFixedHeightList(rowCount: 8)
+        let list = host.list
+
+        XCTAssertEqual(list.rowCount, 8)
+        XCTAssertTrue(list.isNearTop(tolerance: 0))
+        XCTAssertFalse(list.isNearBottom(tolerance: 0))
+        XCTAssertEqual(list.topVisibleRow, 0)
+        XCTAssertNotNil(list.bottomVisibleRow)
+
+        _ = list.scrollToBottom()
+
+        XCTAssertFalse(list.isNearTop(tolerance: 0))
+        XCTAssertTrue(list.isNearBottom(tolerance: 0))
+        XCTAssertEqual(list.bottomVisibleRow, 7)
+
+        _ = list.scrollToTop()
+
+        XCTAssertTrue(list.isNearTop(tolerance: 0))
+        XCTAssertEqual(list.topVisibleRow, 0)
+        withExtendedLifetime(host.window) {}
+    }
+
+    func testListNavigationClampsNegativeToleranceToZero() {
+        ensureUltraApplication()
+        let host = hostedFixedHeightList(rowCount: 8)
+        let list = host.list
+
+        XCTAssertEqual(
+            list.isNearTop(tolerance: -100),
+            list.isNearTop(tolerance: 0)
+        )
+        _ = list.scrollToBottom()
+        XCTAssertEqual(
+            list.isNearBottom(tolerance: -100),
+            list.isNearBottom(tolerance: 0)
+        )
+        withExtendedLifetime(host.window) {}
+    }
+
+    func testNearEdgeToleranceBoundariesAreInclusive() {
+        ensureUltraApplication()
+        let host = hostedFixedHeightList(rowCount: 12)
+        let list = host.list
+        let table = host.table
+        let viewportHeight = table.visibleRect.height
+
+        list.contentView.scroll(
+            to: CGPoint(
+                x: list.contentView.bounds.origin.x,
+                y: table.bounds.minY + 6
+            )
+        )
+        list.reflectScrolledClipView(list.contentView)
+        let topDistance = max(
+            0,
+            table.visibleRect.minY - table.bounds.minY
+        )
+        XCTAssertGreaterThan(topDistance, 1)
+        XCTAssertTrue(list.isNearTop(tolerance: topDistance))
+        XCTAssertFalse(list.isNearTop(tolerance: topDistance - 1))
+
+        list.contentView.scroll(
+            to: CGPoint(
+                x: list.contentView.bounds.origin.x,
+                y: table.bounds.maxY - viewportHeight - 6
+            )
+        )
+        list.reflectScrolledClipView(list.contentView)
+        let bottomDistance = max(
+            0,
+            table.bounds.maxY - table.visibleRect.maxY
+        )
+        XCTAssertGreaterThan(bottomDistance, 1)
+        XCTAssertTrue(list.isNearBottom(tolerance: bottomDistance))
+        XCTAssertFalse(list.isNearBottom(tolerance: bottomDistance - 1))
+        withExtendedLifetime(host.window) {}
+    }
+
+    func testListScrollToRowSupportsNearestTopCenterAndBottom() {
+        ensureUltraApplication()
+        let host = hostedFixedHeightList(rowCount: 12)
+        let list = host.list
+        let table = host.table
+
+        table.resetRecordings()
+        _ = list.scrollToRow(6)
+        XCTAssertEqual(table.scrolledRows, [6])
+        XCTAssertTrue(list.isRowVisible(6))
+
+        _ = list.scrollToRow(7, position: .top)
+        XCTAssertEqual(
+            table.visibleRect.minY,
+            table.rect(ofRow: 7).minY,
+            accuracy: 1
+        )
+
+        _ = list.scrollToRow(5, position: .center)
+        XCTAssertEqual(
+            table.visibleRect.midY,
+            table.rect(ofRow: 5).midY,
+            accuracy: 1
+        )
+
+        _ = list.scrollToRow(3, position: .bottom)
+        XCTAssertEqual(
+            table.visibleRect.maxY,
+            table.rect(ofRow: 3).maxY,
+            accuracy: 1
+        )
+        XCTAssertTrue(list.isRowFullyVisible(3))
+        withExtendedLifetime(host.window) {}
+    }
+
+    func testListVisibilityDistinguishesPartialAndFullRows() {
+        ensureUltraApplication()
+        let host = hostedFixedHeightList(rowCount: 12)
+        let list = host.list
+        let table = host.table
+
+        let row = 4
+        let rowRect = table.rect(ofRow: row)
+        list.contentView.scroll(
+            to: CGPoint(
+                x: list.contentView.bounds.origin.x,
+                y: rowRect.minY + rowRect.height / 2
+            )
+        )
+        list.reflectScrolledClipView(list.contentView)
+
+        XCTAssertTrue(list.isRowVisible(row))
+        XCTAssertFalse(list.isRowFullyVisible(row))
+        withExtendedLifetime(host.window) {}
+    }
+
+    func testListNavigationInvalidRowsAreSafeNoOps() {
+        ensureUltraApplication()
+        let host = hostedFixedHeightList(rowCount: 4)
+        let list = host.list
+        let before = list.tableView.visibleRect
+
+        XCTAssertFalse(list.isRowVisible(-1))
+        XCTAssertFalse(list.isRowFullyVisible(4))
+        XCTAssertTrue(list.scrollToRow(-1) === list)
+        XCTAssertTrue(list.scrollToRow(4, position: .center) === list)
+        XCTAssertEqual(list.tableView.visibleRect, before)
+        withExtendedLifetime(host.window) {}
     }
 
     func testReleasingListReleasesForEachAndListenerOwnership() {
@@ -460,6 +633,53 @@ final class MacOSListDeclarativeTests: XCTestCase {
             let root = cell?.subviews.first as? UStackView
             return (root?.arrangedSubviews.first as? UText)?.stringValue
         }
+    }
+
+    private func hostedFixedHeightList(
+        rowCount: Int
+    ) -> (
+        window: NSWindow,
+        list: UList,
+        table: RecordingTableView
+    ) {
+        let state = State<[ListProbeItem]>(
+            wrappedValue: (0..<rowCount).map { index in
+                ListProbeItem(id: UUID(), text: "row-\(index)")
+            }
+        )
+        let table = RecordingTableView(frame: .zero)
+        let list = UList(tableView: table) {
+            UForEach(state) { item in UText(item.text) }
+        }
+        table.usesAutomaticRowHeights = false
+        table.rowHeight = 32
+        table.intercellSpacing = .zero
+
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 240, height: 96),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        guard let contentView = window.contentView else {
+            XCTFail("Expected window content view")
+            return (window, list, table)
+        }
+
+        list.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(list)
+        NSLayoutConstraint.activate([
+            list.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
+            list.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
+            list.topAnchor.constraint(equalTo: contentView.topAnchor),
+            list.bottomAnchor.constraint(equalTo: contentView.bottomAnchor)
+        ])
+        window.makeKeyAndOrderFront(nil)
+        contentView.layoutSubtreeIfNeeded()
+        table.reloadData()
+        list.layoutSubtreeIfNeeded()
+        table.layoutSubtreeIfNeeded()
+        return (window, list, table)
     }
 }
 #endif

@@ -299,25 +299,118 @@ open class UList: UScrollView,
         return self
     }
 
-    @discardableResult
-    public func scrollToRow(_ row: Int) -> Self {
-        guard row >= 0 else { return self }
-        guard row < tableView.numberOfRows else { return self }
+    public var rowCount: Int {
+        tableView.numberOfRows
+    }
 
-        needsLayout = true
-        tableView.needsLayout = true
-        layoutSubtreeIfNeeded()
-        tableView.layoutSubtreeIfNeeded()
-        tableView.scrollRowToVisible(row)
+    public var topVisibleRow: Int? {
+        prepareNavigationGeometry()
+        return visibleRowRange?.location
+    }
+
+    public var bottomVisibleRow: Int? {
+        prepareNavigationGeometry()
+        guard let visibleRowRange else { return nil }
+        return NSMaxRange(visibleRowRange) - 1
+    }
+
+    public func isNearTop(tolerance: CGFloat) -> Bool {
+        prepareNavigationGeometry()
+        let tolerance = max(0, tolerance)
+        let visibleRect = tableView.visibleRect
+        let distance = max(0, visibleRect.minY - tableView.bounds.minY)
+        return distance <= tolerance
+    }
+
+    public func isNearBottom(tolerance: CGFloat) -> Bool {
+        prepareNavigationGeometry()
+        let tolerance = max(0, tolerance)
+        let visibleRect = tableView.visibleRect
+        let distance = max(0, tableView.bounds.maxY - visibleRect.maxY)
+        return distance <= tolerance
+    }
+
+    public func isRowVisible(_ row: Int) -> Bool {
+        guard row >= 0, row < rowCount else { return false }
+        prepareNavigationGeometry()
+        guard let visibleRowRange else { return false }
+        return NSLocationInRange(row, visibleRowRange)
+    }
+
+    public func isRowFullyVisible(_ row: Int) -> Bool {
+        guard row >= 0, row < rowCount else { return false }
+        prepareNavigationGeometry()
+        return tableView.visibleRect.contains(tableView.rect(ofRow: row))
+    }
+
+    @discardableResult
+    public func scrollToRow(
+        _ row: Int,
+        position: UListScrollPosition = .nearest
+    ) -> Self {
+        guard row >= 0, row < rowCount else { return self }
+        prepareNavigationGeometry()
+
+        guard position != .nearest else {
+            tableView.scrollRowToVisible(row)
+            return self
+        }
+
+        let rowRect = tableView.rect(ofRow: row)
+        let viewportHeight = tableView.visibleRect.height
+        let proposedY: CGFloat
+        switch position {
+        case .nearest:
+            proposedY = tableView.visibleRect.minY
+        case .top:
+            proposedY = rowRect.minY
+        case .center:
+            proposedY = rowRect.midY - viewportHeight / 2
+        case .bottom:
+            proposedY = rowRect.maxY - viewportHeight
+        }
+
+        let minimumY = tableView.bounds.minY
+        let maximumY = max(
+            minimumY,
+            tableView.bounds.maxY - viewportHeight
+        )
+        let targetY = min(max(proposedY, minimumY), maximumY)
+        contentView.scroll(
+            to: CGPoint(
+                x: contentView.bounds.origin.x,
+                y: targetY
+            )
+        )
+        reflectScrolledClipView(contentView)
         return self
     }
 
     @discardableResult
+    public func scrollToTop() -> Self {
+        guard rowCount > 0 else { return self }
+        return scrollToRow(0, position: .top)
+    }
+
+    @discardableResult
     public func scrollToBottom() -> Self {
-        let count = tableView.numberOfRows
-        guard count > 0 else { return self }
-        scrollToRow(count - 1)
-        return self
+        guard rowCount > 0 else { return self }
+        return scrollToRow(rowCount - 1, position: .bottom)
+    }
+
+    private var visibleRowRange: NSRange? {
+        let range = tableView.rows(in: tableView.visibleRect)
+        guard range.location != NSNotFound, range.length > 0 else {
+            return nil
+        }
+        return range
+    }
+
+    private func prepareNavigationGeometry() {
+        needsLayout = true
+        tableView.needsLayout = true
+        layoutSubtreeIfNeeded()
+        tableView.layoutSubtreeIfNeeded()
     }
 }
 #endif

@@ -74,7 +74,7 @@ public class UList: UView, UITableViewDataSource {
             }, { [weak self] deletions, insertions, modifications in
                 self?.tableView.deleteRows(at: deletions.map { IndexPath(row: $0, section: sectionIndex)}, with: .fade)
                 self?.tableView.insertRows(at: insertions.map { IndexPath(row: $0, section: sectionIndex) }, with: .fade)
-                self?.tableView.reloadRows(at: modifications.map { IndexPath(row: $0, section: sectionIndex) }, with: .fade)
+                self?.tableView.reloadRows(at: modifications.map { IndexPath(row: $0, section: sectionIndex) }, with: .none)
             }) { [weak self] in
                 self?.tableView.endUpdates()
             }
@@ -161,6 +161,11 @@ public class UList: UView, UITableViewDataSource {
     }
     
     public func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+        rowCount(forSectionAt: section)
+    }
+
+    private func rowCount(forSectionAt section: Int) -> Int {
+        guard items.indices.contains(section) else { return 0 }
         switch items[section].item {
         case .single(let view):
             return view.isHidden ? 0 : 1
@@ -239,6 +244,180 @@ public class UList: UView, UITableViewDataSource {
         tableView.beginUpdates()
         tableView.endUpdates()
         return self
+    }
+
+    public var rowCount: Int {
+        items.indices.reduce(into: 0) { result, section in
+            result += rowCount(forSectionAt: section)
+        }
+    }
+
+    public var topVisibleRow: Int? {
+        visualVisibleIndexPaths.first.flatMap { flattenedRow($0) }
+    }
+
+    public var bottomVisibleRow: Int? {
+        visualVisibleIndexPaths.last.flatMap { flattenedRow($0) }
+    }
+
+    public func isNearTop(tolerance: CGFloat) -> Bool {
+        prepareNavigationGeometry()
+        return distanceToVisualTop <= max(0, tolerance)
+    }
+
+    public func isNearBottom(tolerance: CGFloat) -> Bool {
+        prepareNavigationGeometry()
+        return distanceToVisualBottom <= max(0, tolerance)
+    }
+
+    public func isRowVisible(_ row: Int) -> Bool {
+        guard let indexPath = indexPath(forFlattenedRow: row) else {
+            return false
+        }
+        prepareNavigationGeometry()
+        return tableView.rectForRow(at: indexPath).intersects(navigationViewportRect)
+    }
+
+    public func isRowFullyVisible(_ row: Int) -> Bool {
+        guard let indexPath = indexPath(forFlattenedRow: row) else {
+            return false
+        }
+        prepareNavigationGeometry()
+        return navigationViewportRect.contains(tableView.rectForRow(at: indexPath))
+    }
+
+    @discardableResult
+    public func scrollToRow(
+        _ row: Int,
+        position: UListScrollPosition = .nearest
+    ) -> Self {
+        guard let indexPath = indexPath(forFlattenedRow: row) else {
+            return self
+        }
+        prepareNavigationGeometry()
+
+        let nativePosition: UITableView.ScrollPosition
+        switch position {
+        case .nearest:
+            nativePosition = .none
+        case .top:
+            nativePosition = reversed ? .bottom : .top
+        case .center:
+            nativePosition = .middle
+        case .bottom:
+            nativePosition = reversed ? .top : .bottom
+        }
+
+        tableView.scrollToRow(
+            at: indexPath,
+            at: nativePosition,
+            animated: false
+        )
+        return self
+    }
+
+    @discardableResult
+    public func scrollToTop() -> Self {
+        guard rowCount > 0 else { return self }
+        let row = reversed ? rowCount - 1 : 0
+        return scrollToRow(row, position: .top)
+    }
+
+    @discardableResult
+    public func scrollToBottom() -> Self {
+        guard rowCount > 0 else { return self }
+        let row = reversed ? 0 : rowCount - 1
+        return scrollToRow(row, position: .bottom)
+    }
+
+    private func indexPath(forFlattenedRow row: Int) -> IndexPath? {
+        guard row >= 0 else { return nil }
+
+        var remaining = row
+        for section in items.indices {
+            let count = rowCount(forSectionAt: section)
+            if remaining < count {
+                return IndexPath(row: remaining, section: section)
+            }
+            remaining -= count
+        }
+        return nil
+    }
+
+    private func flattenedRow(_ indexPath: IndexPath) -> Int? {
+        guard items.indices.contains(indexPath.section) else { return nil }
+        let sectionCount = rowCount(forSectionAt: indexPath.section)
+        guard indexPath.row >= 0, indexPath.row < sectionCount else {
+            return nil
+        }
+
+        var row = indexPath.row
+        for section in items.indices where section < indexPath.section {
+            row += rowCount(forSectionAt: section)
+        }
+        return row
+    }
+
+    private var navigationViewportRect: CGRect {
+        let insets = tableView.adjustedContentInset
+        return CGRect(
+            x: tableView.bounds.minX + insets.left,
+            y: tableView.bounds.minY + insets.top,
+            width: max(
+                0,
+                tableView.bounds.width - insets.left - insets.right
+            ),
+            height: max(
+                0,
+                tableView.bounds.height - insets.top - insets.bottom
+            )
+        )
+    }
+
+    private var visualVisibleIndexPaths: [IndexPath] {
+        prepareNavigationGeometry()
+        let visible = tableView.indexPathsForRows(in: navigationViewportRect) ?? []
+        return visible.sorted { lhs, rhs in
+            let lhsY = tableView.rectForRow(at: lhs).midY
+            let rhsY = tableView.rectForRow(at: rhs).midY
+            return reversed ? lhsY > rhsY : lhsY < rhsY
+        }
+    }
+
+    private var nativeVerticalScrollRange: (
+        minimum: CGFloat,
+        maximum: CGFloat,
+        current: CGFloat
+    ) {
+        let insets = tableView.adjustedContentInset
+        let minimum = -insets.top
+        let maximum = max(
+            minimum,
+            tableView.contentSize.height
+                - tableView.bounds.height
+                + insets.bottom
+        )
+        return (minimum, maximum, tableView.contentOffset.y)
+    }
+
+    private var distanceToVisualTop: CGFloat {
+        let range = nativeVerticalScrollRange
+        if reversed {
+            return max(0, range.maximum - range.current)
+        }
+        return max(0, range.current - range.minimum)
+    }
+
+    private var distanceToVisualBottom: CGFloat {
+        let range = nativeVerticalScrollRange
+        if reversed {
+            return max(0, range.current - range.minimum)
+        }
+        return max(0, range.maximum - range.current)
+    }
+
+    private func prepareNavigationGeometry() {
+        tableView.layoutIfNeeded()
     }
 }
 
