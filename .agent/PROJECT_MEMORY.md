@@ -142,6 +142,26 @@ native single-line flags. [PA1][PA3][RT1][FC5]
   partially-clipped viewport refresh. The focused contract is
   `MACOS_ULIST_TEXTKIT2.md`. [UL7][UL8][UTK1][UTK7]
 - Chronological append plus explicit `scrollToBottom()` is supported.
+- Portable Apple `UList` navigation is landed in commit
+  `9452877d1520d99472e111805b3159846c1b9d53`
+  (`🪚 Add portable list navigation`). The shared vertical-list contract is
+  `UListScrollPosition.nearest/top/center/bottom`, flattened `rowCount`,
+  visual `topVisibleRow` / `bottomVisibleRow`,
+  `isNearTop(tolerance:)` / `isNearBottom(tolerance:)`,
+  `isRowVisible(_:) ` / `isRowFullyVisible(_:) `,
+  `scrollToTop()` / `scrollToBottom()`, and
+  `scrollToRow(_:position:)`. AppKit remains `NSTableView`-authoritative;
+  UIKit remains `UITableView`-authoritative and preserves visual top/bottom
+  semantics under the existing reversed presentation. Same-Id UIKit content
+  modification stays targeted and uses `.none` rather than mandatory fade;
+  insert/delete remain targeted. Final independent GPT-5.6 Sol audit is CLEAN
+  with 0 blockers; report SHA-256
+  `f58a69f27d9b0d7bb5ad55044aa1b3669dfbe52bd86ec342c9e7192a3a41d93a`.
+  Accepted evidence includes macOS navigation 22/22, ForEach regression 16/16,
+  macOS build PASS, iOS product build PASS, and exact-source isolated iOS
+  runtime 9/9. The complete iOS `UltraTests` target remains separately
+  non-green due to unrelated actor-isolation helper debt and is not represented
+  as a full-target pass.
 - ForEach listeners release with the list, and no AppKit diffable-data-source
   layer was added. [RT8][ST6][PA4]
 

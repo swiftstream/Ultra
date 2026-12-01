@@ -116,3 +116,88 @@ unless PRIMARY explicitly reorders it for a concrete dependency.
     Acceptance requires visible Windows 11 ARM64 native interaction evidence for
     reorder, cross-window move and tear-out, deterministic lifetime/close behavior,
     and dependency isolation. Broad WinUI controls/layout remain separate debt.
+
+### Portable UList parity
+
+11. **GTK UList native virtualization + navigation parity.**
+    Prerequisite: expose a real GTK 4 virtualized list in Ultra/UltraGTK using
+    the native model/view/factory family (GtkListView-class substrate or the
+    narrowest current GTK-native equivalent), never an eager stack pretending
+    to be a list. Preserve one flattened Ultra row coordinate across logical
+    sections. Implement the common `UListScrollPosition`
+    nearest/top/center/bottom contract, `rowCount`, visual
+    `topVisibleRow`/`bottomVisibleRow`, near-top/near-bottom queries,
+    partial/full row visibility, top/bottom/row scrolling, stable row identity,
+    targeted append/delete/same-Id content modification, and no mandatory
+    fade/flicker or complete rebuild for ordinary deltas. Consumer follow
+    policy remains application-owned. Non-scope: WindowTabGroup, broad controls,
+    or cross-toolkit virtualization. Acceptance requires focused model/reuse/
+    scrolling tests plus real Wayland runtime evidence and dependency isolation.
+
+12. **Qt UList native model/view + navigation parity.**
+    After the active Qt foundation can host the required view/content path,
+    implement `UList` over Qt's native virtualized model/view ownership
+    (QListView/QAbstractItemModel-class substrate or the narrowest equivalent),
+    not a QWidget-per-item eager stack. Preserve the exact common flattened-row
+    navigation and streaming contract from task 11, including stable row
+    identity, targeted same-Id repaint/content update without mandatory visual
+    fade, and no full-list rebuild for ordinary deltas. Keep this independent
+    of the current QWT WindowTabGroup campaign. Acceptance requires focused
+    Qt tests, real Wayland scroll/reuse evidence, and zero Apple/GTK leakage.
+
+13. **WinUI UList native virtualization + navigation parity.**
+    After the production WinUI App/Window shell exists, implement `UList`
+    using the native WinUI 3 virtualizing items/list substrate (ListView/Items
+    controls or the narrowest accepted equivalent) on the existing UI-thread /
+    DispatcherQueue ownership. Preserve the exact common flattened-row
+    navigation, visibility, near-edge and targeted-update semantics from task
+    11. Do not invent a shadow Swift list renderer or weaken the common API to
+    fit an immature Windows substrate. Acceptance requires Windows 11 native
+    scrolling/recycling/runtime evidence, same-Id update stability and
+    dependency isolation.
+
+14. **Android UList RecyclerView + navigation parity.**
+    Under the accepted JNIKit + shared Droid + Android Views/Material
+    architecture, implement `UList` on RecyclerView (or the approved native
+    successor) with stable adapter identity and targeted item updates. Preserve
+    the exact common flattened-row navigation/visibility/near-edge contract and
+    same-Id no-flicker content update semantics. Do not use Compose as the Ultra
+    list runtime and do not replace RecyclerView virtualization with an eager
+    Swift hierarchy. Acceptance requires Android runtime scroll/recycle evidence,
+    targeted update proof and ordinary `import Ultra` consumer coverage.
+
+15. **TUI UList retained virtualization + navigation parity.**
+    Because terminals provide no native widget hierarchy, implement the same
+    common `UList` contract in the Ultra-owned TUI retained runtime with
+    bounded visible-row materialization, stable row identity, targeted
+    append/delete/same-Id update, visual top/bottom semantics, row
+    visibility/navigation and caller-owned follow policy. Distances/tolerance
+    lower to terminal cell units while preserving the common semantic meaning.
+    Acceptance requires deterministic headless viewport/recycling tests plus
+    keyboard/mouse-wheel scrolling behavior where terminal capabilities permit.
+
+16. **Portable scroll-container navigation vocabulary beyond UList.**
+    Design and implement a separate common navigation campaign for
+    `UCollection`, `UScrollView`, `UHScrollStack` and `UVScrollStack`
+    rather than polluting vertical `UList` with fake axes. Evaluate one
+    coherent edge vocabulary covering top/bottom plus physical left/right and
+    direction-aware leading/trailing where the container honestly supports
+    them; add near-edge queries and explicit scroll-to-edge operations.
+    `UCollection` should additionally evaluate portable item/section targeting
+    and, only for layouts with an honest column concept, row/column positioning.
+    Preserve native scrolling/virtualization, RTL semantics, caller-owned follow
+    policy and backend parity. Do not mechanically expose every UIKit/AppKit
+    scroll enum if an honest common semantic is absent. Acceptance requires a
+    separate PRIMARY plan/audit before public API mutation.
+
+## Test infrastructure debt
+
+17. **Repair iOS UltraTests scalar-binding helper actor isolation.**
+    Correct
+    `PickerAndSegmentedControlScalarBindingRoutingTests.swift` and
+    `ToggleScalarBindingRoutingTests.swift` so their helper access to
+    `stateBindingHolder` is correctly MainActor-isolated under Swift 6.3.3.
+    Preserve the production isolation contract; do not work around the issue by
+    weakening concurrency checks. Acceptance requires the ordinary, un-narrowed
+    iOS `UltraTests` target to compile and the affected scalar-binding tests to
+    execute successfully.

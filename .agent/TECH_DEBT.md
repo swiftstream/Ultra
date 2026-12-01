@@ -172,6 +172,47 @@ Do not update this file for:
   - GLOBAL PRIMARY must maintain detailed per-backend tasks in `.agent/TODO.md` whenever parity is intentionally deferred.
   - Record prerequisite substrate work before the dependent parity task; preserve common semantics, native substrate/ownership, non-scope, and acceptance gates.
   - Update those tasks whenever later common work changes the required contract.
-  - Current concrete debt includes GTK/Qt tab topology and WinUI production App/Window + later tab topology.
+  - Current concrete debt includes GTK/Qt tab topology, WinUI production App/Window + later tab topology, and portable `UList` navigation/streaming parity.
+  - The accepted `UList` parity target is one flattened-row vertical-list contract:
+    `UListScrollPosition.nearest/top/center/bottom`, `rowCount`,
+    visual `topVisibleRow` / `bottomVisibleRow`,
+    `isNearTop(tolerance:)` / `isNearBottom(tolerance:)`,
+    `isRowVisible(_:) ` / `isRowFullyVisible(_:) `,
+    `scrollToTop()` / `scrollToBottom()`, and
+    `scrollToRow(_:position:)`, plus stable identity and targeted
+    append/delete/same-Id content modification without mandatory fade/flicker
+    or full-list rebuild.
+  - GTK, Qt, WinUI, Android and TUI must each implement that contract over their
+    authoritative native/owned virtualized list substrate before claiming
+    `UList` parity. Missing backend list infrastructure is a prerequisite,
+    not justification to weaken or remove the common API.
 - Non-goals:
   - A TODO/technical-debt entry is not authorization to mutate a backend lane; normal plan/audit/runtime gates still apply.
+
+### TD-009 — iOS UltraTests scalar-binding helpers violate Swift 6 actor isolation
+
+- Status: Open
+- Severity: Medium
+- Area: Apple test infrastructure / Swift 6 concurrency
+- Files:
+  - `Tests/UltraTests/PickerAndSegmentedControlScalarBindingRoutingTests.swift`
+  - `Tests/UltraTests/ToggleScalarBindingRoutingTests.swift`
+- Issue:
+  - Under Xcode 26.6 / Swift 6.3.3, the complete iOS `UltraTests` target does
+    not compile because helper code in these existing tests reads the
+    main-actor-isolated `stateBindingHolder` from nonisolated contexts.
+  - `-only-testing` does not bypass this because Xcode compiles the complete
+    test target before selected tests execute.
+- Evidence:
+  - Preserved UList validation log
+    `.artifacts/handoff/vortegy-scalable-transcript-ulist-prerequisite-2026-12-01/apple-validation-luna/validation/T04-ios-test-C03.log`.
+- Risk:
+  - Focused iOS package-test campaigns can be blocked before their selected
+    tests run even when production code and the selected tests are unrelated.
+- Suggested direction:
+  - Repair the helpers with correct MainActor isolation/ownership rather than
+    weakening Swift concurrency checking or changing production isolation.
+  - Re-run the ordinary full iOS `UltraTests` target after correction.
+- Non-goals:
+  - This debt is not a defect in the landed UList navigation candidate and must
+    not be “fixed” by removing actor isolation from production state holders.

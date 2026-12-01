@@ -237,6 +237,9 @@ Cross-platform views shared between UIKit and AppKit:
 - `StackView.swift` — `UStackView` universal stack.
 - `HScrollStack.swift` — horizontal scroll stack.
 - `VScrollStack.swift` — vertical scroll stack.
+- `ListNavigation.swift` — portable `UListScrollPosition`
+  (`nearest/top/center/bottom`) shared by the Apple `UList` implementations
+  and reserved as the semantic contract for deferred native backend parity.
 - `ActivityIndicator.swift` — `UActivityView` (UIKit/tvOS) and `UActivityIndicator` (macOS).
 - `BarButtonItemView.swift` — `UBarButtonItem` with owner scaffolding.
 
@@ -255,7 +258,10 @@ UIKit-only views (guarded by `#if !os(macOS)`):
 - `TextField.swift` — `UTextField` typing-state listener.
 - `TextView.swift` — `UTextView` typing-state listener.
 - `Collection.swift` — `UCollection` reversed-state binding.
-- `List.swift` — `UList` reversed-state binding.
+- `List.swift` — native `UITableView` `UList`, reversed-state binding,
+  flattened portable row navigation/visibility/near-edge queries, visual
+  top/bottom semantics under reversed presentation, and targeted same-Id
+  modification reloads without mandatory fade.
 
 ### Sources/Kit/Views/MacOS/**
 
@@ -275,7 +281,11 @@ macOS-only views (guarded by `#if os(macOS)`):
 - `MacOS+List.swift` — macOS `UList` backed by `UScrollView` and one-column
   view-based `NSTableView`; owns ordered sections, maps scoped `ForEach` diffs
   to targeted native row operations, and delegates width propagation, cell
-  reuse, automatic heights, scrolling, and live resize to AppKit. Full contract:
+  reuse, automatic heights, scrolling, and live resize to AppKit. Portable list
+  navigation adds row count/visible-row queries, near-top/bottom queries,
+  partial/full row visibility, top/bottom commands, and
+  `scrollToRow(_:position:)` without adding a parallel scroll/layout engine.
+  Full contract:
   `architecture/MACOS_ULIST_NSTABLEVIEW.md`. [PA4][PA5][VC5][RT8][UL1]
 - `MacOS+GlassEffectView.swift` — macOS 26+ native `UGlassEffectView: NSGlassEffectView` declarative Glass host.
 - `MacOS+VisualEffectView.swift` — macOS native `UVisualEffectView: NSVisualEffectView` legacy effect host.
@@ -402,8 +412,12 @@ generator artifacts remain historical evidence and must not be rewritten.
   action lifetime, and external `NSMenu` identity preservation. [RT7][PA1][PA3]
 - `MacOSListDeclarativeTests.swift` — verifies native macOS `UList` structure,
   chronological rows, targeted ForEach mutations, native row-root hosting,
-  width propagation, automatic heights, scrolling, and scoped listener
+  width propagation, automatic heights, portable row/edge navigation,
+  visibility semantics, scrolling, and scoped listener
   ownership. [VC5][RT8][PA4][UL1][UL2][UL9]
+- `UListNavigationTests.swift` — iOS/tvOS native `UITableView` coverage for
+  flattened multi-section row navigation, ordinary/reversed visual
+  top/bottom behavior, visibility, invalid rows, and explicit tolerance policy.
 - `MacOSTextDeclarativeTests.swift` — verifies native single-line and multiline
   AppKit cell flags exposed by `UText.lines(_:)` and `UText.multiline()`.
   [PA1][PA3][RT1][FC1]

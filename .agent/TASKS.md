@@ -17,6 +17,29 @@ Active governance-tracked work items.
 - Non-scope: `Sources/Kit/**`, `Tests/**`, public API, source behavior, push
 - Guardrails: preserve the current native AppKit width/reuse/automatic-height graph; no speculative dual-root, forced-layout, responsive-scrolling, cache, or row-height-engine changes
 
+### ULIST-NAV-001 — Portable native UList navigation and streaming-safe updates
+
+- Status: COMPLETE / FINAL EXTERNAL SOL CLEAN / PRIMARY COMMITTED
+- Commit: `9452877d1520d99472e111805b3159846c1b9d53`
+  (`🪚 Add portable list navigation`)
+- Contract: flattened vertical row coordinates; visual top/bottom;
+  `UListScrollPosition.nearest/top/center/bottom`; row count/visible-row,
+  near-edge, partial/full visibility, top/bottom, and row-position navigation;
+  caller-owned follow policy.
+- Native lowering: AppKit remains `NSScrollView + NSTableView`; UIKit/tvOS
+  remains `UITableView`, including existing reversed visual semantics.
+- Streaming: same-Id UIKit modification remains targeted
+  `reloadRows(..., with: .none)`; insert/delete remain targeted; no ordinary
+  full-list reload was added.
+- Qualification: macOS focused navigation 22/22, ForEach structural regression
+  16/16, macOS build PASS, iOS product build PASS, exact-source isolated iOS
+  Simulator runtime 9/9. Independent GPT-5.6 Sol implementation/evidence audit
+  CLEAN / 0 blockers, report SHA-256
+  `f58a69f27d9b0d7bb5ad55044aa1b3669dfbe52bd86ec342c9e7192a3a41d93a`.
+- Boundary: the complete iOS `UltraTests` target still has unrelated
+  actor-isolation helper compile debt; it is not claimed green by this task.
+  GTK/Qt/WinUI/Android/TUI parity remains explicit deferred backend debt.
+
 ### MACOS-TABS-001 — Native window tabs with declarative layout
 
 - Status: IMPLEMENTED — source, focused tests, and architecture synchronization
