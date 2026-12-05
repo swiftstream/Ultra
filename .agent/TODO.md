@@ -70,32 +70,60 @@ unless PRIMARY explicitly reorders it for a concrete dependency.
    `0 -> 1 -> 2 -> 1 -> 0` roots; QWT-06 independent Sol audit is CLEAN with
    zero blocking findings. No broad Qt/KF6 controls/layout support claim follows.
 
+### Portable UList parity
+
+9. **GTK UList native virtualization + navigation parity.**
+   Prerequisite: expose a real GTK 4 virtualized list in Ultra/UltraGTK using
+   the native model/view/factory family (GtkListView-class substrate or the
+   narrowest current GTK-native equivalent), never an eager stack pretending
+   to be a list. Preserve one flattened Ultra row coordinate across logical
+   sections. Implement the common `UListScrollPosition`
+   nearest/top/center/bottom contract, `rowCount`, visual
+   `topVisibleRow`/`bottomVisibleRow`, near-top/near-bottom queries,
+   partial/full row visibility, top/bottom/row scrolling, stable row identity,
+   targeted append/delete/same-Id content modification, and no mandatory
+   fade/flicker or complete rebuild for ordinary deltas. Consumer follow
+   policy remains application-owned. Non-scope: WindowTabGroup, broad controls,
+   or cross-toolkit virtualization. Acceptance requires focused model/reuse/
+   scrolling tests plus real Wayland runtime evidence and dependency isolation.
+
+10. **Qt UList native model/view + navigation parity.**
+    After the active Qt foundation can host the required view/content path,
+    implement `UList` over Qt's native virtualized model/view ownership
+    (QListView/QAbstractItemModel-class substrate or the narrowest equivalent),
+    not a QWidget-per-item eager stack. Preserve the exact common flattened-row
+    navigation and streaming contract from task 9, including stable row
+    identity, targeted same-Id repaint/content update without mandatory visual
+    fade, and no full-list rebuild for ordinary deltas. Keep this independent
+    of the current QWT WindowTabGroup campaign. Acceptance requires focused
+    Qt tests, real Wayland scroll/reuse evidence, and zero Apple/GTK leakage.
+
 ### WinUI lane
 
-9. **WinUI App + Window production shell with zero/one/N multi-window baseline.**
-   Before WinUI tabs, promote the accepted Windows native foundation from
-   bootstrap/metadata-canary status to a real production window lifecycle. Extend the
-   Ultra-owned C ABI/C++/WinRT bridge with opaque application/window handles and
-   deterministic status/lifetime rules; wire `UltraWinRuntime` to load/invoke the
-   source-built bridge instead of remaining a compile marker; establish the owning
-   WinUI UI thread / COM apartment / `DispatcherQueue` lifecycle; create one
-   `Microsoft.UI.Xaml.Window` per logical Ultra `Window`; make zero, one, and N
-   windows first-class from the first implementation rather than adding multi-window
-   later. Add the Windows `App` / `Window` lowering over the common AppBuilder,
-   scalar title/size/activate semantics, real message/event-loop lifetime, queued
-   cross-thread quit/close as required by WinUI, transactional partial-startup
-   rollback, and deterministic close/release/bootstrap shutdown. Reuse the already
-   accepted Windows ARM64 research facts for visible Window +
-   `DispatcherQueue.HasThreadAccess` but require fresh production evidence.
-   Explicit non-scope: `Window { content }`, Panel/layout materialization, controls,
-   State-bound Window properties, tabs, Unified Layout W2-W5, broad WinUI
-   certification. Acceptance requires Windows 11 ARM64 visible 0/1/3-window runtime,
-   exact native-window counts/identities, external ordinary `import Ultra` consumer,
-   worker-to-UI-thread lifetime proof, clean shutdown, and Apple/Linux/TUI/Qt
-   isolation.
+11. **WinUI App + Window production shell with zero/one/N multi-window baseline.**
+    Before WinUI tabs, promote the accepted Windows native foundation from
+    bootstrap/metadata-canary status to a real production window lifecycle. Extend the
+    Ultra-owned C ABI/C++/WinRT bridge with opaque application/window handles and
+    deterministic status/lifetime rules; wire `UltraWinRuntime` to load/invoke the
+    source-built bridge instead of remaining a compile marker; establish the owning
+    WinUI UI thread / COM apartment / `DispatcherQueue` lifecycle; create one
+    `Microsoft.UI.Xaml.Window` per logical Ultra `Window`; make zero, one, and N
+    windows first-class from the first implementation rather than adding multi-window
+    later. Add the Windows `App` / `Window` lowering over the common AppBuilder,
+    scalar title/size/activate semantics, real message/event-loop lifetime, queued
+    cross-thread quit/close as required by WinUI, transactional partial-startup
+    rollback, and deterministic close/release/bootstrap shutdown. Reuse the already
+    accepted Windows ARM64 research facts for visible Window +
+    `DispatcherQueue.HasThreadAccess` but require fresh production evidence.
+    Explicit non-scope: `Window { content }`, Panel/layout materialization, controls,
+    State-bound Window properties, tabs, Unified Layout W2-W5, broad WinUI
+    certification. Acceptance requires Windows 11 ARM64 visible 0/1/3-window runtime,
+    exact native-window counts/identities, external ordinary `import Ultra` consumer,
+    worker-to-UI-thread lifetime proof, clean shutdown, and Apple/Linux/TUI/Qt
+    isolation.
 
-10. **WinUI WindowTabGroup / tab topology and tear-out.**
-    Only after task 9 and the common `WindowTabLayout` + Apple multi-scene contract
+12. **WinUI WindowTabGroup / tab topology and tear-out.**
+    Only after task 11 and the common `WindowTabLayout` + Apple multi-scene contract
     are accepted, add WinUI tab presentation while preserving the same common
     identities/order/window semantics used by Apple/GTK/Qt. Choose the narrowest
     Microsoft-native tab surface appropriate for WinUI 3 (for example a backend-owned
@@ -104,38 +132,10 @@ unless PRIMARY explicitly reorders it for a concrete dependency.
     model. Support reorder, move between compatible Ultra WinUI windows, tear-out into
     a newly created WinUI Window, close/rejoin, and bidirectional reconciliation into
     `WindowTabLayout`. Reuse the production UI-thread/`DispatcherQueue` ownership
-    from task 9; do not create one dispatcher per tab or duplicate project state.
+    from task 11; do not create one dispatcher per tab or duplicate project state.
     Acceptance requires visible Windows 11 ARM64 native interaction evidence for
     reorder, cross-window move and tear-out, deterministic lifetime/close behavior,
     and dependency isolation. Broad WinUI controls/layout remain separate debt.
-
-### Portable UList parity
-
-11. **GTK UList native virtualization + navigation parity.**
-    Prerequisite: expose a real GTK 4 virtualized list in Ultra/UltraGTK using
-    the native model/view/factory family (GtkListView-class substrate or the
-    narrowest current GTK-native equivalent), never an eager stack pretending
-    to be a list. Preserve one flattened Ultra row coordinate across logical
-    sections. Implement the common `UListScrollPosition`
-    nearest/top/center/bottom contract, `rowCount`, visual
-    `topVisibleRow`/`bottomVisibleRow`, near-top/near-bottom queries,
-    partial/full row visibility, top/bottom/row scrolling, stable row identity,
-    targeted append/delete/same-Id content modification, and no mandatory
-    fade/flicker or complete rebuild for ordinary deltas. Consumer follow
-    policy remains application-owned. Non-scope: WindowTabGroup, broad controls,
-    or cross-toolkit virtualization. Acceptance requires focused model/reuse/
-    scrolling tests plus real Wayland runtime evidence and dependency isolation.
-
-12. **Qt UList native model/view + navigation parity.**
-    After the active Qt foundation can host the required view/content path,
-    implement `UList` over Qt's native virtualized model/view ownership
-    (QListView/QAbstractItemModel-class substrate or the narrowest equivalent),
-    not a QWidget-per-item eager stack. Preserve the exact common flattened-row
-    navigation and streaming contract from task 11, including stable row
-    identity, targeted same-Id repaint/content update without mandatory visual
-    fade, and no full-list rebuild for ordinary deltas. Keep this independent
-    of the current QWT WindowTabGroup campaign. Acceptance requires focused
-    Qt tests, real Wayland scroll/reuse evidence, and zero Apple/GTK leakage.
 
 13. **WinUI UList native virtualization + navigation parity.**
     After the production WinUI App/Window shell exists, implement `UList`
