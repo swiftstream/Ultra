@@ -13,8 +13,9 @@ Operational development authorities are routed separately from technical archite
 - progressive loading: `CONTEXT_LOADING_RULES.md`;
 - source navigation: `SOURCE_MAP.md`;
 - lazy durable README/docs/website/publication idea capture: `PUBLIC_CONTENT_IDEAS.md` plus focused `.agent/public-content-ideas/**` shards. Do not load during ordinary development unless the capture check is positive or the task is explicitly public-content work.
+- frozen future-feature research: `FROZEN_TASKS.md` plus focused `.agent/frozen-tasks/**` shards. This is cold storage, not normal architecture context; load only for explicit frozen-task inquiry/reactivation, then load only the one relevant shard.
 
-Operational workflow/artifact/public-content owners do not consume architecture-doc slots.
+Operational workflow/artifact/public-content/frozen-task routers do not consume architecture-doc slots.
 
 ## Loading Protocol
 
