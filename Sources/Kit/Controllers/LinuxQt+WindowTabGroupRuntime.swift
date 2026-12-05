@@ -45,9 +45,12 @@ package struct _QtWindowTabGroupTestingSnapshot {
     package let rootToken: UInt64
     package let runtimeGeneration: UInt64
     package let desiredGeneration: UInt64
+    package let lastCloseEventSequence: UInt64
     package let rootHandle: UltraQtTabRootHandle?
     package let windows: [UUID: Window]
     package let tabs: [AnyHashable: Tab]
+    package let retiredWindowCounts: [UUID: Int]
+    package let retiredTabCounts: [AnyHashable: Int]
 }
 
 @MainActor
@@ -146,6 +149,8 @@ package final class _QtWindowTabGroupRuntime<Id: Hashable>:
     private var tabs: [AnyHashable: TabPresentation] = [:]
     private var windowGenerationById: [UUID: UInt64] = [:]
     private var tabGenerationById: [AnyHashable: UInt64] = [:]
+    private var retiredWindowCounts: [UUID: Int] = [:]
+    private var retiredTabCounts: [AnyHashable: Int] = [:]
     private var isTerminal = false
     private var isReconciling = false
     private var pendingReconcile = false
@@ -162,6 +167,7 @@ package final class _QtWindowTabGroupRuntime<Id: Hashable>:
         let rootToken: UInt64
         let runtimeGeneration: UInt64
         let desiredGeneration: UInt64
+        let closePlanId: UUID?
     }
     private var pendingNativeObservations: [UInt64: PendingNativeObservation] = [:]
     private var settledNativeObservations: [UltraQtTabEventSnapshot] = []
@@ -169,6 +175,7 @@ package final class _QtWindowTabGroupRuntime<Id: Hashable>:
     private var settledNativeActivationObservations: [UltraQtTabEventSnapshot] = []
     private var activationSettlementCallbackDepths: [UInt32] = []
     private var lastReceivedActivationEventSequence: UInt64 = 0
+    private var lastReceivedCloseEventSequence: UInt64 = 0
 
     init(owner: WindowTabGroup<Id>) {
         self.owner = owner
@@ -248,12 +255,14 @@ package final class _QtWindowTabGroupRuntime<Id: Hashable>:
         guard root != nil else { return UltraQtRuntimeStatus.ok }
         guard !isTerminal else { return UltraQtRuntimeStatus.invalidHandle }
         isTerminal = true
+        owner?._qtCancelAllNativeClosePlans()
         pendingNativeObservations.removeAll(keepingCapacity: false)
         settledNativeObservations.removeAll(keepingCapacity: false)
         settledNativeActivationObservations.removeAll(keepingCapacity: false)
         settlementCallbackDepths.removeAll(keepingCapacity: false)
         activationSettlementCallbackDepths.removeAll(keepingCapacity: false)
         lastReceivedActivationEventSequence = 0
+        lastReceivedCloseEventSequence = 0
         lastActivationTarget = nil
         _QtWindowTabCallbackRouter.unregister(callbackContextToken)
         callbackContextToken = 0
@@ -370,9 +379,12 @@ package final class _QtWindowTabGroupRuntime<Id: Hashable>:
             rootToken: rootToken,
             runtimeGeneration: runtimeGeneration,
             desiredGeneration: desiredGeneration,
+            lastCloseEventSequence: lastReceivedCloseEventSequence,
             rootHandle: root,
             windows: windowSnapshots,
-            tabs: tabSnapshots
+            tabs: tabSnapshots,
+            retiredWindowCounts: retiredWindowCounts,
+            retiredTabCounts: retiredTabCounts
         )
     }
 
@@ -396,14 +408,33 @@ package final class _QtWindowTabGroupRuntime<Id: Hashable>:
             reconcileLatestAfterStaleObservation()
             return
         }
+        let observedDesiredGeneration = desiredGeneration
         if kind == .windowActivated {
             lastReceivedActivationEventSequence = event.eventSequence
+        }
+        if kind == .closeRequested || kind == .windowCloseRequested {
+            lastReceivedCloseEventSequence = event.eventSequence
+        }
+        var closePlanId: UUID?
+        if kind == .closeRequested || kind == .windowCloseRequested {
+            guard let targetWindow = window(for: event) else {
+                reconcileLatestAfterStaleObservation()
+                return
+            }
+            let targetTabId = kind == .closeRequested ? tab(for: event)?.logicalId : nil
+            closePlanId = owner?._qtPrepareNativeClose(
+                event,
+                desiredGeneration: observedDesiredGeneration,
+                windowId: targetWindow.logicalId,
+                tabId: targetTabId
+            )
         }
         pendingNativeObservations[event.eventSequence] = PendingNativeObservation(
             event: event,
             rootToken: rootToken,
             runtimeGeneration: runtimeGeneration,
-            desiredGeneration: desiredGeneration
+            desiredGeneration: observedDesiredGeneration,
+            closePlanId: closePlanId
         )
         let status = UltraQtTabRuntime.rootQueueSettlement(
             root,
@@ -412,6 +443,9 @@ package final class _QtWindowTabGroupRuntime<Id: Hashable>:
         guard status == UltraQtRuntimeStatus.ok else {
             pendingNativeObservations.removeValue(forKey: event.eventSequence)
             if kind == .closeRequested || kind == .windowCloseRequested {
+                if let closePlanId {
+                    owner?._qtCancelNativeClosePlan(closePlanId)
+                }
                 // Close is fail-closed. For a window close, the bridge clears
                 // only this event's pending latch after this callback returns.
                 return
@@ -450,27 +484,35 @@ package final class _QtWindowTabGroupRuntime<Id: Hashable>:
 
         pendingNativeObservations.removeValue(forKey: event.eventSequence)
         guard nativeIdentitiesResolve(pending.event) else {
+            if let closePlanId = pending.closePlanId {
+                owner?._qtCancelNativeClosePlan(closePlanId)
+            }
             reconcileLatestAfterStaleObservation()
             return
         }
-        if pending.event.kind == .windowCloseRequested {
-            guard let window = window(for: pending.event) else {
-                reconcileLatestAfterStaleObservation()
+        if pending.event.kind == .windowCloseRequested || pending.event.kind == .closeRequested {
+            let isWindowClose = pending.event.kind == .windowCloseRequested
+            if let closePlanId = pending.closePlanId,
+               pending.desiredGeneration == desiredGeneration,
+               owner?._qtCommitNativeClosePlan(
+                   closePlanId,
+                   event: pending.event,
+                   currentDesiredGeneration: desiredGeneration
+               ) == true {
+                settledNativeObservations.append(pending.event)
                 return
             }
-            let status = UltraQtTabRuntime.windowCancelPendingClose(window.handle)
-            guard status == UltraQtRuntimeStatus.ok else {
-                preconditionFailure("Qt pending window-close cancellation failed with UltraQtRuntime status \(status)")
+            if let closePlanId = pending.closePlanId {
+                owner?._qtCancelNativeClosePlan(closePlanId)
+            }
+            if isWindowClose, let window = window(for: pending.event) {
+                let status = UltraQtTabRuntime.windowCancelPendingClose(window.handle)
+                guard status == UltraQtRuntimeStatus.ok else {
+                    preconditionFailure("Qt pending window-close cancellation failed with UltraQtRuntime status \(status)")
+                }
             }
             settledNativeObservations.append(pending.event)
-            if pending.desiredGeneration != desiredGeneration {
-                reconcileLatestAfterStaleObservation()
-            }
-            return
-        }
-        if pending.event.kind == .closeRequested {
-            settledNativeObservations.append(pending.event)
-            if pending.desiredGeneration != desiredGeneration {
+            if pending.desiredGeneration != desiredGeneration || pending.closePlanId != nil {
                 reconcileLatestAfterStaleObservation()
             }
             return
@@ -857,6 +899,7 @@ package final class _QtWindowTabGroupRuntime<Id: Hashable>:
             guard destroyStatus == UltraQtRuntimeStatus.ok else {
                 throw _QtRuntimeFailure(operation: "Qt removed tab destruction", status: destroyStatus)
             }
+            retiredTabCounts[id, default: 0] += 1
             tabs.removeValue(forKey: id)
         }
     }
@@ -876,6 +919,7 @@ package final class _QtWindowTabGroupRuntime<Id: Hashable>:
             guard retireStatus == UltraQtRuntimeStatus.ok else {
                 throw _QtRuntimeFailure(operation: "Qt obsolete window retirement", status: retireStatus)
             }
+            retiredWindowCounts[id, default: 0] += 1
             let destroyStatus = UltraQtTabRuntime.windowDestroy(&presentation.handle)
             guard destroyStatus == UltraQtRuntimeStatus.ok else {
                 throw _QtRuntimeFailure(operation: "Qt obsolete window destruction", status: destroyStatus)

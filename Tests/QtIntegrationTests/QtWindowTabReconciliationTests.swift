@@ -81,7 +81,7 @@ final class QtWindowTabReconciliationTests: XCTestCase {
     func testFreshProcessQ03Scenarios() throws {
         guard ProcessInfo.processInfo.environment[childScenarioKey] == nil else { return }
 
-        for scenario in ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N"] {
+        for scenario in ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O"] {
             let child = try runChildScenario(scenario)
             let markers = child.output.split(whereSeparator: \.isNewline).map(String.init)
                 .filter { $0.contains("ULTRA_QT_MARKER") }
@@ -105,7 +105,7 @@ final class QtWindowTabReconciliationTests: XCTestCase {
             case "D": Self.runNativeSelectionSettlement()
             case "E": Self.runNativeReorderSettlement()
             case "F": Self.runSameRootTransferSettlement()
-            case "G": Self.runPositiveAndAmbiguousTearOut()
+            case "G": Self.runWaylandPhysicalFallbackAndSemanticDetach()
             case "H": Self.runEmptyWindowIdentity()
             case "I": Self.runDirectLayoutPlacementOnly()
             case "J": Self.runFailClosedCloseBoundary()
@@ -113,6 +113,7 @@ final class QtWindowTabReconciliationTests: XCTestCase {
             case "L": Self.runIndependentOverlappingRoots()
             case "M": Self.runWindowActivationProjection()
             case "N": Self.runStaleWindowActivationObservation()
+            case "O": Self.runSingletonSourceMoveRetirement()
             default: XCTFail("Unknown QWT-03 scenario: \(scenario)")
             }
             if let status = Self.scheduledQuitStatus?.wait() {
@@ -379,8 +380,8 @@ final class QtWindowTabReconciliationTests: XCTestCase {
         XCTAssertEqual(app.run(), 0)
     }
 
-    // Q03-E: actual tabMoved signal writes one settled order and mirrors only
-    // the collection-relative source order under its echo suppression.
+    // Q03-E: the same-bar custom DnD path writes one settled order and mirrors
+    // only the collection-relative source order under its echo suppression.
     @MainActor
     private static func runNativeReorderSettlement() {
         let source = State(wrappedValue: [1, 2, 3].map { QWT03Item(id: $0, title: "\($0)") })
@@ -400,11 +401,15 @@ final class QtWindowTabReconciliationTests: XCTestCase {
             let initial = group._qtTestingSnapshot()
             let pageIds = initial?.tabs.mapValues(\.pageInstanceId)
             let beforeUpdates = updateCount
-            guard let window = initial?.windows[windowId], let handle = window.handle else {
+            guard let window = initial?.windows[windowId], let handle = window.handle,
+                  let tab = initial?.tabs[AnyHashable(1)]?.handle else {
                 return XCTFail("Missing Qt reorder window")
             }
             layoutWriteCountBeforeMove = layoutWriteCount
-            XCTAssertEqual(ultra_qt_tab_window_move_for_testing(handle, 0, 2), UltraQtRuntimeStatus.ok)
+            XCTAssertEqual(
+                ultra_qt_tab_drop_for_testing(handle, handle, tab, 3),
+                UltraQtRuntimeStatus.ok
+            )
             XCTAssertEqual(layout.wrappedValue.windows[0].tabIds, [1, 2, 3], "Native reorder must wait for queued settlement")
             XCTAssertEqual(source.wrappedValue.map(\.id), [1, 2, 3])
             XCTAssertEqual(group._qtTestingSnapshot()?.windows[windowId]?.nativeTabIds, [2, 3, 1].map(AnyHashable.init))
@@ -474,11 +479,113 @@ final class QtWindowTabReconciliationTests: XCTestCase {
         XCTAssertEqual(app.run(), 0)
     }
 
-    // Q03-G: the production outside-release fact predicate and callback path
-    // fail closed for every missing or ambiguous fact; positive facts detach
-    // only layout placement and preserve source order and page identity.
+    // Q05-E correction: a physical native move from a singleton source retires
+    // that logical/native window in the same final layout transaction.
     @MainActor
-    private static func runPositiveAndAmbiguousTearOut() {
+    private static func runSingletonSourceMoveRetirement() {
+        let source = State(wrappedValue: [1, 2, 3].map { QWT03Item(id: $0, title: "\($0)") })
+        let each = ForEach(source) { item in WindowTab(id: item.id) }
+        let aWindowId = UUID()
+        let cWindowId = UUID()
+        let bWindowId = UUID()
+        let layout = State(wrappedValue: WindowTabLayout<Int>(
+            windows: [
+                .init(id: aWindowId, tabIds: [1], selectedTabId: 1),
+                .init(id: cWindowId, tabIds: [3], selectedTabId: 3),
+                .init(id: bWindowId, tabIds: [2], selectedTabId: 2),
+            ],
+            activeWindowId: bWindowId
+        ))
+        let group = WindowTabGroup(layout) { each }
+        let app = QWT03FixtureApp(content: group.appBuilderContent)
+        var layoutWriteCount = 0
+        let layoutWriteListener = layout.listen { _, _ in layoutWriteCount += 1 }
+        var rootToken: UInt64?
+        var aNativeInstanceId: UInt64?
+        var cNativeInstanceId: UInt64?
+        var bTabToken: UInt64?
+        var bTabGeneration: UInt64?
+        var bTabHandle: UltraQtTabHandle?
+        var bPageInstanceId: UInt64?
+        let initialLayout = layout.wrappedValue
+
+        app._beforeExecForTesting = {
+            let initial = group._qtTestingSnapshot()
+            guard let aWindow = initial?.windows[aWindowId],
+                  let cWindow = initial?.windows[cWindowId],
+                  let bWindow = initial?.windows[bWindowId],
+                  let aNativeId = aWindow.nativeInstanceId,
+                  let cNativeId = cWindow.nativeInstanceId,
+                  let bNativeId = bWindow.nativeInstanceId,
+                  let bTab = initial?.tabs[AnyHashable(2)],
+                  let bHandle = bWindow.handle,
+                  let cHandle = cWindow.handle,
+                  let tabHandle = bTab.handle,
+                  let pageInstanceId = bTab.pageInstanceId else {
+                return XCTFail("Missing singleton-source transfer identity")
+            }
+            rootToken = initial?.rootToken
+            XCTAssertNotEqual(aNativeId, cNativeId)
+            XCTAssertNotEqual(aNativeId, bNativeId)
+            XCTAssertNotEqual(cNativeId, bNativeId)
+            aNativeInstanceId = aNativeId
+            cNativeInstanceId = cNativeId
+            bTabToken = bTab.token
+            bTabGeneration = bTab.generation
+            bTabHandle = tabHandle
+            bPageInstanceId = pageInstanceId
+
+            let genericMove = initialLayout.moving(2, to: cWindowId, at: 1)
+            XCTAssertEqual(genericMove.windows.map(\.tabIds), [[1], [3, 2], []])
+            XCTAssertEqual(genericMove.activeWindowId, bWindowId, "Public generic moving semantics stay unchanged")
+
+            let writesBeforeRejectedCalls = layoutWriteCount
+            group._qtCommitNativeMove(AnyHashable(2), from: aWindowId, to: cWindowId, at: 1)
+            group._qtCommitNativeMove(AnyHashable(2), from: bWindowId, to: UUID(), at: 0)
+            group._qtCommitNativeMove(AnyHashable(2), from: bWindowId, to: cWindowId, at: 2)
+            XCTAssertEqual(layout.wrappedValue, initialLayout, "Stale source, destination, and index fences cannot retire a window")
+            XCTAssertEqual(layoutWriteCount, writesBeforeRejectedCalls)
+            XCTAssertEqual(group._qtTestingSnapshot()?.retiredWindowCounts[bWindowId] ?? 0, 0)
+
+            let writesBeforeMove = layoutWriteCount
+            group._qtCommitNativeMove(AnyHashable(2), from: bWindowId, to: cWindowId, at: 1)
+            XCTAssertEqual(layout.wrappedValue.windows.map(\.id), [aWindowId, cWindowId])
+            XCTAssertEqual(layout.wrappedValue.windows.map(\.tabIds), [[1], [3, 2]])
+            XCTAssertEqual(layout.wrappedValue.activeWindowId, cWindowId)
+            XCTAssertEqual(layoutWriteCount - writesBeforeMove, 1, "Singleton rejoin commits one final logical layout")
+            XCTAssertEqual(group._qtTestingSnapshot()?.retiredWindowCounts[bWindowId] ?? 0, 1)
+            requestQuit()
+        }
+        app._afterExecForTesting = {
+            let after = group._qtTestingSnapshot()
+            XCTAssertEqual(layout.wrappedValue.windows.map(\.id), [aWindowId, cWindowId])
+            XCTAssertEqual(layout.wrappedValue.windows.map(\.tabIds), [[1], [3, 2]])
+            XCTAssertEqual(source.wrappedValue.map(\.id), [1, 3, 2])
+            XCTAssertEqual(Set(source.wrappedValue.map(\.id)), Set([1, 2, 3]), "Collection membership is unchanged")
+            XCTAssertEqual(after?.rootToken, rootToken)
+            XCTAssertEqual(after?.windows.count, 2)
+            XCTAssertNil(after?.windows[bWindowId], "The retired source must not resurrect during the bounded event-loop wait")
+            XCTAssertEqual(after?.windows[aWindowId]?.nativeInstanceId, aNativeInstanceId)
+            XCTAssertEqual(after?.windows[aWindowId]?.nativeTabIds, [AnyHashable(1)])
+            XCTAssertEqual(after?.windows[cWindowId]?.nativeInstanceId, cNativeInstanceId)
+            XCTAssertEqual(after?.windows[cWindowId]?.nativeTabIds, [3, 2].map(AnyHashable.init))
+            XCTAssertEqual(after?.tabs[AnyHashable(2)]?.token, bTabToken)
+            XCTAssertEqual(after?.tabs[AnyHashable(2)]?.generation, bTabGeneration)
+            XCTAssertEqual(after?.tabs[AnyHashable(2)]?.handle, bTabHandle)
+            XCTAssertEqual(after?.tabs[AnyHashable(2)]?.pageInstanceId, bPageInstanceId)
+            XCTAssertEqual(after?.retiredWindowCounts[bWindowId] ?? 0, 1, "The singleton source top-level retires exactly once")
+            XCTAssertEqual(after?.retiredTabCounts[AnyHashable(2)] ?? 0, 0, "The moved tab is not retired")
+            XCTAssertEqual(app._materializedQtTabWindowCountForTesting, 2)
+        }
+        XCTAssertEqual(app.run(), 0)
+        _ = layoutWriteListener
+    }
+
+    // Q03-G: generic Qt Wayland outside release and Escape facts do not
+    // trigger physical tear-out, while application-owned layout placement can
+    // still detach the same tab/page into a new native window.
+    @MainActor
+    private static func runWaylandPhysicalFallbackAndSemanticDetach() {
         let source = State(wrappedValue: [QWT03Item(id: 1, title: "One"), QWT03Item(id: 2, title: "Two")])
         let each = ForEach(source) { item in WindowTab(id: item.id) }
         let windowId = UUID()
@@ -497,36 +604,57 @@ final class QtWindowTabReconciliationTests: XCTestCase {
                   let tab = initial?.tabs[AnyHashable(1)]?.handle else {
                 return XCTFail("Missing tear-out source handles")
             }
-            let positive = UInt32(ULTRA_QT_TEST_RELEASE_LEFT_NONSYNTHESIZED
-                | ULTRA_QT_TEST_RELEASE_ACTION_IGNORED
-                | ULTRA_QT_TEST_RELEASE_HAS_SCREEN)
-            let rejectedFacts: [UInt32] = [
-                positive & ~UInt32(ULTRA_QT_TEST_RELEASE_LEFT_NONSYNTHESIZED),
-                positive & ~UInt32(ULTRA_QT_TEST_RELEASE_ACTION_IGNORED),
-                positive | UInt32(ULTRA_QT_TEST_RELEASE_ESCAPE_SEEN),
-                positive | UInt32(ULTRA_QT_TEST_RELEASE_HAS_DRAG_TARGET),
-                positive & ~UInt32(ULTRA_QT_TEST_RELEASE_HAS_SCREEN),
-                positive | UInt32(ULTRA_QT_TEST_RELEASE_HAS_WIDGET),
+            XCTAssertEqual(
+                ultra_qt_physical_outside_tear_out_supported_for_testing(),
+                0,
+                "Q03-G requires the generic Qt Wayland drag fallback"
+            )
+            let ignoreAction = UInt32(ULTRA_QT_TEST_DRAG_SESSION_IGNORE_ACTION)
+            let escapeSeen = UInt32(ULTRA_QT_TEST_DRAG_SESSION_ESCAPE_SEEN)
+            let identityLive = UInt32(ULTRA_QT_TEST_DRAG_SESSION_SOURCE_IDENTITY_LIVE)
+            let explicitLeave = UInt32(ULTRA_QT_TEST_DRAG_SESSION_EXPLICIT_LEAVE_TO_OUTSIDE)
+            let outside = UInt32(ULTRA_QT_TEST_DRAG_ZONE_OUTSIDE_ALL_ULTRA_WINDOWS)
+            let positive = ignoreAction | identityLive | explicitLeave
+            let physicalFallbackCases: [(String, UInt32)] = [
+                ("outside release", positive),
+                ("Escape cancellation", positive | escapeSeen),
             ]
-            for facts in rejectedFacts {
-                XCTAssertEqual(ultra_qt_tab_tear_out_for_testing(windowHandle, tab, facts), UltraQtRuntimeStatus.invalidArgument)
+            for (name, facts) in physicalFallbackCases {
+                XCTAssertEqual(
+                    ultra_qt_tab_tear_out_for_testing(windowHandle, tab, facts, outside),
+                    UltraQtRuntimeStatus.invalidArgument,
+                    name
+                )
                 XCTAssertEqual(layout.wrappedValue.windows.map(\.tabIds), [[1, 2]])
                 XCTAssertEqual(source.wrappedValue.map(\.id), [1, 2])
                 XCTAssertEqual(group._qtTestingSnapshot()?.windows.count, 1)
             }
-            XCTAssertEqual(ultra_qt_tab_tear_out_for_testing(windowHandle, tab, positive), UltraQtRuntimeStatus.ok)
-            XCTAssertEqual(layout.wrappedValue.windows.map(\.tabIds), [[1, 2]], "Tear-out layout commit must be queued")
+            let detachedWindowId = UUID()
+            layout.wrappedValue = WindowTabLayout<Int>(
+                windows: [
+                    .init(id: windowId, tabIds: [2], selectedTabId: 2),
+                    .init(id: detachedWindowId, tabIds: [1], selectedTabId: 1),
+                ],
+                activeWindowId: detachedWindowId
+            )
+            let detached = group._qtTestingSnapshot()
+            XCTAssertEqual(layout.wrappedValue.windows.map(\.tabIds), [[2], [1]])
+            XCTAssertEqual(source.wrappedValue.map(\.id), [1, 2])
+            XCTAssertEqual(detached?.windows[windowId]?.nativeTabIds, [AnyHashable(2)])
+            XCTAssertEqual(detached?.windows[detachedWindowId]?.nativeTabIds, [AnyHashable(1)])
+            XCTAssertEqual(detached?.windows[windowId]?.nativeInstanceId, window.nativeInstanceId)
+            XCTAssertEqual(detached?.tabs[AnyHashable(1)]?.pageInstanceId, pageOne)
+            XCTAssertEqual(detached?.windows.count, 2)
             requestQuit()
         }
         app._afterExecForTesting = {
             let result = group.layoutState.wrappedValue
             XCTAssertEqual(result.windows.count, 2)
             XCTAssertEqual(result.windows[0].id, windowId)
-            XCTAssertEqual(result.windows[0].tabIds, [2])
-            XCTAssertEqual(result.windows[1].tabIds, [1])
+            XCTAssertEqual(result.windows.map(\.tabIds), [[2], [1]])
             XCTAssertEqual(source.wrappedValue.map(\.id), [1, 2])
             XCTAssertEqual(group._qtTestingSnapshot()?.tabs[AnyHashable(1)]?.pageInstanceId, pageOne)
-            XCTAssertEqual(group._qtTakeSettlementCallbackDepthsForTesting(), [0])
+            XCTAssertTrue(group._qtTakeSettlementCallbackDepthsForTesting().isEmpty)
         }
         XCTAssertEqual(app.run(), 0)
     }
@@ -594,8 +722,8 @@ final class QtWindowTabReconciliationTests: XCTestCase {
         XCTAssertEqual(app.run(), 0)
     }
 
-    // Q03-J: actual tab/window close signals settle non-destructively; the
-    // pending-window-close latch clears and both callback deliveries are at 0.
+    // Q03-J: tab 30 closes after queued settlement, making the captured
+    // window-close transaction stale while tab 31 and its native window survive.
     @MainActor
     private static func runFailClosedCloseBoundary() {
         let source = State(wrappedValue: [QWT03Item(id: 30, title: "Thirty"), QWT03Item(id: 31, title: "Thirty one")])
@@ -607,10 +735,12 @@ final class QtWindowTabReconciliationTests: XCTestCase {
         ))
         let group = WindowTabGroup(layout) { each }
         let app = QWT03FixtureApp(content: group.appBuilderContent)
+        var preSettlementNativeWindowInstanceId: UInt64?
         app._beforeExecForTesting = {
             guard let window = group._qtTestingSnapshot()?.windows[windowId], let handle = window.handle else {
                 return XCTFail("Missing close-test native window")
             }
+            preSettlementNativeWindowInstanceId = window.nativeInstanceId
             XCTAssertEqual(ultra_qt_tab_window_close_tab_for_testing(handle, 0), UltraQtRuntimeStatus.ok)
             XCTAssertEqual(UltraQtTabRuntime.windowRequestClose(handle), UltraQtRuntimeStatus.ok)
             XCTAssertEqual(UltraQtTabRuntime.windowHasPendingClose(handle).hasPendingClose, true)
@@ -619,12 +749,20 @@ final class QtWindowTabReconciliationTests: XCTestCase {
             requestQuit()
         }
         app._afterExecForTesting = {
-            let window = group._qtTestingSnapshot()?.windows[windowId]
+            let snapshot = group._qtTestingSnapshot()
+            let window = snapshot?.windows[windowId]
+            XCTAssertEqual(snapshot?.windows.count, 1)
+            XCTAssertEqual(window?.logicalId, windowId)
+            XCTAssertNotNil(window?.handle)
+            XCTAssertNotNil(window?.nativeInstanceId)
+            XCTAssertEqual(window?.nativeInstanceId, preSettlementNativeWindowInstanceId)
             XCTAssertEqual(window?.hasPendingClose, false)
             XCTAssertEqual(window?.isVisible, true)
-            XCTAssertEqual(window?.nativeTabIds, [30, 31].map(AnyHashable.init))
-            XCTAssertEqual(layout.wrappedValue.windows[0].tabIds, [30, 31])
-            XCTAssertEqual(source.wrappedValue.map(\.id), [30, 31])
+            XCTAssertEqual(window?.nativeTabIds, [31].map(AnyHashable.init))
+            XCTAssertEqual(layout.wrappedValue.windows.count, 1)
+            XCTAssertEqual(layout.wrappedValue.windows[0].id, windowId)
+            XCTAssertEqual(layout.wrappedValue.windows[0].tabIds, [31])
+            XCTAssertEqual(source.wrappedValue.map(\.id), [31])
             let events = group._qtTakeSettledNativeObservationsForTesting()
             XCTAssertEqual(events.map(\.kind), [.closeRequested, .windowCloseRequested])
             XCTAssertEqual(group._qtTakeSettlementCallbackDepthsForTesting(), [0, 0])
@@ -672,17 +810,47 @@ final class QtWindowTabReconciliationTests: XCTestCase {
         app._beforeExecForTesting = {
             guard let firstSnapshot = first._qtTestingSnapshot(),
                   let secondSnapshot = second._qtTestingSnapshot(),
-                  let source = firstSnapshot.windows.values.first?.handle,
-                  let destination = secondSnapshot.windows[secondWindowId]?.handle,
-                  let tab = firstSnapshot.tabs[AnyHashable(1)]?.handle else {
+                  let firstWindowBefore = firstSnapshot.windows.values.first,
+                  let secondWindowBefore = secondSnapshot.windows[secondWindowId],
+                  let firstTabBefore = firstSnapshot.tabs[AnyHashable(1)],
+                  let secondTabBefore = secondSnapshot.tabs[AnyHashable(1)],
+                  let source = firstWindowBefore.handle,
+                  let destination = secondWindowBefore.handle,
+                  let tab = firstTabBefore.handle,
+                  let firstNativeWindowId = firstWindowBefore.nativeInstanceId,
+                  let secondNativeWindowId = secondWindowBefore.nativeInstanceId,
+                  let firstPageInstanceId = firstTabBefore.pageInstanceId,
+                  let secondPageInstanceId = secondTabBefore.pageInstanceId else {
                 return XCTFail("Missing isolated-root test handles")
             }
             XCTAssertNotEqual(firstSnapshot.rootToken, secondSnapshot.rootToken)
+            XCTAssertNotEqual(firstNativeWindowId, secondNativeWindowId)
+            XCTAssertNotEqual(firstPageInstanceId, secondPageInstanceId)
             XCTAssertEqual(ultra_qt_tab_drop_for_testing(source, destination, tab, 0), UltraQtRuntimeStatus.invalidArgument)
             XCTAssertEqual(first.layoutState.wrappedValue.tabIds, [1])
             XCTAssertEqual(second.layoutState.wrappedValue.tabIds, [1])
-            XCTAssertEqual(first._qtTestingSnapshot()?.windows.values.first?.nativeTabIds, [AnyHashable(1)])
-            XCTAssertEqual(second._qtTestingSnapshot()?.windows[secondWindowId]?.nativeTabIds, [AnyHashable(1)])
+            let firstAfter = first._qtTestingSnapshot()
+            let secondAfter = second._qtTestingSnapshot()
+            XCTAssertEqual(firstAfter?.rootToken, firstSnapshot.rootToken)
+            XCTAssertEqual(secondAfter?.rootToken, secondSnapshot.rootToken)
+            XCTAssertEqual(firstAfter?.windows.values.first?.token, firstWindowBefore.token)
+            XCTAssertEqual(secondAfter?.windows[secondWindowId]?.token, secondWindowBefore.token)
+            XCTAssertEqual(firstAfter?.windows.values.first?.nativeInstanceId, firstNativeWindowId)
+            XCTAssertEqual(secondAfter?.windows[secondWindowId]?.nativeInstanceId, secondNativeWindowId)
+            XCTAssertEqual(firstAfter?.tabs[AnyHashable(1)]?.token, firstTabBefore.token)
+            XCTAssertEqual(secondAfter?.tabs[AnyHashable(1)]?.token, secondTabBefore.token)
+            XCTAssertEqual(firstAfter?.tabs[AnyHashable(1)]?.generation, firstTabBefore.generation)
+            XCTAssertEqual(secondAfter?.tabs[AnyHashable(1)]?.generation, secondTabBefore.generation)
+            XCTAssertEqual(firstAfter?.tabs[AnyHashable(1)]?.pageInstanceId, firstPageInstanceId)
+            XCTAssertEqual(secondAfter?.tabs[AnyHashable(1)]?.pageInstanceId, secondPageInstanceId)
+            XCTAssertEqual(firstAfter?.windows.values.first?.nativeTabIds, [AnyHashable(1)])
+            XCTAssertEqual(secondAfter?.windows[secondWindowId]?.nativeTabIds, [AnyHashable(1)])
+            print(
+                "Q03L_IDENTITIES roots=\(firstSnapshot.rootToken),\(secondSnapshot.rootToken) "
+                    + "windows=\(firstNativeWindowId),\(secondNativeWindowId) "
+                    + "tabs=\(firstTabBefore.token):\(firstTabBefore.generation),\(secondTabBefore.token):\(secondTabBefore.generation) "
+                    + "pages=\(firstPageInstanceId),\(secondPageInstanceId)"
+            )
             requestQuit()
         }
         XCTAssertEqual(app.run(), 0)

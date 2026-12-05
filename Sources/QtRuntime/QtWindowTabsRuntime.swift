@@ -111,6 +111,12 @@ public enum UltraQtTabRuntime {
         ultra_qt_tab_root_queue_settlement(root, eventSequence)
     }
 
+    package static func rootFailNextSettlementForTesting(
+        _ root: UltraQtTabRootHandle?
+    ) -> Int32 {
+        ultra_qt_tab_root_fail_next_settlement_for_testing(root)
+    }
+
     public static func windowCreate(
         root: UltraQtTabRootHandle?,
         windowToken: UInt64,

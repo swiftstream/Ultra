@@ -42,12 +42,22 @@ enum {
 };
 
 enum {
-  ULTRA_QT_TEST_RELEASE_LEFT_NONSYNTHESIZED = 1u << 0,
-  ULTRA_QT_TEST_RELEASE_ESCAPE_SEEN = 1u << 1,
-  ULTRA_QT_TEST_RELEASE_ACTION_IGNORED = 1u << 2,
-  ULTRA_QT_TEST_RELEASE_HAS_DRAG_TARGET = 1u << 3,
-  ULTRA_QT_TEST_RELEASE_HAS_SCREEN = 1u << 4,
-  ULTRA_QT_TEST_RELEASE_HAS_WIDGET = 1u << 5
+  ULTRA_QT_TEST_DRAG_SESSION_IGNORE_ACTION = 1u << 0,
+  ULTRA_QT_TEST_DRAG_SESSION_ACCEPTED_SEMANTIC_DROP = 1u << 1,
+  ULTRA_QT_TEST_DRAG_SESSION_ESCAPE_SEEN = 1u << 2,
+  ULTRA_QT_TEST_DRAG_SESSION_SOURCE_IDENTITY_LIVE = 1u << 3,
+  ULTRA_QT_TEST_DRAG_SESSION_EXPLICIT_LEAVE_TO_OUTSIDE = 1u << 4,
+  ULTRA_QT_TEST_DRAG_SESSION_REENTERED_ULTRA_AFTER_OUTSIDE = 1u << 5,
+  ULTRA_QT_TEST_DRAG_SESSION_TARGET_ZONE_MISMATCH = 1u << 6
+};
+
+enum {
+  ULTRA_QT_TEST_DRAG_ZONE_UNKNOWN = 0,
+  ULTRA_QT_TEST_DRAG_ZONE_SOURCE_TAB_STRIP = 1,
+  ULTRA_QT_TEST_DRAG_ZONE_COMPATIBLE_TAB_STRIP = 2,
+  ULTRA_QT_TEST_DRAG_ZONE_COMPATIBLE_CONTENT = 3,
+  ULTRA_QT_TEST_DRAG_ZONE_INCOMPATIBLE_WINDOW = 4,
+  ULTRA_QT_TEST_DRAG_ZONE_OUTSIDE_ALL_ULTRA_WINDOWS = 5
 };
 
 typedef struct UltraQtTabEvent {
@@ -199,6 +209,11 @@ UltraQtStatus ultra_qt_tab_root_callback_depth(
     UltraQtTabRootHandle *root,
     uint32_t *out_callback_depth
 );
+// Test-only, root-scoped one-shot seam. The next queued settlement request
+// fails exactly once; it never schedules a synthetic success callback.
+UltraQtStatus ultra_qt_tab_root_fail_next_settlement_for_testing(
+    UltraQtTabRootHandle *root
+);
 
 // Test-only event drivers. These invoke the same Qt signals, drop handler,
 // window-activation event, outside-release predicate, and callback/settlement
@@ -238,8 +253,10 @@ UltraQtStatus ultra_qt_tab_drop_for_testing(
 UltraQtStatus ultra_qt_tab_tear_out_for_testing(
     UltraQtTabWindowHandle *source_window,
     UltraQtTabHandle *tab,
-    uint32_t outside_release_facts
+    uint32_t drag_session_facts,
+    uint32_t final_authoritative_zone
 );
+int32_t ultra_qt_physical_outside_tear_out_supported_for_testing(void);
 
 #ifdef __cplusplus
 }

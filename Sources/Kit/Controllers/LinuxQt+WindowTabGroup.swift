@@ -87,6 +87,18 @@ private struct _QtWindowTabOwnershipRegistry {
 @MainActor
 public final class WindowTabGroup<Id: Hashable>: AppBuilderContent, AnyWindowTabGroup,
     WindowTabGroupRuntime, _QtWindowTabGroupRuntimeBinding {
+    private struct NativeClosePlan {
+        let event: UltraQtTabEventSnapshot
+        let desiredGeneration: UInt64
+        let windowId: UUID
+        let tabIds: [AnyHashable]
+        let windowTabIds: [AnyHashable]
+        let layout: WindowTabLayout<Id>
+        let tabs: [AnyHashable: AnyWindowTab]
+        let owners: [AnyHashable: _QtWindowTabOwnershipRegistry.Owner]
+        let sourceCollections: [AnyHashable: AnyWindowTabCollection]
+    }
+
     public var appBuilderContent: AppBuilderItem { .windowTabGroup(self) }
     public let layoutState: UState<WindowTabLayout<Id>>
 
@@ -101,6 +113,8 @@ public final class WindowTabGroup<Id: Hashable>: AppBuilderContent, AnyWindowTab
     private var isApplyingLayout = false
     private var isUpdatingSource = false
     private var qtRuntime: _QtWindowTabGroupRuntime<Id>?
+    private var nativeClosePlans: [UUID: NativeClosePlan] = [:]
+    private var evaluatingCloseWindows: Set<UUID> = []
 
     private init(
         _ layout: UState<WindowTabLayout<Id>>,
@@ -168,6 +182,10 @@ public final class WindowTabGroup<Id: Hashable>: AppBuilderContent, AnyWindowTab
 
     package var _qtMaterializedWindowCount: Int {
         qtRuntime?.windowCount ?? 0
+    }
+
+    package var _qtPendingNativeClosePlanCountForTesting: Int {
+        nativeClosePlans.count
     }
 
     /// Activates this root's Qt-native window/tab presentation.
@@ -247,6 +265,165 @@ public final class WindowTabGroup<Id: Hashable>: AppBuilderContent, AnyWindowTab
         qtRuntime?.desiredStateDidChange()
     }
 
+    package func _qtPrepareNativeClose(
+        _ event: UltraQtTabEventSnapshot,
+        desiredGeneration: UInt64,
+        windowId: UUID,
+        tabId: AnyHashable?
+    ) -> UUID? {
+        guard let kind = event.kind,
+              kind == .closeRequested || kind == .windowCloseRequested,
+              !evaluatingCloseWindows.contains(windowId),
+              evaluatingCloseWindows.insert(windowId).inserted else { return nil }
+        defer { evaluatingCloseWindows.remove(windowId) }
+
+        let capturedLayout = layoutState.wrappedValue
+        guard let window = capturedLayout.windows.first(where: { $0.id == windowId }) else {
+            return nil
+        }
+        let capturedWindowTabIds = window.tabIds.map(AnyHashable.init)
+        let tabIds: [AnyHashable]
+        switch kind {
+        case .closeRequested:
+            guard let tabId,
+                  event.tabToken != 0,
+                  window.tabIds.contains(where: { AnyHashable($0) == tabId }) else { return nil }
+            tabIds = [tabId]
+        case .windowCloseRequested:
+            guard tabId == nil, event.tabToken == 0 else { return nil }
+            tabIds = window.tabIds.map(AnyHashable.init)
+        default:
+            return nil
+        }
+
+        var capturedTabs: [AnyHashable: AnyWindowTab] = [:]
+        var capturedOwners: [AnyHashable: _QtWindowTabOwnershipRegistry.Owner] = [:]
+        var capturedSources: [AnyHashable: AnyWindowTabCollection] = [:]
+        for id in tabIds {
+            guard let tab = tabs[id],
+                  let registrationOwner = tabOwnership.owner(for: id) else { return nil }
+            capturedTabs[id] = tab
+            capturedOwners[id] = registrationOwner
+            if case .collection(let collectionId) = registrationOwner {
+                guard let collection = collections.first(where: {
+                    ObjectIdentifier($0) == collectionId
+                }), collection.currentTabs.contains(where: {
+                    $0.0 == id && $0.1 === tab
+                }) else { return nil }
+                capturedSources[id] = collection
+            }
+        }
+
+        var allowed = true
+        // All captured tabs are evaluated in logical order. In particular,
+        // closeAllowed=false does not suppress its application policy call.
+        for id in tabIds {
+            guard let tab = capturedTabs[id], let typedId = id.base as? Id else {
+                allowed = false
+                continue
+            }
+            if !tab.closeAllowed { allowed = false }
+            let decision = onCloseRequestHandler?(typedId, windowId) ?? .allow
+            if decision != .allow { allowed = false }
+        }
+
+        guard allowed,
+              layoutState.wrappedValue == capturedLayout,
+              let currentWindow = layoutState.wrappedValue.windows.first(where: { $0.id == windowId }),
+              currentWindow.tabIds.map(AnyHashable.init) == capturedWindowTabIds,
+              tabIds.allSatisfy({ id in
+                  guard let expected = capturedTabs[id],
+                        let current = tabs[id],
+                        expected === current,
+                        expected.closeAllowed,
+                        let expectedOwner = capturedOwners[id],
+                        tabOwnership.owner(for: id) == expectedOwner else { return false }
+                  if let source = capturedSources[id] {
+                      return collections.contains(where: { $0 === source })
+                          && source.currentTabs.contains(where: { $0.0 == id && $0.1 === expected })
+                  }
+                  return true
+              }) else { return nil }
+
+        let planId = UUID()
+        nativeClosePlans[planId] = NativeClosePlan(
+            event: event,
+            desiredGeneration: desiredGeneration,
+            windowId: windowId,
+            tabIds: tabIds,
+            windowTabIds: capturedWindowTabIds,
+            layout: capturedLayout,
+            tabs: capturedTabs,
+            owners: capturedOwners,
+            sourceCollections: capturedSources
+        )
+        return planId
+    }
+
+    package func _qtCancelNativeClosePlan(_ planId: UUID) {
+        nativeClosePlans.removeValue(forKey: planId)
+    }
+
+    package func _qtCancelAllNativeClosePlans() {
+        nativeClosePlans.removeAll(keepingCapacity: false)
+        evaluatingCloseWindows.removeAll(keepingCapacity: false)
+    }
+
+    package func _qtCommitNativeClosePlan(
+        _ planId: UUID,
+        event: UltraQtTabEventSnapshot,
+        currentDesiredGeneration: UInt64
+    ) -> Bool {
+        guard let plan = nativeClosePlans.removeValue(forKey: planId),
+              let kind = plan.event.kind,
+              event.kind == kind,
+              event.eventSequence == plan.event.eventSequence,
+              event.rootToken == plan.event.rootToken,
+              event.runtimeGeneration == plan.event.runtimeGeneration,
+              event.windowToken == plan.event.windowToken,
+              event.windowGeneration == plan.event.windowGeneration,
+              event.tabToken == plan.event.tabToken,
+              event.tabGeneration == plan.event.tabGeneration,
+              plan.desiredGeneration == currentDesiredGeneration,
+              layoutState.wrappedValue == plan.layout,
+              let currentWindow = layoutState.wrappedValue.windows.first(where: { $0.id == plan.windowId }),
+              currentWindow.tabIds.map(AnyHashable.init) == plan.windowTabIds,
+              plan.tabIds.allSatisfy({ id in
+                  guard let expected = plan.tabs[id],
+                        let current = tabs[id],
+                        expected === current,
+                        expected.closeAllowed,
+                        let expectedOwner = plan.owners[id],
+                        tabOwnership.owner(for: id) == expectedOwner else { return false }
+                  if let source = plan.sourceCollections[id] {
+                      return collections.contains(where: { $0 === source })
+                          && source.currentTabs.contains(where: { $0.0 == id && $0.1 === expected })
+                  }
+                  return true
+              }) else { return false }
+
+        for id in plan.tabIds {
+            if let source = plan.sourceCollections[id] {
+                source.removeSourceItem(with: id)
+            }
+        }
+        for id in plan.tabIds {
+            guard let expectedOwner = plan.owners[id] else { return false }
+            removeRegisteredTab(id, ownedBy: expectedOwner)
+        }
+
+        switch kind {
+        case .closeRequested:
+            guard let id = plan.tabIds.first?.base as? Id else { return false }
+            writeLayout(plan.layout.removing(id))
+        case .windowCloseRequested:
+            writeLayout(plan.layout.removingWindow(plan.windowId))
+        default:
+            return false
+        }
+        return true
+    }
+
     package func _qtCommitNativeSelection(_ tabId: AnyHashable, in windowId: UUID) {
         guard let typedTabId = tabId.base as? Id else { return }
         let current = layoutState.wrappedValue
@@ -298,12 +475,20 @@ public final class WindowTabGroup<Id: Hashable>: AppBuilderContent, AnyWindowTab
         guard let typedTabId = tabId.base as? Id else { return }
         let current = layoutState.wrappedValue
         guard sourceWindowId != destinationWindowId,
-              current.window(containing: typedTabId)?.id == sourceWindowId,
+              let source = current.windows.first(where: { $0.id == sourceWindowId }),
+              source.tabIds.contains(typedTabId),
               let destination = current.windows.first(where: { $0.id == destinationWindowId }),
               destinationIndex >= 0,
               destinationIndex <= destination.tabIds.count else { return }
-        let next = current.moving(typedTabId, to: destinationWindowId, at: destinationIndex)
-        guard next != current else { return }
+        let moved = current.moving(typedTabId, to: destinationWindowId, at: destinationIndex)
+        guard moved != current else { return }
+        var windows = moved.windows
+        if source.tabIds.count == 1 {
+            windows = moved.windows.filter { $0.id != sourceWindowId }
+            guard windows.count == moved.windows.count - 1,
+                  windows.contains(where: { $0.id == destinationWindowId }) else { return }
+        }
+        let next = WindowTabLayout(windows: windows, activeWindowId: destinationWindowId)
         writeLayout(next)
         mirrorCollectionRelativeOrderToLayout()
     }
