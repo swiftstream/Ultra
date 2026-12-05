@@ -46,37 +46,29 @@ unless PRIMARY explicitly reorders it for a concrete dependency.
 ### Qt lane
 
 8. **Qt WindowTabGroup / native tabs and tear-out.**
-   Status: IN PROGRESS — QWT-01 portable/logical scaffold is LANDED in
-   `2de5d8a81ff16b28ca06d6f5dc5a785b7e7b70b3` (`🪚 Add Qt window tab scaffold`).
-   QWT-02 native Qt tab bridge is LANDED in
-   `deff8c563b6e12873337010fed6d7c29544a5110` (`🪚 Add Qt window tab bridge`).
-   The accepted Qt build now exposes the frozen `WindowTabLayout`, `Identable`,
-   structural BodyBuilder, portable AppBuilder `WindowTabGroup`/dynamic `ForEach`,
-   lazy `Window` content boundary, `WindowTab`, `WindowTabGroup`, and ordinary
-   builder-context `ForEach`. The accepted QWT-02 substrate now provides opaque
-   root/window/tab lifetime, stable native window/page identity, callbacks,
-   generation/reentrancy fencing, programmatic echo suppression and the audited
-   external `QCloseEvent` interception/cancel/retire boundary. QWT-03 is next:
-   connect that substrate through Swift desired/native reconciliation and
-   structural transactions; later waves retain dynamic roots, atomic close/stress
-   and physical drag/tear-out evidence. The frozen common contract includes `WindowTabLayout`
-   window-oriented vocabulary, empty-window semantics, portable BodyBuilder tab
-   content, active `Id` spelling, one public builder-context `ForEach`, reactive
-   desktop AppBuilder roots with an `empty:` welcome branch, and
-   `WindowTabGroup(..., emptyWindow:)`.
-   Implement the Qt tab backend without changing the common public contract. Use Qt Widgets native tab primitives
-   (`QTabWidget`/`QTabBar` or the narrowest equivalent native composition) for
-   tab presentation/reordering. Preserve one logical `WindowTabLayout.Window`
-   per top-level QWidget window, stable tab identity, deterministic order, and
-   bidirectional reconciliation with `WindowTabLayout`. Implement drag between
-   compatible windows inside the same WindowTabGroup root and Ultra-owned
-   tear-out orchestration that creates/reuses a native
-   top-level window while retaining the same tab/project identity; do not fake
-   detachable tabs with duplicated content/state. Keep content ownership/lifecycle
-   compatible with the later Qt body/content implementation rather than inventing
-   broad control parity now. Acceptance requires real Wayland reorder, cross-window
-   move, tear-out-to-new-window, close/rejoin lifecycle, and zero GTK/TUI/Apple
-   closure leakage.
+   Status: COMPLETE / PRIMARY ACCEPTED / INDEPENDENT SOL CLEAN / LANDED.
+   QWT-01/QWT-02 remain landed in
+   `2de5d8a81ff16b28ca06d6f5dc5a785b7e7b70b3` and
+   `deff8c563b6e12873337010fed6d7c29544a5110`; the final reconciliation,
+   close/dynamic-root and physical-interaction candidate is landed in
+   `2c6a8306e35e2e374074b359f53fc89649ddf169`
+   (`🪟 Add Qt window tab group`). The Qt Widgets backend now reconciles
+   `WindowTabLayout` through stable top-level QWidget + QTabWidget/QTabBar/page
+   identity, supports same-window reorder, compatible same-root cross-window move,
+   application-owned logical detach, physical rejoin, typed queued close policy,
+   empty-window retirement and dynamic AppBuilder roots, while rejecting cross-root
+   and content-area drops.
+   Real GNOME/Mutter Wayland acceptance is fail-closed for physical drag-out on the
+   current generic `QDrag` path: outside release or Escape snaps back and MUST NOT
+   create a logical/native tear-out window because Qt 6.4 does not expose a reliable
+   cancel-vs-outside-release distinction. Logical/application-owned detach remains
+   portable and accepted. Full browser/GTK-like physical drag-out is deferred to a
+   separate native Wayland detachable-drag capability (for example
+   `xdg_toplevel_drag_v1` when available) and does not block this campaign.
+   Final QWT-05 physical evidence passes reorder, same-root move, safe Wayland
+   snap-back, rejoin, cross-root/content rejection, WM-close G-J and dynamic
+   `0 -> 1 -> 2 -> 1 -> 0` roots; QWT-06 independent Sol audit is CLEAN with
+   zero blocking findings. No broad Qt/KF6 controls/layout support claim follows.
 
 ### WinUI lane
 

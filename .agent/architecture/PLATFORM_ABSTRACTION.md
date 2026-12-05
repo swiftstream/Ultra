@@ -111,6 +111,20 @@ abstraction pattern is not an implementation detail an agent may invent. It
 requires a written design proposal and explicit approval from the Ultra
 author before source mutation.
 
+For foreign backends, production technology choice and research/reference
+sources are separate concerns. In particular, Qt Quick/QML is an approved and
+encouraged reference source when designing or debugging the Qt backend even
+when the production implementation remains Qt Widgets/C++ bridge based.
+Agents should consult Qt Quick/QML patterns for gesture state, drag/drop
+sessions, target enter/leave/drop lifecycle, animation, window lifecycle, and
+other native Qt interaction models when those references illuminate a Widgets
+implementation. Such research does not authorize introducing QML/Qt Quick into
+production Ultra, changing the selected Qt backend technology, or bypassing the
+native-wrapper architecture without a separate written proposal and explicit
+approval. The same principle applies to mature upstream/native reference
+implementations: use them to learn the platform's intended interaction model,
+then map that model onto Ultra's approved backend architecture.
+
 Edge cases must not be hidden inside compensating heuristics or private hacks.
 When callers need control beyond the default native mapping, Ultra should
 provide a clean, optional, composable public declarative API through which the

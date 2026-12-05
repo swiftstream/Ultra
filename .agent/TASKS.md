@@ -180,19 +180,21 @@ Active governance-tracked work items.
   389 tests / 2 unchanged reserved skips / 0 failures on real Wayland with
   explicit Swift 6.3.3. The common portable Window Tabs milestone is committed
   as `748483db0a55ca7d1662a7d9d3fb672a880a6ef9` (`🪟 Unify portable window tabs`).
-  Qt QWT-01 is now LANDED in `2de5d8a81ff16b28ca06d6f5dc5a785b7e7b70b3`
-  (`🪚 Add Qt window tab scaffold`). It adds the Qt portable/logical compile
-  surface. QWT-02 is now LANDED in
-  `deff8c563b6e12873337010fed6d7c29544a5110`
-  (`🪚 Add Qt window tab bridge`): the Qt Widgets native bridge substrate now
-  owns opaque root/window/tab handles, stable page/window native identity,
-  callback/generation and reentrancy fencing, programmatic echo suppression,
-  external close interception/cancel and explicit internal retirement. Corrected
-  Swift 6.3.3 Wayland B01-B09 plus the selected 13-case Qt regression gate pass,
-  and the independent final Sol implementation/evidence audit is CLEAN. QWT-03
-  is next and owns Swift desired/native reconciliation and structural
-  transactions; QWT-04/QWT-05 retain atomic close/dynamic-root/stress and real
-  physical Wayland interaction responsibilities respectively.
+  Qt WindowTabGroup QWT-01 through QWT-06 are now COMPLETE / PRIMARY ACCEPTED /
+  INDEPENDENT SOL CLEAN and the final candidate is landed in
+  `2c6a8306e35e2e374074b359f53fc89649ddf169`
+  (`🪟 Add Qt window tab group`). The Qt Widgets backend owns stable root/window/tab/page
+  identity, Swift desired/native reconciliation, native reorder and compatible
+  same-root transfer, queued close policy with non-recursive retirement,
+  application-owned logical detach, singleton-source rejoin retirement and
+  dynamic AppBuilder roots. Real Wayland acceptance covers reorder, same-root
+  transfer, rejoin, cross-root/content rejection, WM-close G-J and dynamic
+  `0 -> 1 -> 2 -> 1 -> 0` roots. Generic Qt 6.4 Wayland `QDrag` physical
+  outside tear-out is intentionally fail-closed: outside release/Escape snap
+  back because cancellation cannot be distinguished safely; logical detach
+  remains supported and full native detachable drag is deferred to a separate
+  future Wayland capability. QWT-06 independent Sol audit is CLEAN with zero
+  blocking findings.
   Detailed Qt/WinUI parity contracts remain in `.agent/TODO.md`; WinUI first
   requires its production App/Window zero/one/N shell. Push/tag/publication
   remain separate explicit maintainer gates.

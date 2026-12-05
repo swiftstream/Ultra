@@ -58,6 +58,14 @@ Qt         logical window -> top-level QWidget + native tab host
 
 Native handles are reconciliation state and never replace `windowId`.
 
+Qt Wayland currently has one accepted physical capability limit: on the generic
+Qt 6.4 `QDrag` path, dragging a tab outside all Ultra windows fails closed and
+snaps back because cancellation cannot be distinguished safely from an outside
+release. This does not change logical detach semantics: application-owned
+`WindowTabLayout` may still place the same stable tab in a new logical/native
+window, and a detached Qt tab may physically rejoin a compatible window. Full
+browser/GTK-like physical drag-out is a separate future native Wayland capability.
+
 ## WG3 — Empty application and empty window are different states
 
 The layout must distinguish:
