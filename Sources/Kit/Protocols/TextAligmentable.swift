@@ -8,6 +8,7 @@ import UIKit
 
 @MainActor
 public protocol TextAligmentable {
+    @discardableResult
     func alignment(_ alignment: NSTextAlignment) -> Self
 }
 
